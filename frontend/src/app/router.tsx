@@ -1,0 +1,55 @@
+import { type RouteObject } from 'react-router-dom'
+import { LoginPage } from '@/features/auth/pages/LoginPage'
+import { DashboardPage } from '@/features/dashboard/pages/DashboardPage'
+import { AuthLayout } from '@/layouts/AuthLayout'
+import { AppLayout } from '@/layouts/AppLayout'
+import { UsersPage } from '@/features/users/pages/UsersPage'
+import { ProductsListPage } from '@/features/products/pages/ProductsListPage'
+import { ProductDetailPage } from '@/features/products/pages/ProductDetailPage'
+import { AdminRoute, ProtectedRoute, RootRedirect } from './routeGuards'
+
+export const appRoutes: RouteObject[] = [
+  {
+    element: <AuthLayout />,
+    children: [
+      {
+        path: '/login',
+        element: <LoginPage />,
+      },
+    ],
+  },
+  {
+    element: <ProtectedRoute />,
+    children: [
+      {
+        element: <AppLayout />,
+        children: [
+          {
+            path: '/dashboard',
+            element: <DashboardPage />,
+          },
+          {
+            path: '/products',
+            element: <ProductsListPage />,
+          },
+          {
+            path: '/products/:id',
+            element: <ProductDetailPage />,
+          },
+          {
+            path: '/users',
+            element: (
+              <AdminRoute>
+                <UsersPage />
+              </AdminRoute>
+            ),
+          },
+        ],
+      },
+    ],
+  },
+  {
+    path: '/',
+    element: <RootRedirect />,
+  },
+]
