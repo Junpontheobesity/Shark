@@ -5,7 +5,6 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { LineItemsEditor, type LineItemValue } from '@/components/LineItemsEditor'
 import { ApiError } from '@/types/auth'
-import type { Product } from '@/types/product'
 import { useProductSearch } from '@/features/products/hooks'
 import { useSuppliers } from '@/features/suppliers/hooks'
 import {
@@ -30,14 +29,8 @@ export function PurchaseOrderFormPage() {
   const [productSearch, setProductSearch] = useState('')
   const productsQuery = useProductSearch(productSearch)
   const products = productsQuery.data?.results ?? []
-  const [lineItems, setLineItems] = useState<LineItemValue[]>([
-    {
-      key: 'line-item-1',
-      product: null,
-      quantity: 1,
-      unitCost: '',
-    },
-  ])
+  const [lineItemsOverride, setLineItemsOverride] =
+    useState<LineItemValue[] | null>(null)
 
   const form = useForm<PurchaseOrderFormValues>({
     resolver: zodResolver(purchaseOrderSchema),
@@ -73,30 +66,10 @@ export function PurchaseOrderFormPage() {
         unitCost: line.unit_cost,
       })),
     })
-    setLineItems(
-      po.lines.map((line, index) => {
-        const product =
-          products.find((candidate) => candidate.id === line.product) ??
-          ({
-            id: line.product,
-            sku: `Product ${line.product}`,
-            name: `Product ${line.product}`,
-            unit_cost: line.unit_cost,
-            quantity_on_hand: 0,
-            is_active: true,
-          } as Product)
-        return {
-          key: `line-item-${index + 1}`,
-          product,
-          quantity: line.quantity_ordered,
-          unitCost: line.unit_cost,
-        }
-      }),
-    )
-  }, [form, isEdit, products, purchaseOrder.data])
+  }, [form, isEdit, purchaseOrder.data])
 
   function updateLines(next: LineItemValue[]) {
-    setLineItems(next)
+    setLineItemsOverride(next)
     form.setValue(
       'lines',
       next.map((item) => ({
@@ -176,6 +149,31 @@ export function PurchaseOrderFormPage() {
 
   const pending =
     createPurchaseOrder.isPending || updatePurchaseOrder.isPending
+  const defaultLineItems: LineItemValue[] = [
+    {
+      key: 'line-item-1',
+      product: null,
+      quantity: 1,
+      unitCost: '',
+    },
+  ]
+  const editLineItems: LineItemValue[] =
+    isEdit && purchaseOrder.data?.status === 'DRAFT'
+      ? purchaseOrder.data.lines.map((line, index) => ({
+          key: `line-item-${index + 1}`,
+          product: {
+            id: line.product,
+            sku: `Product ${line.product}`,
+            name: `Product ${line.product}`,
+            unit_cost: line.unit_cost,
+            quantity_on_hand: 0,
+            is_active: true,
+          },
+          quantity: line.quantity_ordered,
+          unitCost: line.unit_cost,
+        }))
+      : defaultLineItems
+  const lineItems = lineItemsOverride ?? editLineItems
 
   return (
     <section className="space-y-5">
