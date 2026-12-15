@@ -1,0 +1,38 @@
+export interface Product {
+  id: number
+  sku: string
+  name: string
+  unit_cost: string
+  quantity_on_hand: number
+  is_active: boolean
+}
+
+export interface ProductDetail extends Product {
+  category: number
+  description: string | null
+  selling_price: string
+  reorder_level: number
+  tracks_serial: number
+  created_at: string
+  updated_at: string
+}
+
+export interface ProductPage {
+  count: number
+  next: string | null
+  previous: string | null
+  results: ProductDetail[]
+}
+
+export interface ProductInput {
+  sku: string
+  name: string
+  category: number
+  description?: string | null
+  unit_cost: string
+  selling_price: string
+  reorder_level: number
+  is_active: boolean
+}
+
+export type ProductUpdateInput = Partial<ProductInput>

@@ -1,0 +1,58 @@
+import { apiClient } from '@/features/auth/api'
+import type {
+  ProductDetail,
+  ProductInput,
+  ProductPage,
+  ProductUpdateInput,
+} from '@/types/product'
+
+export interface ProductListParams {
+  search?: string
+  category?: number
+  low_stock?: boolean
+  is_active?: boolean
+  page?: number
+  page_size?: number
+}
+
+export async function getProducts(
+  params: ProductListParams = {},
+): Promise<ProductPage> {
+  const query: Record<string, string | number | boolean> = {}
+  if (params.search?.trim()) query.search = params.search.trim()
+  if (params.category !== undefined) query.category = params.category
+  if (params.low_stock !== undefined) query.low_stock = params.low_stock
+  if (params.is_active !== undefined) query.is_active = params.is_active
+  if (params.page !== undefined) query.page = params.page
+  if (params.page_size !== undefined) query.page_size = params.page_size
+
+  const response = await apiClient.get<ProductPage>('/products/', {
+    params: query,
+  })
+  return response.data
+}
+
+export async function getProduct(id: number): Promise<ProductDetail> {
+  const response = await apiClient.get<ProductDetail>(`/products/${id}/`)
+  return response.data
+}
+
+export async function createProduct(input: ProductInput): Promise<ProductDetail> {
+  const response = await apiClient.post<ProductDetail>('/products/', input)
+  return response.data
+}
+
+export async function updateProduct(
+  id: number,
+  input: ProductUpdateInput,
+): Promise<ProductDetail> {
+  const response = await apiClient.patch<ProductDetail>(
+    `/products/${id}/`,
+    input,
+  )
+  return response.data
+}
+
+export async function searchProducts(search: string): Promise<ProductPage> {
+  return getProducts({ search })
+}
