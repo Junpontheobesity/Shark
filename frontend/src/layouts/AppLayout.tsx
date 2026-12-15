@@ -45,6 +45,7 @@ export function AppLayout() {
     { label: 'Products', to: '/products' },
     { label: 'Categories', to: '/categories' },
     { label: 'Suppliers', to: '/suppliers' },
+    { label: 'Purchase orders', to: '/purchase-orders' },
     ...(role === 'admin' ? [{ label: 'Users', to: '/users' }] : []),
   ]
 

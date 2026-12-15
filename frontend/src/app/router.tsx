@@ -9,6 +9,9 @@ import { ProductDetailPage } from '@/features/products/pages/ProductDetailPage'
 import { ProductFormPage } from '@/features/products/pages/ProductFormPage'
 import { CategoriesPage } from '@/features/categories/pages/CategoriesPage'
 import { SuppliersPage } from '@/features/suppliers/pages/SuppliersPage'
+import { PurchaseOrdersListPage } from '@/features/purchase-orders/pages/PurchaseOrdersListPage'
+import { PurchaseOrderDetailPage } from '@/features/purchase-orders/pages/PurchaseOrderDetailPage'
+import { PurchaseOrderFormPage } from '@/features/purchase-orders/pages/PurchaseOrderFormPage'
 import { AdminRoute, ProtectedRoute, RootRedirect } from './routeGuards'
 
 export const appRoutes: RouteObject[] = [
@@ -62,6 +65,30 @@ export const appRoutes: RouteObject[] = [
           {
             path: '/suppliers',
             element: <SuppliersPage />,
+          },
+          {
+            path: '/purchase-orders',
+            element: <PurchaseOrdersListPage />,
+          },
+          {
+            path: '/purchase-orders/new',
+            element: (
+              <AdminRoute>
+                <PurchaseOrderFormPage />
+              </AdminRoute>
+            ),
+          },
+          {
+            path: '/purchase-orders/:id/edit',
+            element: (
+              <AdminRoute>
+                <PurchaseOrderFormPage />
+              </AdminRoute>
+            ),
+          },
+          {
+            path: '/purchase-orders/:id',
+            element: <PurchaseOrderDetailPage />,
           },
           {
             path: '/users',
