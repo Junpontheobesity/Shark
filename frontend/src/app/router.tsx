@@ -6,6 +6,7 @@ import { AppLayout } from '@/layouts/AppLayout'
 import { UsersPage } from '@/features/users/pages/UsersPage'
 import { ProductsListPage } from '@/features/products/pages/ProductsListPage'
 import { ProductDetailPage } from '@/features/products/pages/ProductDetailPage'
+import { ProductFormPage } from '@/features/products/pages/ProductFormPage'
 import { AdminRoute, ProtectedRoute, RootRedirect } from './routeGuards'
 
 export const appRoutes: RouteObject[] = [
@@ -35,6 +36,22 @@ export const appRoutes: RouteObject[] = [
           {
             path: '/products/:id',
             element: <ProductDetailPage />,
+          },
+          {
+            path: '/products/new',
+            element: (
+              <AdminRoute>
+                <ProductFormPage />
+              </AdminRoute>
+            ),
+          },
+          {
+            path: '/products/:id/edit',
+            element: (
+              <AdminRoute>
+                <ProductFormPage />
+              </AdminRoute>
+            ),
           },
           {
             path: '/users',

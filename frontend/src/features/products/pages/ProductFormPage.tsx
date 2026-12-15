@@ -1,0 +1,208 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useEffect } from 'react'
+import { useForm } from 'react-hook-form'
+import { useNavigate, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
+import {
+  InputField,
+  NumberField,
+  SelectField,
+  TextareaField,
+} from '@/components/FormField'
+import { ApiError } from '@/types/auth'
+import { useCategories } from '@/features/categories/hooks'
+import {
+  useCreateProduct,
+  useProduct,
+  useUpdateProduct,
+} from '../hooks'
+import { productSchema, type ProductFormValues } from '../schemas'
+
+export function ProductFormPage() {
+  const { id } = useParams()
+  const productId = id ? Number(id) : null
+  const isEdit = productId !== null
+  const navigate = useNavigate()
+  const categories = useCategories({ page_size: 100 })
+  const product = useProduct(productId ?? 0)
+  const createProduct = useCreateProduct()
+  const updateProduct = useUpdateProduct(productId ?? 0)
+
+  const categoryOptions =
+    categories.data?.results.map((category) => ({
+      value: String(category.id),
+      label: category.name,
+    })) ?? []
+  const firstCategoryId = categories.data?.results[0]?.id
+
+  const form = useForm<ProductFormValues>({
+    resolver: zodResolver(productSchema),
+    defaultValues: {
+      sku: '',
+      name: '',
+      category: firstCategoryId ? String(firstCategoryId) : '',
+      description: '',
+      unit_cost: '',
+      selling_price: '',
+      reorder_level: 0,
+      is_active: true,
+    },
+  })
+
+  useEffect(() => {
+    if (!isEdit || !product.data) return
+    form.reset({
+      sku: product.data.sku,
+      name: product.data.name,
+      category: String(product.data.category),
+      description: product.data.description ?? '',
+      unit_cost: product.data.unit_cost,
+      selling_price: product.data.selling_price,
+      reorder_level: product.data.reorder_level,
+      is_active: product.data.is_active,
+    })
+  }, [form, isEdit, product.data])
+
+  useEffect(() => {
+    if (isEdit || form.getValues('category') !== undefined) return
+    if (firstCategoryId !== undefined) {
+      form.setValue('category', String(firstCategoryId))
+    }
+  }, [firstCategoryId, form, isEdit])
+
+  async function submit(values: ProductFormValues) {
+    const input = {
+      sku: values.sku.trim().toUpperCase(),
+      name: values.name.trim(),
+      category: Number(values.category),
+      description: values.description?.trim() || null,
+      unit_cost: values.unit_cost,
+      selling_price: values.selling_price,
+      reorder_level: values.reorder_level,
+      is_active: values.is_active,
+    }
+
+    try {
+      const saved = isEdit
+        ? await updateProduct.mutateAsync(input)
+        : await createProduct.mutateAsync(input)
+      navigate(`/products/${saved.id}`)
+    } catch (error) {
+      if (error instanceof ApiError) {
+        let unmapped = false
+        for (const [field, messages] of Object.entries(error.details)) {
+          if (field in values) {
+            form.setError(field as keyof ProductFormValues, {
+              message: Array.isArray(messages) ? messages[0] : messages,
+            })
+          } else {
+            unmapped = true
+          }
+        }
+        if (unmapped) toast.error(error.message)
+      } else {
+        toast.error('The product could not be saved.')
+      }
+    }
+  }
+
+  if (isEdit && product.isLoading) {
+    return (
+      <section role="status" className="text-sm text-slate-600">
+        Loading product...
+      </section>
+    )
+  }
+
+  return (
+    <section className="space-y-5">
+      <h1 className="text-2xl font-semibold">
+        {isEdit ? 'Edit product' : 'Add product'}
+      </h1>
+      <form
+        noValidate
+        className="max-w-3xl space-y-5"
+        onSubmit={form.handleSubmit(submit)}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <InputField
+            control={form.control}
+            name="sku"
+            label="SKU"
+            disabled={createProduct.isPending || updateProduct.isPending}
+          />
+          <InputField
+            control={form.control}
+            name="name"
+            label="Name"
+            disabled={createProduct.isPending || updateProduct.isPending}
+          />
+        </div>
+        <SelectField
+          control={form.control}
+          name="category"
+          label="Category"
+          options={categoryOptions}
+          placeholder="Select a category"
+          disabled={createProduct.isPending || updateProduct.isPending}
+        />
+        <TextareaField
+          control={form.control}
+          name="description"
+          label="Description"
+          disabled={createProduct.isPending || updateProduct.isPending}
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <InputField
+            control={form.control}
+            name="unit_cost"
+            label="Unit cost"
+            inputMode="decimal"
+            disabled={createProduct.isPending || updateProduct.isPending}
+          />
+          <InputField
+            control={form.control}
+            name="selling_price"
+            label="Selling price"
+            inputMode="decimal"
+            disabled={createProduct.isPending || updateProduct.isPending}
+          />
+          <NumberField
+            control={form.control}
+            name="reorder_level"
+            label="Reorder level"
+            min={0}
+            disabled={createProduct.isPending || updateProduct.isPending}
+          />
+          <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-slate-700">
+            <input
+              type="checkbox"
+              checked={form.watch('is_active')}
+              onChange={(event) =>
+                form.setValue('is_active', event.currentTarget.checked)
+              }
+              disabled={createProduct.isPending || updateProduct.isPending}
+            />
+            Active
+          </label>
+        </div>
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="h-10 rounded-md border border-slate-300 px-4 text-sm text-slate-700 hover:bg-slate-100"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={createProduct.isPending || updateProduct.isPending}
+            className="h-10 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          >
+            {isEdit ? 'Save changes' : 'Create product'}
+          </button>
+        </div>
+      </form>
+    </section>
+  )
+}
