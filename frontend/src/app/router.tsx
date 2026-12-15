@@ -8,6 +8,7 @@ import { ProductsListPage } from '@/features/products/pages/ProductsListPage'
 import { ProductDetailPage } from '@/features/products/pages/ProductDetailPage'
 import { ProductFormPage } from '@/features/products/pages/ProductFormPage'
 import { CategoriesPage } from '@/features/categories/pages/CategoriesPage'
+import { SuppliersPage } from '@/features/suppliers/pages/SuppliersPage'
 import { AdminRoute, ProtectedRoute, RootRedirect } from './routeGuards'
 
 export const appRoutes: RouteObject[] = [
@@ -57,6 +58,10 @@ export const appRoutes: RouteObject[] = [
           {
             path: '/categories',
             element: <CategoriesPage />,
+          },
+          {
+            path: '/suppliers',
+            element: <SuppliersPage />,
           },
           {
             path: '/users',
