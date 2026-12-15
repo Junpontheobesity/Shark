@@ -1,0 +1,123 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useEffect } from 'react'
+import { useForm } from 'react-hook-form'
+import { toast } from 'sonner'
+import { ApiError } from '@/types/auth'
+import type { Category } from '@/types/category'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { InputField, TextareaField } from '@/components/FormField'
+import { useCreateCategory, useUpdateCategory } from '../hooks'
+import { categorySchema, type CategoryFormValues } from '../schemas'
+
+interface CategoryDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  category?: Category | null
+}
+
+export function CategoryDialog({
+  open,
+  onOpenChange,
+  category,
+}: CategoryDialogProps) {
+  const isEdit = Boolean(category)
+  const createCategory = useCreateCategory()
+  const updateCategory = useUpdateCategory(category?.id ?? 0)
+  const form = useForm<CategoryFormValues>({
+    resolver: zodResolver(categorySchema),
+    defaultValues: { name: '', description: '' },
+  })
+
+  useEffect(() => {
+    if (open) {
+      form.reset({
+        name: category?.name ?? '',
+        description: category?.description ?? '',
+      })
+    }
+  }, [category, form, open])
+
+  async function submit(values: CategoryFormValues) {
+    const input = {
+      name: values.name.trim(),
+      description: values.description?.trim() || null,
+    }
+    try {
+      if (isEdit && category) {
+        await updateCategory.mutateAsync(input)
+      } else {
+        await createCategory.mutateAsync(input)
+      }
+      onOpenChange(false)
+    } catch (error) {
+      if (error instanceof ApiError) {
+        let unmapped = false
+        for (const [field, messages] of Object.entries(error.details)) {
+          if (field === 'name' || field === 'description') {
+            form.setError(field, {
+              message: Array.isArray(messages) ? messages[0] : messages,
+            })
+          } else {
+            unmapped = true
+          }
+        }
+        if (unmapped) toast.error(error.message)
+      } else {
+        toast.error('The category could not be saved.')
+      }
+    }
+  }
+
+  const pending = createCategory.isPending || updateCategory.isPending
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {isEdit ? 'Edit category' : 'Create category'}
+          </DialogTitle>
+        </DialogHeader>
+        <form
+          noValidate
+          className="space-y-4"
+          onSubmit={form.handleSubmit(submit)}
+        >
+          <InputField
+            control={form.control}
+            name="name"
+            label="Name"
+            disabled={pending}
+          />
+          <TextareaField
+            control={form.control}
+            name="description"
+            label="Description"
+            disabled={pending}
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenChange(false)}
+              className="h-10 rounded-md border border-slate-300 px-4 text-sm text-slate-700 hover:bg-slate-100"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={pending}
+              className="h-10 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              {isEdit ? 'Save changes' : 'Create category'}
+            </button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
