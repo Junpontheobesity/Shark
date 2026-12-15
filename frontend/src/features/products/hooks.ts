@@ -33,6 +33,7 @@ export function useProduct(id: number) {
   return useQuery({
     queryKey: productKeys.detail(id),
     queryFn: () => getProduct(id),
+    enabled: Number.isInteger(id) && id > 0,
   })
 }
 
