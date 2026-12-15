@@ -95,4 +95,27 @@ describe('app routes', () => {
       screen.getByRole('heading', { name: 'Dashboard' }),
     ).toBeInTheDocument()
   })
+
+  it('redirects a storekeeper away from purchase-order create and edit routes', () => {
+    mocks.auth.user = { role: 'storekeeper' }
+    mocks.auth.role = 'storekeeper'
+    mocks.auth.isAuthenticated = true
+
+    const createRouter = createMemoryRouter(appRoutes, {
+      initialEntries: ['/purchase-orders/new'],
+    })
+    const createView = render(<RouterProvider router={createRouter} />)
+    expect(
+      screen.getByRole('heading', { name: 'Dashboard' }),
+    ).toBeInTheDocument()
+    createView.unmount()
+
+    const editRouter = createMemoryRouter(appRoutes, {
+      initialEntries: ['/purchase-orders/21/edit'],
+    })
+    render(<RouterProvider router={editRouter} />)
+    expect(
+      screen.getByRole('heading', { name: 'Dashboard' }),
+    ).toBeInTheDocument()
+  })
 })

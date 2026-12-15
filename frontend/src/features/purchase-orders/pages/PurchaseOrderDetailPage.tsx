@@ -183,6 +183,7 @@ export function PurchaseOrderDetailPage() {
             title={`Mark ${po.po_number} ordered?`}
             description="This changes the purchase order from DRAFT to ORDERED."
             confirmLabel="Mark ordered"
+            confirmDisabled={markOrdered.isPending}
           />
           <ConfirmDialog
             open={cancelDialogOpen}
@@ -192,6 +193,7 @@ export function PurchaseOrderDetailPage() {
             description="This cancels the remaining purchase order remainder."
             confirmLabel="Cancel purchase order"
             destructive
+            confirmDisabled={cancel.isPending}
           />
         </>
       )}

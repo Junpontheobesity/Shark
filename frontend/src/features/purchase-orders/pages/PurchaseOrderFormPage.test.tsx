@@ -10,8 +10,10 @@ const mocks = vi.hoisted(() => ({
     | 'PARTIALLY_RECEIVED'
     | 'RECEIVED'
     | 'CANCELLED',
+  poError: null as Error | null,
   createMutate: vi.fn(),
   updateMutate: vi.fn(),
+  po: null as null | Record<string, unknown>,
 }))
 
 vi.mock('@/features/suppliers/hooks', () => ({
@@ -60,27 +62,8 @@ vi.mock('@/features/products/hooks', () => ({
 vi.mock('@/features/purchase-orders/hooks', () => ({
   usePurchaseOrder: () => ({
     isLoading: false,
-    data: {
-      id: 21,
-      po_number: 'PO-000021',
-      supplier: 8,
-      status: mocks.poStatus,
-      order_date: '2026-12-15',
-      expected_date: '2026-12-22',
-      notes: 'December restock',
-      created_by: 3,
-      lines: [
-        {
-          id: 41,
-          product: 12,
-          quantity_ordered: 5,
-          quantity_received: 0,
-          unit_cost: '299.99',
-        },
-      ],
-      created_at: '2026-12-15T00:00:00Z',
-      updated_at: '2026-12-15T00:00:00Z',
-    },
+    error: mocks.poError,
+    data: mocks.po,
   }),
   useCreatePurchaseOrder: () => ({
     mutateAsync: mocks.createMutate,
@@ -138,6 +121,28 @@ import { PurchaseOrderFormPage } from './PurchaseOrderFormPage'
 describe('PurchaseOrderFormPage', () => {
   beforeEach(() => {
     mocks.poStatus = 'DRAFT'
+    mocks.poError = null
+    mocks.po = {
+      id: 21,
+      po_number: 'PO-000021',
+      supplier: 8,
+      status: mocks.poStatus,
+      order_date: '2026-12-15',
+      expected_date: '2026-12-22',
+      notes: 'December restock',
+      created_by: 3,
+      lines: [
+        {
+          id: 41,
+          product: 12,
+          quantity_ordered: 5,
+          quantity_received: 0,
+          unit_cost: '299.99',
+        },
+      ],
+      created_at: '2026-12-15T00:00:00Z',
+      updated_at: '2026-12-15T00:00:00Z',
+    }
   })
 
   it('creates a draft purchase order with a supplier and line', async () => {
@@ -182,6 +187,7 @@ describe('PurchaseOrderFormPage', () => {
 
   it('shows a read-only guard for a non-DRAFT edit route', () => {
     mocks.poStatus = 'ORDERED'
+    mocks.po = { ...mocks.po, status: 'ORDERED' }
     render(
       <MemoryRouter initialEntries={['/purchase-orders/21/edit']}>
         <Routes>
@@ -196,5 +202,40 @@ describe('PurchaseOrderFormPage', () => {
     expect(
       screen.getByRole('alert'),
     ).toHaveTextContent('Only DRAFT purchase orders can be edited')
+  })
+
+  it('blocks edit form rendering when the PO failed to load', () => {
+    mocks.poError = new Error('Failed to load')
+    render(
+      <MemoryRouter initialEntries={['/purchase-orders/21/edit']}>
+        <Routes>
+          <Route
+            path="/purchase-orders/:id/edit"
+            element={<PurchaseOrderFormPage />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(
+      screen.getByRole('alert'),
+    ).toHaveTextContent('The purchase order could not be loaded')
+  })
+
+  it('rejects invalid edit IDs instead of creating a PO', () => {
+    render(
+      <MemoryRouter initialEntries={['/purchase-orders/abc/edit']}>
+        <Routes>
+          <Route
+            path="/purchase-orders/:id/edit"
+            element={<PurchaseOrderFormPage />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(
+      screen.getByRole('alert'),
+    ).toHaveTextContent('Invalid purchase order ID')
   })
 })

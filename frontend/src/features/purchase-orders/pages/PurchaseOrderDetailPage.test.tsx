@@ -1,9 +1,12 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   role: 'admin' as 'admin' | 'storekeeper',
+  markPending: false,
+  cancelPending: false,
   poStatus: 'DRAFT' as
     | 'DRAFT'
     | 'ORDERED'
@@ -44,11 +47,11 @@ vi.mock('@/features/purchase-orders/hooks', () => ({
   }),
   useMarkPurchaseOrderOrdered: () => ({
     mutateAsync: vi.fn(),
-    isPending: false,
+    isPending: mocks.markPending,
   }),
   useCancelPurchaseOrder: () => ({
     mutateAsync: vi.fn(),
-    isPending: false,
+    isPending: mocks.cancelPending,
   }),
 }))
 
@@ -71,6 +74,8 @@ describe('PurchaseOrderDetailPage', () => {
   beforeEach(() => {
     mocks.role = 'admin'
     mocks.poStatus = 'DRAFT'
+    mocks.markPending = false
+    mocks.cancelPending = false
   })
 
   it('shows DRAFT lifecycle controls to admins and no receive control', () => {
@@ -121,5 +126,17 @@ describe('PurchaseOrderDetailPage', () => {
     expect(
       screen.getByRole('button', { name: 'Cancel purchase order' }),
     ).toBeInTheDocument()
+  })
+
+  it('disables mark-ordered confirmation while the action is pending', async () => {
+    mocks.markPending = true
+    const user = userEvent.setup()
+    renderDetail()
+
+    await user.click(screen.getByRole('button', { name: 'Mark ordered' }))
+    const markButtons = screen.getAllByRole('button', { name: 'Mark ordered' })
+    expect(markButtons.some((button) => button.hasAttribute('disabled'))).toBe(
+      true,
+    )
   })
 })

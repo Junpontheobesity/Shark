@@ -19,8 +19,11 @@ import {
 
 export function PurchaseOrderFormPage() {
   const { id } = useParams()
-  const poId = id ? Number(id) : 0
-  const isEdit = poId > 0
+  const invalidEditId =
+    id !== undefined &&
+    (!/^\d+$/.test(id) || Number(id) <= 0)
+  const poId = id !== undefined && !invalidEditId ? Number(id) : 0
+  const isEdit = id !== undefined
   const navigate = useNavigate()
   const purchaseOrder = usePurchaseOrder(poId)
   const suppliers = useSuppliers({ is_active: true, page_size: 100 })
@@ -130,6 +133,22 @@ export function PurchaseOrderFormPage() {
     return (
       <section role="status" className="text-sm text-slate-600">
         Loading purchase order...
+      </section>
+    )
+  }
+
+  if (invalidEditId) {
+    return (
+      <section role="alert" className="text-sm text-red-700">
+        Invalid purchase order ID.
+      </section>
+    )
+  }
+
+  if (isEdit && purchaseOrder.error) {
+    return (
+      <section role="alert" className="text-sm text-red-700">
+        The purchase order could not be loaded.
       </section>
     )
   }
