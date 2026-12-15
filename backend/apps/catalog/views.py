@@ -1,0 +1,109 @@
+from django.db.models import F
+from django_filters.rest_framework import DjangoFilterBackend
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import viewsets
+from rest_framework.filters import SearchFilter
+
+from core.permissions import IsActiveUser, IsAdmin
+
+from .models import Category, Product
+from .serializers import CategorySerializer, ProductSerializer
+
+
+@extend_schema(tags=["categories"])
+class CategoryViewSet(viewsets.ModelViewSet):
+    queryset = Category.objects.all().order_by("name", "id")
+    serializer_class = CategorySerializer
+    permission_classes = (IsActiveUser,)
+    http_method_names = ("get", "post", "patch", "head", "options")
+
+    def get_permissions(self):
+        if self.action in ("create", "update", "partial_update"):
+            return [IsAdmin()]
+        return [IsActiveUser()]
+
+    @extend_schema(summary="List categories")
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
+
+    @extend_schema(summary="Retrieve a category")
+    def retrieve(self, request, *args, **kwargs):
+        return super().retrieve(request, *args, **kwargs)
+
+    @extend_schema(summary="Create a category")
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
+
+    @extend_schema(summary="Update a category")
+    def partial_update(self, request, *args, **kwargs):
+        return super().partial_update(request, *args, **kwargs)
+
+
+@extend_schema(tags=["products"])
+class ProductViewSet(viewsets.ModelViewSet):
+    queryset = Product.objects.all().order_by("name", "id")
+    serializer_class = ProductSerializer
+    permission_classes = (IsActiveUser,)
+    http_method_names = ("get", "post", "patch", "head", "options")
+    filter_backends = (DjangoFilterBackend, SearchFilter)
+    filterset_fields = ("category", "is_active")
+    search_fields = ("sku", "name")
+
+    def get_permissions(self):
+        if self.action in ("create", "update", "partial_update"):
+            return [IsAdmin()]
+        return [IsActiveUser()]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.request.query_params.get("low_stock", "").lower() == "true":
+            queryset = queryset.filter(
+                is_active=True,
+                quantity_on_hand__gt=0,
+                quantity_on_hand__lte=F("reorder_level"),
+            )
+        return queryset
+
+    @extend_schema(
+        summary="List products",
+        parameters=[
+            OpenApiParameter(
+                name="search",
+                description="Case-insensitive search across SKU and name.",
+                required=False,
+                type=str,
+            ),
+            OpenApiParameter(
+                name="category",
+                description="Exact category ID.",
+                required=False,
+                type=int,
+            ),
+            OpenApiParameter(
+                name="low_stock",
+                description="Set to true for active products below or at reorder level.",
+                required=False,
+                type=bool,
+            ),
+            OpenApiParameter(
+                name="is_active",
+                description="Filter by active state.",
+                required=False,
+                type=bool,
+            ),
+        ],
+    )
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
+
+    @extend_schema(summary="Retrieve a product")
+    def retrieve(self, request, *args, **kwargs):
+        return super().retrieve(request, *args, **kwargs)
+
+    @extend_schema(summary="Create a product")
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
+
+    @extend_schema(summary="Update or deactivate a product")
+    def partial_update(self, request, *args, **kwargs):
+        return super().partial_update(request, *args, **kwargs)

@@ -1,0 +1,95 @@
+from django.contrib.auth.models import AnonymousUser
+from django.test import SimpleTestCase
+from rest_framework.exceptions import (
+    AuthenticationFailed,
+    NotAuthenticated,
+    NotFound,
+    PermissionDenied,
+    Throttled,
+    ValidationError,
+)
+from rest_framework.request import Request
+from rest_framework.test import APIRequestFactory
+
+from apps.accounts.models import User
+from core.exceptions import InvalidStatusTransition, custom_exception_handler
+from core.permissions import IsActiveUser, IsAdmin
+
+
+class PermissionTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = APIRequestFactory()
+
+    def request_for(self, user):
+        django_request = self.factory.get("/api/v1/test/")
+        request = Request(django_request)
+        request.user = user
+        return request
+
+    def test_active_admin_is_allowed_by_is_admin(self):
+        user = User(username="admin", full_name="Admin", role=User.Role.ADMIN, is_active=True)
+
+        self.assertTrue(IsAdmin().has_permission(self.request_for(user), None))
+
+    def test_active_storekeeper_is_denied_by_is_admin(self):
+        user = User(
+            username="keeper",
+            full_name="Keeper",
+            role=User.Role.STOREKEEPER,
+            is_active=True,
+        )
+
+        self.assertFalse(IsAdmin().has_permission(self.request_for(user), None))
+
+    def test_inactive_user_is_denied_by_is_active_user(self):
+        user = User(username="inactive", full_name="Inactive", role=User.Role.ADMIN, is_active=False)
+
+        self.assertFalse(IsActiveUser().has_permission(self.request_for(user), None))
+
+    def test_anonymous_user_is_denied_by_is_active_user(self):
+        self.assertFalse(
+            IsActiveUser().has_permission(self.request_for(AnonymousUser()), None)
+        )
+
+    def test_active_admin_and_storekeeper_are_allowed_by_is_active_user(self):
+        for role in (User.Role.ADMIN, User.Role.STOREKEEPER):
+            user = User(username=f"user-{role}", full_name="User", role=role, is_active=True)
+            self.assertTrue(IsActiveUser().has_permission(self.request_for(user), None))
+
+
+class ExceptionHandlerTests(SimpleTestCase):
+    def assert_error(self, exception, status_code, code):
+        response = custom_exception_handler(exception, {})
+
+        self.assertEqual(response.status_code, status_code)
+        self.assertEqual(response.data["code"], code)
+        self.assertIn("message", response.data)
+        self.assertIn("details", response.data)
+
+    def test_validation_error(self):
+        self.assert_error(ValidationError({"password": ["Required"]}), 400, "validation_error")
+
+    def test_not_authenticated(self):
+        self.assert_error(NotAuthenticated(), 401, "not_authenticated")
+
+    def test_authentication_failed(self):
+        self.assert_error(AuthenticationFailed(), 401, "not_authenticated")
+
+    def test_permission_denied(self):
+        self.assert_error(PermissionDenied(), 403, "permission_denied")
+
+    def test_not_found(self):
+        self.assert_error(NotFound(), 404, "not_found")
+
+    def test_throttled(self):
+        self.assert_error(Throttled(), 429, "throttled")
+
+    def test_invalid_status_transition(self):
+        self.assert_error(
+            InvalidStatusTransition(
+                current_status="ORDERED",
+                requested_action="mark-ordered",
+            ),
+            409,
+            "invalid_status_transition",
+        )

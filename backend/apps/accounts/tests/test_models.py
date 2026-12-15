@@ -1,0 +1,68 @@
+from django.db import IntegrityError, transaction
+from django.test import SimpleTestCase, TestCase
+
+from apps.accounts.models import User
+
+
+class UserPasswordTests(SimpleTestCase):
+    def test_password_is_hashed(self):
+        user = User(username="admin", full_name="SHARK Admin", role=User.Role.ADMIN)
+
+        user.set_password("strong-admin-password")
+
+        self.assertNotEqual(user.password, "strong-admin-password")
+        self.assertTrue(user.check_password("strong-admin-password"))
+
+
+class UserDatabaseTests(TestCase):
+    def test_create_superuser_assigns_admin_role(self):
+        user = User.objects.create_superuser(
+            username="owner",
+            full_name="SHARK Owner",
+            password="strong-password",
+        )
+
+        self.assertEqual(user.role, User.Role.ADMIN)
+        self.assertTrue(user.is_active)
+
+    def test_create_valid_admin(self):
+        user = User.objects.create_user(
+            username="admin",
+            full_name="SHARK Admin",
+            password="strong-password",
+            role=User.Role.ADMIN,
+        )
+
+        self.assertEqual(user.role, User.Role.ADMIN)
+        self.assertTrue(user.is_active)
+
+    def test_create_valid_storekeeper(self):
+        user = User.objects.create_user(
+            username="keeper",
+            full_name="Warehouse Keeper",
+            password="strong-password",
+            role=User.Role.STOREKEEPER,
+        )
+
+        self.assertEqual(user.role, User.Role.STOREKEEPER)
+        self.assertTrue(user.is_active)
+
+    def test_optional_email_is_stored_as_null(self):
+        user = User.objects.create_user(
+            username="no-email",
+            full_name="No Email",
+            password="strong-password",
+            role=User.Role.STOREKEEPER,
+        )
+
+        self.assertIsNone(user.email)
+
+    def test_database_rejects_invalid_role(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                User.objects.create(
+                    username="invalid-role",
+                    full_name="Invalid Role",
+                    password="strong-password",
+                    role="INVALID_ROLE",
+                )

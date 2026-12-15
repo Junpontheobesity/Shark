@@ -1,0 +1,1 @@
+"""SHARK domain applications."""

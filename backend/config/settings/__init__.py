@@ -1,0 +1,1 @@
+"""SHARK Django settings package."""

@@ -1,0 +1,110 @@
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import {
+  Command,
+  CommandEmpty,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
+import type { Product } from '@/types/product'
+
+interface ProductPickerProps {
+  products: Product[]
+  value: Product | null
+  search: string
+  onValueChange: (product: Product) => void
+  onSearchChange: (search: string) => void
+  isLoading?: boolean
+  error?: Error | null
+  placeholder?: string
+  disabled?: boolean
+}
+
+export function ProductPicker({
+  products,
+  value,
+  search,
+  onValueChange,
+  onSearchChange,
+  isLoading = false,
+  error = null,
+  placeholder = 'Select a product',
+  disabled = false,
+}: ProductPickerProps) {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          role="combobox"
+          aria-label="Select product"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          disabled={disabled}
+          className="w-full justify-between font-normal"
+        >
+          <span className="truncate text-left">
+            {value ? `${value.sku} - ${value.name}` : placeholder}
+          </span>
+          <span aria-hidden="true" className="ml-2 text-slate-500">
+            ▾
+          </span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-[var(--radix-popover-trigger-width)] min-w-64 p-0"
+      >
+        <Command shouldFilter={false} label="Search products">
+          <CommandInput
+            aria-label="Search products"
+            placeholder="Search by SKU or product name..."
+            value={search}
+            onValueChange={onSearchChange}
+          />
+          <CommandList id="product-picker-listbox" role="listbox">
+            {isLoading && (
+              <div role="status" className="px-3 py-6 text-center text-sm text-slate-600">
+                Searching products...
+              </div>
+            )}
+            {error && (
+              <div role="alert" className="px-3 py-4 text-sm text-red-700">
+                {error.message || 'Products could not be loaded.'}
+              </div>
+            )}
+            {!isLoading && !error && products.length === 0 && (
+              <CommandEmpty>No products found.</CommandEmpty>
+            )}
+            {!error &&
+              products.map((product) => (
+                <CommandItem
+                  key={product.id}
+                  value={String(product.id)}
+                  onSelect={() => {
+                    onValueChange(product)
+                    setOpen(false)
+                  }}
+                  className="cursor-pointer"
+                >
+                  <span className="font-medium">{product.sku}</span>
+                  <span className="ml-2 truncate text-slate-600">
+                    {product.name}
+                  </span>
+                </CommandItem>
+              ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  )
+}

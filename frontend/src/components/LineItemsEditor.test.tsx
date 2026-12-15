@@ -1,0 +1,186 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { LineItemValue } from './LineItemsEditor'
+import { LineItemsEditor } from './LineItemsEditor'
+import type { Product } from '@/types/product'
+
+const originalResizeObserver = globalThis.ResizeObserver
+const originalScrollIntoView = Element.prototype.scrollIntoView
+
+class TestResizeObserver implements ResizeObserver {
+  constructor(_callback: ResizeObserverCallback) {}
+
+  observe(_target: Element): void {}
+
+  unobserve(_target: Element): void {}
+
+  disconnect(): void {}
+}
+
+beforeAll(() => {
+  globalThis.ResizeObserver = TestResizeObserver
+  Object.defineProperty(Element.prototype, 'scrollIntoView', {
+    value: vi.fn(),
+    configurable: true,
+  })
+})
+
+afterAll(() => {
+  globalThis.ResizeObserver = originalResizeObserver
+  Object.defineProperty(Element.prototype, 'scrollIntoView', {
+    value: originalScrollIntoView,
+    configurable: true,
+  })
+})
+
+const phone: Product = {
+  id: 8,
+  sku: 'PHONE-008',
+  name: 'Smartphone 8',
+  unit_cost: '199.00',
+  quantity_on_hand: 12,
+  is_active: true,
+}
+
+const cable: Product = {
+  id: 9,
+  sku: 'CABLE-009',
+  name: 'USB-C Cable',
+  unit_cost: '8.50',
+  quantity_on_hand: 40,
+  is_active: true,
+}
+
+function renderEditor(
+  initialValue: LineItemValue[],
+  options: { showUnitCost?: boolean } = {},
+) {
+  function ControlledEditor() {
+    const [value, setValue] = useState(initialValue)
+    const [search, setSearch] = useState('')
+
+    return (
+      <LineItemsEditor
+        value={value}
+        onChange={setValue}
+        products={[phone, cable]}
+        search={search}
+        onSearchChange={setSearch}
+        isLoading={false}
+        error={null}
+        showUnitCost={options.showUnitCost}
+      />
+    )
+  }
+
+  return render(<ControlledEditor />)
+}
+
+describe('LineItemsEditor', () => {
+  it('adds a new row with an initial quantity', async () => {
+    const user = userEvent.setup()
+    renderEditor([])
+
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+
+    const row = screen.getByRole('group', { name: 'Line item 1' })
+    expect(
+      within(row).getByRole('spinbutton', { name: 'Quantity for line item 1' }),
+    ).toHaveValue(1)
+  })
+
+  it('edits one row without changing the product or quantity in another row', async () => {
+    const user = userEvent.setup()
+    renderEditor([
+      { key: 'first', product: null, quantity: 1 },
+      { key: 'second', product: null, quantity: 4 },
+    ])
+
+    const firstRow = screen.getByRole('group', { name: 'Line item 1' })
+    await user.click(
+      within(firstRow).getByRole('combobox', { name: 'Select product' }),
+    )
+    await user.click(
+      screen.getByRole('option', { name: /PHONE-008.*Smartphone 8/ }),
+    )
+    const secondRow = screen.getByRole('group', { name: 'Line item 2' })
+    await user.click(
+      within(secondRow).getByRole('combobox', { name: 'Select product' }),
+    )
+    await user.click(
+      screen.getByRole('option', { name: /CABLE-009.*USB-C Cable/ }),
+    )
+    await user.clear(
+      within(firstRow).getByRole('spinbutton', {
+        name: 'Quantity for line item 1',
+      }),
+    )
+    await user.type(
+      within(firstRow).getByRole('spinbutton', {
+        name: 'Quantity for line item 1',
+      }),
+      '3',
+    )
+
+    expect(
+      within(firstRow).getByRole('combobox', { name: 'Select product' }),
+    ).toHaveTextContent('PHONE-008 - Smartphone 8')
+    expect(
+      within(firstRow).getByRole('spinbutton', {
+        name: 'Quantity for line item 1',
+      }),
+    ).toHaveValue(3)
+    expect(
+      within(secondRow).getByRole('combobox', { name: 'Select product' }),
+    ).toHaveTextContent('CABLE-009 - USB-C Cable')
+    expect(
+      within(secondRow).getByRole('spinbutton', {
+        name: 'Quantity for line item 2',
+      }),
+    ).toHaveValue(4)
+  })
+
+  it('removes only the selected row', async () => {
+    const user = userEvent.setup()
+    renderEditor([
+      { key: 'first', product: phone, quantity: 2 },
+      { key: 'second', product: cable, quantity: 4 },
+    ])
+
+    await user.click(
+      within(screen.getByRole('group', { name: 'Line item 1' })).getByRole(
+        'button',
+        { name: 'Remove line item 1' },
+      ),
+    )
+
+    const remainingRow = screen.getByRole('group', { name: 'Line item 1' })
+    expect(screen.getAllByRole('group', { name: /Line item/ })).toHaveLength(1)
+    expect(
+      within(remainingRow).getByRole('combobox', { name: 'Select product' }),
+    ).toHaveTextContent('CABLE-009 - USB-C Cable')
+    expect(
+      within(remainingRow).getByRole('spinbutton', {
+        name: 'Quantity for line item 1',
+      }),
+    ).toHaveValue(4)
+  })
+
+  it('renders unit cost only when the optional column is enabled', () => {
+    const initialValue = [{ key: 'first', product: phone, quantity: 1 }]
+    const { unmount } = renderEditor(initialValue, { showUnitCost: true })
+
+    expect(
+      screen.getByRole('spinbutton', { name: 'Unit cost for line item 1' }),
+    ).toBeInTheDocument()
+
+    unmount()
+    renderEditor(initialValue)
+
+    expect(
+      screen.queryByRole('spinbutton', { name: 'Unit cost for line item 1' }),
+    ).not.toBeInTheDocument()
+  })
+})
