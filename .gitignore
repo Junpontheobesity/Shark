@@ -1,0 +1,38 @@
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python cache and build output
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# Django local files
+.env
+*.sqlite3
+staticfiles/
+media/
+
+# Node dependencies and frontend build output
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
+.vite/
+
+# Local development artifacts
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
+.worktrees/
+.superpowers/
+.worktrees/
