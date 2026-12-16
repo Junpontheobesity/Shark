@@ -76,7 +76,7 @@ describe('auth API', () => {
         username: 'admin',
         full_name: 'SHARK Admin',
         email: 'admin@example.com',
-        role: 'admin',
+        role: 'ADMIN',
         is_active: true,
       },
     })
@@ -84,6 +84,44 @@ describe('auth API', () => {
     await expect(getCurrentUser()).resolves.toMatchObject({
       username: 'admin',
       role: 'admin',
+    })
+  })
+
+  it('normalizes an uppercase storekeeper role from the auth API', async () => {
+    setAccessToken('access-me')
+    mocks.get.mockResolvedValue({
+      data: {
+        id: 8,
+        username: 'storekeeper',
+        full_name: 'SHARK Storekeeper',
+        email: 'keeper@example.com',
+        role: 'STOREKEEPER',
+        is_active: true,
+      },
+    })
+
+    await expect(getCurrentUser()).resolves.toMatchObject({
+      username: 'storekeeper',
+      role: 'storekeeper',
+    })
+  })
+
+  it('rejects an unknown role from the auth API', async () => {
+    setAccessToken('access-me')
+    mocks.get.mockResolvedValue({
+      data: {
+        id: 9,
+        username: 'unknown',
+        full_name: 'Unknown Role',
+        email: null,
+        role: 'OWNER',
+        is_active: true,
+      },
+    })
+
+    await expect(getCurrentUser()).rejects.toMatchObject({
+      code: 'unexpected_error',
+      message: 'Unexpected authentication role.',
     })
   })
 

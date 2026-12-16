@@ -8,6 +8,7 @@ import {
 } from '@/lib/authTokens'
 import {
   ApiError,
+  type AuthRole,
   type ApiErrorShape,
   type AuthLoginResponse,
   type AuthRefreshResponse,
@@ -38,6 +39,18 @@ export function toApiError(error: unknown): ApiError {
   return new ApiError({
     code: 'unexpected_error',
     message: 'An unexpected error occurred.',
+    details: {},
+  })
+}
+
+export function normalizeAuthRole(role: string): AuthRole {
+  if (role === 'ADMIN' || role === 'admin') return 'admin'
+  if (role === 'STOREKEEPER' || role === 'storekeeper') {
+    return 'storekeeper'
+  }
+  throw new ApiError({
+    code: 'unexpected_error',
+    message: 'Unexpected authentication role.',
     details: {},
   })
 }
@@ -122,7 +135,10 @@ export async function refreshSession(): Promise<AuthRefreshResponse> {
 
 export async function getCurrentUser(): Promise<AuthUser> {
   const response = await apiClient.get<AuthUser>('/auth/me/')
-  return response.data
+  return {
+    ...response.data,
+    role: normalizeAuthRole(response.data.role),
+  }
 }
 
 export async function logout(): Promise<{ code: string; message: string }> {
