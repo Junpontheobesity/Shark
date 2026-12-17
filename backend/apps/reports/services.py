@@ -110,6 +110,11 @@ def get_business_window(period_days):
     return start, end
 
 
+def _get_week_bucket_day(local_day, local_start):
+    bucket_day = local_day - timedelta(days=local_day.weekday())
+    return max(bucket_day, local_start)
+
+
 def get_dashboard_movement(period_days):
     period_start, period_end = get_business_window(period_days)
     business_timezone = ZoneInfo(settings.BUSINESS_TIME_ZONE)
@@ -177,12 +182,7 @@ def get_dashboard_movement(period_days):
 
     for row in rows:
         local_day = row["created_at"].astimezone(business_timezone).date()
-        if local_day.weekday() == 0:
-            bucket_day = local_day
-        else:
-            bucket_day = local_day - timedelta(days=local_day.weekday())
-        if bucket_day < local_start:
-            bucket_day = local_start
+        bucket_day = _get_week_bucket_day(local_day, local_start)
         bucket = totals.get(bucket_day.isoformat())
         if bucket is None:
             if bucket_day not in week_starts:
