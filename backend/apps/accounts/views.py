@@ -86,8 +86,6 @@ class LoginView(APIView):
 
 
 class RefreshView(TokenRefreshView):
-    permission_classes = (AllowAny,)
-
     @extend_schema(
         summary="Refresh an access token",
         description="Public endpoint. Submits a valid refresh token and returns a new access token.",

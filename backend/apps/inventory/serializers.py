@@ -187,7 +187,7 @@ class StockTransactionSerializer(serializers.ModelSerializer):
 class StockDocumentHeaderSerializer(serializers.ModelSerializer):
     class Meta:
         model = StockDocument
-        fields = (
+        fields: tuple[str, ...] = (
             "id",
             "doc_number",
             "doc_type",
@@ -197,12 +197,14 @@ class StockDocumentHeaderSerializer(serializers.ModelSerializer):
             "created_by",
             "created_at",
         )
-        read_only_fields = fields
+        read_only_fields: tuple[str, ...] = fields
 
 
 class StockDocumentDetailSerializer(StockDocumentHeaderSerializer):
     transactions = StockTransactionSerializer(many=True, read_only=True)
 
     class Meta(StockDocumentHeaderSerializer.Meta):
-        fields = StockDocumentHeaderSerializer.Meta.fields + ("transactions",)
-        read_only_fields = fields
+        fields: tuple[str, ...] = (
+            StockDocumentHeaderSerializer.Meta.fields + ("transactions",)
+        )
+        read_only_fields: tuple[str, ...] = fields
