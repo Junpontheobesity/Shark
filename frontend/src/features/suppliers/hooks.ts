@@ -8,7 +8,7 @@ import {
   type SupplierListParams,
 } from './api'
 
-export const supplierKeys = {
+const supplierKeys = {
   all: ['suppliers'] as const,
   lists: () => ['suppliers', 'list'] as const,
   list: (params: SupplierListParams) =>
@@ -24,7 +24,7 @@ export function useSuppliers(params: SupplierListParams = {}) {
   })
 }
 
-export function useSupplier(id: number) {
+function useSupplier(id: number) {
   return useQuery({
     queryKey: supplierKeys.detail(id),
     queryFn: () => getSupplier(id),
