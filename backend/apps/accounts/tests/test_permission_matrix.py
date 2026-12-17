@@ -478,6 +478,7 @@ class CompleteRegisteredEndpointPermissionMatrixTests(TestCase):
         ("GET", "stock-document-detail"): "active",
         ("GET", "stock-transaction-list"): "active",
         ("GET", "product-history"): "active",
+        ("GET", "product-serial-list"): "active",
         ("GET", "dashboard-summary"): "active",
         ("GET", "dashboard-movement"): "active",
         ("GET", "dashboard-value-by-category"): "active",
@@ -502,6 +503,15 @@ class CompleteRegisteredEndpointPermissionMatrixTests(TestCase):
             full_name="Complete Matrix Keeper",
             password="Strong-complete-matrix-keeper-42",
             role=User.Role.STOREKEEPER,
+        )
+        category = Category.objects.create(name="Complete Matrix Category")
+        self.product = Product.objects.create(
+            sku="COMPLETE-MATRIX-001",
+            name="Complete Matrix Product",
+            category=category,
+            unit_cost="10.00",
+            selling_price="20.00",
+            reorder_level=1,
         )
 
     def authenticate(self, user):
@@ -538,11 +548,12 @@ class CompleteRegisteredEndpointPermissionMatrixTests(TestCase):
             "purchase-order-cancel-action",
             "stock-document-detail",
             "product-history",
+            "product-serial-list",
         }
         if route_name in detail_routes:
             kwargs = (
-                {"product_id": 1}
-                if route_name == "product-history"
+                {"product_id": self.product.id}
+                if route_name in ("product-history", "product-serial-list")
                 else {"pk": 1}
             )
             return reverse(route_name, kwargs=kwargs)
