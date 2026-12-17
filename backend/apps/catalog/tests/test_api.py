@@ -108,6 +108,29 @@ class CatalogApiTests(TestCase):
         self.assert_error(category_create, 403, "permission_denied")
         self.assert_error(product_update, 403, "permission_denied")
 
+    def test_product_list_and_detail_include_category_name(self):
+        self.authenticate(self.keeper)
+
+        list_response = self.client.get(
+            "/api/v1/products/",
+            {"category": self.audio.id},
+        )
+        self.assertEqual(list_response.status_code, 200)
+        product_data = next(
+            item
+            for item in list_response.data["results"]
+            if item["id"] == self.low_product.id
+        )
+        self.assertEqual(product_data["category"], self.audio.id)
+        self.assertEqual(product_data["category_name"], self.audio.name)
+
+        detail_response = self.client.get(
+            f"/api/v1/products/{self.low_product.id}/"
+        )
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertEqual(detail_response.data["category"], self.audio.id)
+        self.assertEqual(detail_response.data["category_name"], self.audio.name)
+
     def test_unauthenticated_catalog_requests_return_401(self):
         responses = [
             self.client.get("/api/v1/categories/"),
@@ -263,6 +286,118 @@ class CatalogApiTests(TestCase):
         self.assertIn(self.low_product.id, ids)
         self.assertNotIn(self.inactive_low_product.id, ids)
         self.assertNotIn(self.out_product.id, ids)
+
+    def test_product_list_includes_computed_stock_status(self):
+        zero_reorder = Product.objects.create(
+            sku="ZERO-REORDER",
+            name="Zero Reorder Product",
+            category=self.audio,
+            unit_cost="5.00",
+            selling_price="10.00",
+            reorder_level=0,
+            quantity_on_hand=0,
+        )
+        at_reorder = Product.objects.create(
+            sku="AT-REORDER",
+            name="At Reorder Product",
+            category=self.audio,
+            unit_cost="5.00",
+            selling_price="10.00",
+            reorder_level=5,
+            quantity_on_hand=5,
+        )
+        serialized = Product.objects.create(
+            sku="SERIAL-LOW",
+            name="Serialized Low Product",
+            category=self.audio,
+            unit_cost="5.00",
+            selling_price="10.00",
+            reorder_level=5,
+            quantity_on_hand=4,
+            tracks_serial=1,
+        )
+
+        self.authenticate(self.keeper)
+        list_response = self.client.get("/api/v1/products/")
+        self.assertEqual(list_response.status_code, 200)
+        products = {
+            product["id"]: product
+            for product in list_response.data["results"]
+        }
+
+        self.assertEqual(
+            products[zero_reorder.id]["stock_status"],
+            "OUT_OF_STOCK",
+        )
+        self.assertEqual(
+            products[self.out_product.id]["stock_status"],
+            "OUT_OF_STOCK",
+        )
+        self.assertEqual(
+            products[at_reorder.id]["stock_status"],
+            "LOW_STOCK",
+        )
+        self.assertEqual(
+            products[self.normal_product.id]["stock_status"],
+            "IN_STOCK",
+        )
+        self.assertEqual(
+            products[self.inactive_low_product.id]["stock_status"],
+            "LOW_STOCK",
+        )
+        self.assertEqual(products[serialized.id]["tracks_serial"], 1)
+        self.assertEqual(products[serialized.id]["stock_status"], "LOW_STOCK")
+        self.assertEqual(products[self.low_product.id]["unit_cost"], "25.00")
+
+        low_stock_response = self.client.get(
+            "/api/v1/products/",
+            {"low_stock": "true"},
+        )
+        self.assertEqual(low_stock_response.status_code, 200)
+        low_stock_ids = {
+            product["id"] for product in low_stock_response.data["results"]
+        }
+        self.assertNotIn(self.inactive_low_product.id, low_stock_ids)
+
+        self.authenticate(self.admin)
+        admin_response = self.client.get("/api/v1/products/")
+        self.assertEqual(admin_response.status_code, 200)
+        admin_products = {
+            product["id"]: product
+            for product in admin_response.data["results"]
+        }
+        self.assertEqual(
+            admin_products[self.low_product.id]["stock_status"],
+            "LOW_STOCK",
+        )
+        self.assertEqual(
+            admin_products[self.low_product.id]["unit_cost"],
+            "25.00",
+        )
+
+        create_response = self.client.post(
+            "/api/v1/products/",
+            {
+                "sku": "FORGED-STATUS",
+                "name": "Forged Status Product",
+                "category": self.audio.id,
+                "unit_cost": "5.00",
+                "selling_price": "10.00",
+                "reorder_level": 5,
+                "stock_status": "IN_STOCK",
+            },
+            format="json",
+        )
+        self.assertEqual(create_response.status_code, 201)
+        self.assertEqual(create_response.data["stock_status"], "OUT_OF_STOCK")
+
+        update_response = self.client.patch(
+            f"/api/v1/products/{self.normal_product.id}/",
+            {"stock_status": "OUT_OF_STOCK"},
+            format="json",
+        )
+        self.assertEqual(update_response.status_code, 200)
+        self.assertEqual(update_response.data["stock_status"], "IN_STOCK")
 
     def test_is_active_filter(self):
         self.authenticate(self.keeper)

@@ -12,11 +12,15 @@ export interface Product {
   image_url?: string | null
 }
 
+export type ProductStockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK'
+
 export interface ProductDetail extends Product {
   category: number
+  category_name: string
   description: string | null
   selling_price: string
   reorder_level: number
+  stock_status: ProductStockStatus
   tracks_serial: number
   created_at: string
   updated_at: string

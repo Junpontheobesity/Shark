@@ -74,7 +74,11 @@ class CategoryViewSet(viewsets.ModelViewSet):
 
 @extend_schema(tags=["products"])
 class ProductViewSet(viewsets.ModelViewSet):
-    queryset = Product.objects.defer("image").order_by("name", "id")
+    queryset = (
+        Product.objects.select_related("category")
+        .defer("image")
+        .order_by("name", "id")
+    )
     serializer_class = ProductSerializer
     permission_classes = (IsActiveUser,)
     http_method_names = ("get", "post", "patch", "head", "options")

@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   role: 'admin' as 'admin' | 'storekeeper',
@@ -18,13 +18,16 @@ const mocks = vi.hoisted(() => ({
           sku: 'SPK-001',
           name: 'Bluetooth Speaker',
           category: 3,
+          category_name: 'Audio',
           description: 'Portable speaker',
           unit_cost: '25.00',
           selling_price: '39.99',
           reorder_level: 5,
           quantity_on_hand: 3,
+          stock_status: 'LOW_STOCK',
           tracks_serial: 0,
           is_active: true,
+          image_url: null as string | null,
           created_at: '2026-12-15T00:00:00Z',
           updated_at: '2026-12-15T00:00:00Z',
         },
@@ -32,7 +35,12 @@ const mocks = vi.hoisted(() => ({
     },
   },
   updateMutate: vi.fn(),
+  imageGet: vi.fn(),
   productParams: undefined as Record<string, unknown> | undefined,
+}))
+
+vi.mock('@/features/auth/api', () => ({
+  apiClient: { get: mocks.imageGet },
 }))
 
 vi.mock('@/features/auth/useAuth', () => ({
@@ -67,8 +75,15 @@ describe('ProductsListPage', () => {
   beforeEach(() => {
     mocks.role = 'admin'
     mocks.products.data.results[0].is_active = true
+    mocks.products.data.results[0].stock_status = 'LOW_STOCK'
+    mocks.products.data.results[0].image_url = null
     mocks.updateMutate.mockReset()
+    mocks.imageGet.mockReset()
     mocks.productParams = undefined
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it('binds low_stock=true in the URL to the products query', () => {
@@ -97,6 +112,108 @@ describe('ProductsListPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('shows the requested product and inventory columns without reorder level', () => {
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    expect(
+      screen.getAllByRole('columnheader').map((header) => header.textContent?.trim()),
+    ).toEqual([
+      'SKU',
+      'Product',
+      'Category',
+      'Selling Price',
+      'Unit Cost',
+      'On Hand',
+      'Stock Status',
+      'Status',
+      'Actions',
+    ])
+    expect(screen.getByText('Audio')).toBeInTheDocument()
+    expect(screen.getByText('$39.99')).toBeInTheDocument()
+    expect(screen.getByText('$25.00')).toBeInTheDocument()
+    expect(screen.getByText('3')).toBeInTheDocument()
+    expect(screen.getByText('Low Stock')).toBeInTheDocument()
+    expect(screen.getByText('Active')).toBeInTheDocument()
+    expect(screen.queryByText('5')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Bluetooth Speaker' }),
+    ).toHaveAttribute('href', '/products/12')
+  })
+
+  it.each([
+    ['IN_STOCK', 'In Stock', 'bg-emerald-100'],
+    ['LOW_STOCK', 'Low Stock', 'bg-amber-100'],
+    ['OUT_OF_STOCK', 'Out of Stock', 'bg-red-100'],
+  ])('renders backend stock status %s independently of product status', (status, label, badgeClass) => {
+    mocks.products.data.results[0].stock_status = status
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText(label)).toHaveClass(badgeClass)
+    expect(screen.getByText('Active')).toBeInTheDocument()
+  })
+
+  it('shows inactive product status separately from out-of-stock status', () => {
+    mocks.products.data.results[0].stock_status = 'OUT_OF_STOCK'
+    mocks.products.data.results[0].is_active = false
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Out of Stock')).toHaveClass('bg-red-100')
+    expect(screen.getByText('Inactive')).toHaveClass('bg-red-100')
+  })
+
+  it('renders a small thumbnail when the product has an image', async () => {
+    const createObjectURL = vi.fn().mockReturnValue('blob:product-thumbnail')
+    const revokeObjectURL = vi.fn()
+    const NativeURL = URL
+    const ThumbnailURL = Object.assign(class extends NativeURL {}, {
+      createObjectURL,
+      revokeObjectURL,
+    })
+    vi.stubGlobal('URL', ThumbnailURL)
+    mocks.products.data.results[0].image_url = '/products/12/image/'
+    mocks.imageGet.mockResolvedValue({ data: new Blob() })
+
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    const image = await screen.findByRole('img', { name: 'Bluetooth Speaker' })
+    expect(image).toHaveAttribute('src', 'blob:product-thumbnail')
+    expect(image).toHaveClass('h-10', 'w-10')
+    expect(mocks.imageGet).toHaveBeenCalledWith('/products/12/image/', {
+      responseType: 'blob',
+    })
+  })
+
+  it('shows a small placeholder when the product has no image', () => {
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    expect(
+      screen.getByRole('img', {
+        name: 'Bluetooth Speaker image placeholder',
+      }),
+    ).toHaveClass('h-10', 'w-10')
+    expect(mocks.imageGet).not.toHaveBeenCalled()
+  })
+
   it('hides the add action from storekeepers', () => {
     mocks.role = 'storekeeper'
     render(
@@ -107,6 +224,20 @@ describe('ProductsListPage', () => {
 
     expect(
       screen.queryByRole('link', { name: 'Add product' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows unit cost to storekeepers who are permitted to view it', () => {
+    mocks.role = 'storekeeper'
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('$25.00')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('columnheader', { name: 'Actions' }),
     ).not.toBeInTheDocument()
   })
 

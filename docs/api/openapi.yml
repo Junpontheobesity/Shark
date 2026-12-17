@@ -2089,6 +2089,16 @@ components:
           maxLength: 200
         category:
           type: integer
+        category_name:
+          type: string
+          readOnly: true
+        stock_status:
+          type: string
+          enum:
+          - IN_STOCK
+          - LOW_STOCK
+          - OUT_OF_STOCK
+          readOnly: true
         description:
           type: string
           nullable: true
@@ -2262,6 +2272,7 @@ components:
           readOnly: true
       required:
       - category
+      - category_name
       - created_at
       - has_image
       - id
@@ -2275,6 +2286,7 @@ components:
       - sku
       - unit_cost
       - updated_at
+      - stock_status
     ProductRequest:
       type: object
       properties:

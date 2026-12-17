@@ -5,6 +5,7 @@ import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FilterBar } from '@/components/FilterBar'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { StatusBadge } from '@/components/StatusBadge'
+import { CatalogImage } from '@/components/CatalogImage'
 import { useUpdateProduct } from '@/features/products/hooks'
 import { useAuth } from '@/features/auth/useAuth'
 import { useCategories } from '@/features/categories/hooks'
@@ -103,30 +104,56 @@ export function ProductsListPage() {
       id: 'sku',
       header: 'SKU',
       cell: (product) => (
-        <Link
-          className="font-medium text-slate-950 underline-offset-4 hover:underline"
-          to={`/products/${product.id}`}
-        >
+        <span className="font-medium text-slate-950">
           {product.sku}
-        </Link>
+        </span>
       ),
     },
-    { id: 'name', header: 'Name', cell: (product) => product.name },
+    {
+      id: 'name',
+      header: 'Product',
+      cell: (product) => (
+        <div className="flex min-w-48 items-center gap-3">
+          <CatalogImage
+            imageUrl={product.image_url}
+            imageVersion={product.updated_at}
+            alt={product.name}
+          />
+          <Link
+            className="font-medium text-slate-950 underline-offset-4 hover:underline"
+            to={`/products/${product.id}`}
+          >
+            {product.name}
+          </Link>
+        </div>
+      ),
+    },
     {
       id: 'category',
       header: 'Category',
-      cell: (product) => String(product.category),
+      cell: (product) => product.category_name,
+    },
+    {
+      id: 'selling_price',
+      header: 'Selling Price',
+      cell: (product) => `$${product.selling_price}`,
     },
     {
       id: 'unit_cost',
-      header: 'Unit cost',
-      cell: (product) => product.unit_cost,
+      header: 'Unit Cost',
+      cell: (product) => `$${product.unit_cost}`,
     },
     {
       id: 'quantity_on_hand',
-      header: 'On hand',
+      header: 'On Hand',
       sortable: false,
       cell: (product) => String(product.quantity_on_hand),
+    },
+    {
+      id: 'stock_status',
+      header: 'Stock Status',
+      sortable: false,
+      cell: (product) => <StatusBadge status={product.stock_status} />,
     },
     {
       id: 'is_active',

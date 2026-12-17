@@ -93,6 +93,8 @@ class CategorySerializer(serializers.ModelSerializer):
 class ProductSerializer(serializers.ModelSerializer):
     image = serializers.FileField(write_only=True, required=False, allow_null=True)
     clear_image = serializers.BooleanField(write_only=True, required=False)
+    category_name = serializers.CharField(source="category.name", read_only=True)
+    stock_status = serializers.SerializerMethodField()
     has_image = serializers.SerializerMethodField()
     image_name = serializers.CharField(read_only=True)
     image_content_type = serializers.CharField(read_only=True)
@@ -105,6 +107,8 @@ class ProductSerializer(serializers.ModelSerializer):
             "sku",
             "name",
             "category",
+            "category_name",
+            "stock_status",
             "description",
             "unit_cost",
             "selling_price",
@@ -124,6 +128,8 @@ class ProductSerializer(serializers.ModelSerializer):
         read_only_fields = (
             "id",
             "quantity_on_hand",
+            "category_name",
+            "stock_status",
             "has_image",
             "image_name",
             "image_content_type",
@@ -131,6 +137,13 @@ class ProductSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+
+    def get_stock_status(self, obj: Product) -> str:
+        if obj.quantity_on_hand == 0:
+            return "OUT_OF_STOCK"
+        if obj.quantity_on_hand <= obj.reorder_level:
+            return "LOW_STOCK"
+        return "IN_STOCK"
 
     def get_has_image(self, obj) -> bool:
         return bool(obj.image)
