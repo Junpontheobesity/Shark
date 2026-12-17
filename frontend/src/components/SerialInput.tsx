@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 export interface SerialInputProps {
   id: string
@@ -17,14 +17,14 @@ export function SerialInput({
   onChange,
   error,
 }: SerialInputProps) {
-  const [rawValue, setRawValue] = useState(value.join('\n'))
+  const valueText = value.join('\n')
+  const [previousValueText, setPreviousValueText] = useState(valueText)
+  const [rawValue, setRawValue] = useState(valueText)
 
-  useEffect(() => {
-    const nextRawValue = value.join('\n')
-    if (nextRawValue !== rawValue) {
-      setRawValue(nextRawValue)
-    }
-  }, [rawValue, value])
+  if (valueText !== previousValueText) {
+    setPreviousValueText(valueText)
+    setRawValue(valueText)
+  }
 
   const normalizedCount = value
     .map((serial) => serial.trim())
