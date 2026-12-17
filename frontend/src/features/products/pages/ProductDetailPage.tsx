@@ -1,13 +1,22 @@
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '@/features/auth/useAuth'
+import { DataTable, type DataTableColumn } from '@/components/DataTable'
+import { useStockTransactions } from '@/features/stock/hooks'
+import type { StockTransaction } from '@/features/stock/types'
 import { useProduct } from '../hooks'
 import { ProductInfo } from '../components/ProductInfo'
+
+function formatDateTime(value: string): string {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+}
 
 export function ProductDetailPage() {
   const { id } = useParams()
   const productId = Number(id)
   const { role } = useAuth()
   const product = useProduct(productId)
+  const history = useStockTransactions({ product: productId, page_size: 20 })
 
   if (product.isLoading) {
     return (
@@ -33,6 +42,38 @@ export function ProductDetailPage() {
     )
   }
 
+  const historyColumns: readonly DataTableColumn<StockTransaction>[] = [
+    {
+      id: 'doc',
+      header: 'Document',
+      cell: (row) => (
+        <Link
+          className="font-medium underline-offset-4 hover:underline"
+          to={`/stock/documents/${row.doc}`}
+        >
+          #{row.doc}
+        </Link>
+      ),
+    },
+    { id: 'type', header: 'Type', cell: (row) => row.doc_type },
+    {
+      id: 'quantity',
+      header: 'Quantity change',
+      cell: (row) => String(row.quantity_change),
+    },
+    {
+      id: 'balance',
+      header: 'Balance after',
+      cell: (row) => String(row.balance_after),
+    },
+    { id: 'cost', header: 'Unit cost', cell: (row) => row.unit_cost },
+    {
+      id: 'created',
+      header: 'Created',
+      cell: (row) => formatDateTime(row.created_at),
+    },
+  ]
+
   return (
     <section className="space-y-5">
       <Link
@@ -53,6 +94,27 @@ export function ProductDetailPage() {
         )}
       </div>
       <ProductInfo product={product.data} />
+      <div className="space-y-3">
+        <h2 className="text-lg font-semibold">Stock history</h2>
+        <DataTable
+          columns={historyColumns}
+          rows={history.data?.results ?? []}
+          getRowId={(row) => row.id}
+          page={1}
+          pageSize={20}
+          total={history.data?.count ?? 0}
+          sort={null}
+          onPageChange={() => undefined}
+          onSortChange={() => undefined}
+          isLoading={history.isLoading}
+          error={
+            history.error
+              ? 'Stock history could not be loaded.'
+              : undefined
+          }
+          emptyMessage="No stock history found."
+        />
+      </div>
     </section>
   )
 }

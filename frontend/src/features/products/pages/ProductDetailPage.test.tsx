@@ -23,6 +23,28 @@ const mocks = vi.hoisted(() => ({
       updated_at: '2026-12-15T00:00:00Z',
     },
   },
+  stockHistory: {
+    isLoading: false,
+    error: null,
+    data: {
+      count: 1,
+      next: null,
+      previous: null,
+      results: [
+        {
+          id: 31,
+          doc: 20,
+          doc_type: 'ISSUE',
+          product: 12,
+          quantity_change: -2,
+          balance_after: 3,
+          unit_cost: '25.00',
+          po_item: null,
+          created_at: '2026-12-17T05:00:00Z',
+        },
+      ],
+    },
+  },
 }))
 
 vi.mock('@/features/auth/useAuth', () => ({
@@ -33,6 +55,10 @@ vi.mock('@/features/products/hooks', () => ({
   useProduct: () => mocks.product,
 }))
 
+vi.mock('@/features/stock/hooks', () => ({
+  useStockTransactions: () => mocks.stockHistory,
+}))
+
 import { ProductDetailPage } from './ProductDetailPage'
 
 describe('ProductDetailPage', () => {
@@ -40,7 +66,7 @@ describe('ProductDetailPage', () => {
     mocks.role = 'admin'
   })
 
-  it('shows product information only and an admin edit action', () => {
+  it('shows product information, on-hand, stock history, and an admin edit action', () => {
     render(
       <MemoryRouter initialEntries={['/products/12']}>
         <Routes>
@@ -59,9 +85,12 @@ describe('ProductDetailPage', () => {
     expect(
       screen.getByRole('link', { name: 'Edit product' }),
     ).toBeInTheDocument()
+    expect(screen.getByText('Quantity on hand')).toBeInTheDocument()
+    expect(screen.getAllByText('3').length).toBeGreaterThanOrEqual(1)
     expect(
-      screen.queryByRole('heading', { name: 'Stock history' }),
-    ).not.toBeInTheDocument()
+      screen.getByRole('heading', { name: 'Stock history' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('-2')).toBeInTheDocument()
   })
 
   it('hides the edit action from storekeepers', () => {

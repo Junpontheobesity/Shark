@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
     },
   },
   updateMutate: vi.fn(),
+  productParams: undefined as Record<string, unknown> | undefined,
 }))
 
 vi.mock('@/features/auth/useAuth', () => ({
@@ -39,7 +40,10 @@ vi.mock('@/features/auth/useAuth', () => ({
 }))
 
 vi.mock('@/features/products/hooks', () => ({
-  useProducts: () => mocks.products,
+  useProducts: (params: Record<string, unknown>) => {
+    mocks.productParams = params
+    return mocks.products
+  },
   useUpdateProduct: () => ({
     mutateAsync: mocks.updateMutate,
     isPending: false,
@@ -64,6 +68,17 @@ describe('ProductsListPage', () => {
     mocks.role = 'admin'
     mocks.products.data.results[0].is_active = true
     mocks.updateMutate.mockReset()
+    mocks.productParams = undefined
+  })
+
+  it('binds low_stock=true in the URL to the products query', () => {
+    render(
+      <MemoryRouter initialEntries={['/products?low_stock=true']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    expect(mocks.productParams).toMatchObject({ low_stock: true })
   })
 
   it('renders products and an admin-only add action', () => {
