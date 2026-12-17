@@ -19,7 +19,6 @@ from .serializers import (
     CreateUserSerializer,
     LoginSerializer,
     LogoutSerializer,
-    RefreshSerializer,
     UpdateUserSerializer,
     UserSerializer,
 )

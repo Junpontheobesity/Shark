@@ -79,11 +79,6 @@ def main():
             groups.setdefault(group, [])
 
             postman_url = "{{baseUrl}}" + path
-            url_variables = []
-            for parameter in operation.get("parameters", []):
-                name = parameter.get("name")
-                if name:
-                    postman_url += ""
             # Convert path placeholders to Postman variables.
             postman_url = re.sub(r"{([^}]+)}", r"{{\1}}", postman_url)
 
