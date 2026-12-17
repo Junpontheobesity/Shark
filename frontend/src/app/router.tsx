@@ -13,6 +13,8 @@ import { PurchaseOrdersListPage } from '@/features/purchase-orders/pages/Purchas
 import { PurchaseOrderDetailPage } from '@/features/purchase-orders/pages/PurchaseOrderDetailPage'
 import { PurchaseOrderFormPage } from '@/features/purchase-orders/pages/PurchaseOrderFormPage'
 import { PurchaseOrderReceivePage } from '@/features/purchase-orders/pages/PurchaseOrderReceivePage'
+import { IssueStockPage } from '@/features/stock/pages/IssueStockPage'
+import { StockHistoryPage } from '@/features/stock/pages/StockHistoryPage'
 import { AdminRoute, ProtectedRoute, RootRedirect } from './routeGuards'
 
 export const appRoutes: RouteObject[] = [
@@ -94,6 +96,14 @@ export const appRoutes: RouteObject[] = [
           {
             path: '/purchase-orders/:id',
             element: <PurchaseOrderDetailPage />,
+          },
+          {
+            path: '/stock/issue',
+            element: <IssueStockPage />,
+          },
+          {
+            path: '/stock/history',
+            element: <StockHistoryPage />,
           },
           {
             path: '/users',

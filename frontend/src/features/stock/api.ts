@@ -47,6 +47,10 @@ export async function getStockDocuments(
   if (params.page_size !== undefined) query.page_size = params.page_size
   if (params.po !== undefined) query.po = params.po
   if (params.doc_type !== undefined) query.doc_type = params.doc_type
+  if (params.product !== undefined) query.product = params.product
+  if (params.type !== undefined) query.type = params.type
+  if (params.date_from !== undefined) query.date_from = params.date_from
+  if (params.date_to !== undefined) query.date_to = params.date_to
 
   const response = await apiClient.get<StockDocumentPage>(
     '/stock/documents/',

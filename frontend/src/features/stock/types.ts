@@ -79,6 +79,10 @@ export interface StockDocumentListParams {
   page_size?: number
   po?: number
   doc_type?: StockDocumentType
+  product?: number
+  type?: StockDocumentType
+  date_from?: string
+  date_to?: string
 }
 
 export interface StockTransactionListParams {
