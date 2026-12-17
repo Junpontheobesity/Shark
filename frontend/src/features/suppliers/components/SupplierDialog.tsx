@@ -13,6 +13,7 @@ import {
 import { InputField, TextareaField } from '@/components/FormField'
 import { useCreateSupplier, useUpdateSupplier } from '../hooks'
 import { supplierSchema, type SupplierFormValues } from '../schemas'
+import { CatalogImageField } from '@/components/CatalogImageField'
 
 interface SupplierDialogProps {
   open: boolean
@@ -37,6 +38,8 @@ export function SupplierDialog({
       email: '',
       address: '',
       is_active: true,
+      image: null,
+      clear_image: false,
     },
   })
 
@@ -49,6 +52,8 @@ export function SupplierDialog({
         email: supplier?.email ?? '',
         address: supplier?.address ?? '',
         is_active: supplier?.is_active ?? true,
+        image: null,
+        clear_image: false,
       })
     }
   }, [form, open, supplier])
@@ -61,7 +66,18 @@ export function SupplierDialog({
       email: values.email?.trim() || null,
       address: values.address?.trim() || null,
       is_active: values.is_active,
+    } as {
+      name: string
+      contact_person: string | null
+      phone: string | null
+      email: string | null
+      address: string | null
+      is_active: boolean
+      image?: File
+      clear_image?: boolean
     }
+    if (values.image) input.image = values.image
+    if (values.clear_image) input.clear_image = true
     try {
       if (isEdit && supplier) {
         await updateSupplier.mutateAsync(input)
@@ -140,6 +156,15 @@ export function SupplierDialog({
             control={form.control}
             name="address"
             label="Address"
+            disabled={pending}
+          />
+          <CatalogImageField
+            existingUrl={supplier?.image_url}
+            existingName={supplier?.image_name}
+            value={form.watch('image') ?? null}
+            clearImage={form.watch('clear_image') ?? false}
+            onChange={(image) => form.setValue('image', image)}
+            onClear={(clear) => form.setValue('clear_image', clear)}
             disabled={pending}
           />
           <label className="flex items-center gap-2 text-sm font-medium text-slate-700">

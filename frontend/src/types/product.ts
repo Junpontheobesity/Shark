@@ -6,6 +6,10 @@ export interface Product {
   quantity_on_hand: number
   is_active: boolean
   tracks_serial?: number
+  has_image?: boolean
+  image_name?: string | null
+  image_content_type?: string | null
+  image_url?: string | null
 }
 
 export interface ProductDetail extends Product {
@@ -35,6 +39,8 @@ export interface ProductInput {
   reorder_level: number
   tracks_serial: number
   is_active: boolean
+  image?: File | null
+  clear_image?: boolean
 }
 
 export type ProductUpdateInput = Partial<ProductInput>

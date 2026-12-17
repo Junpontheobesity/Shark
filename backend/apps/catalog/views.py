@@ -1,7 +1,9 @@
 from django.db.models import F
+from django.http import Http404, HttpResponse
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import viewsets
+from rest_framework.decorators import action
 from rest_framework.filters import SearchFilter
 
 from core.permissions import IsActiveUser, IsAdmin
@@ -12,7 +14,7 @@ from .serializers import CategorySerializer, ProductSerializer
 
 @extend_schema(tags=["categories"])
 class CategoryViewSet(viewsets.ModelViewSet):
-    queryset = Category.objects.all().order_by("name", "id")
+    queryset = Category.objects.defer("image").order_by("name", "id")
     serializer_class = CategorySerializer
     permission_classes = (IsActiveUser,)
     http_method_names = ("get", "post", "patch", "head", "options")
@@ -59,10 +61,20 @@ class CategoryViewSet(viewsets.ModelViewSet):
     def partial_update(self, request, *args, **kwargs):
         return super().partial_update(request, *args, **kwargs)
 
+    @action(detail=True, methods=["get"], url_path="image", url_name="image")
+    def image(self, request, pk=None):
+        category = self.get_object()
+        if not category.image or not category.image_content_type:
+            raise Http404
+        return HttpResponse(
+            bytes(category.image),
+            content_type=category.image_content_type,
+        )
+
 
 @extend_schema(tags=["products"])
 class ProductViewSet(viewsets.ModelViewSet):
-    queryset = Product.objects.all().order_by("name", "id")
+    queryset = Product.objects.defer("image").order_by("name", "id")
     serializer_class = ProductSerializer
     permission_classes = (IsActiveUser,)
     http_method_names = ("get", "post", "patch", "head", "options")
@@ -167,3 +179,13 @@ class ProductViewSet(viewsets.ModelViewSet):
     )
     def partial_update(self, request, *args, **kwargs):
         return super().partial_update(request, *args, **kwargs)
+
+    @action(detail=True, methods=["get"], url_path="image", url_name="image")
+    def image(self, request, pk=None):
+        product = self.get_object()
+        if not product.image or not product.image_content_type:
+            raise Http404
+        return HttpResponse(
+            bytes(product.image),
+            content_type=product.image_content_type,
+        )

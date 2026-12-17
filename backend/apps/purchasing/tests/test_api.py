@@ -1,4 +1,5 @@
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -124,6 +125,55 @@ class SupplierApiTests(TestCase):
         )
         self.assertEqual(update_response.status_code, 200)
         self.assertEqual(update_response.data["address"], "Updated address")
+
+    def test_supplier_image_upload_clear_and_retrieval(self):
+        self.authenticate(self.admin)
+        image = SimpleUploadedFile(
+            "supplier.webp",
+            b"RIFF" + b"\x00\x00\x00\x00" + b"WEBP" + b"supplier",
+            content_type="image/webp",
+        )
+
+        create_response = self.client.post(
+            "/api/v1/suppliers/",
+            {"name": "Imaged Supplier", "image": image},
+            format="multipart",
+        )
+        self.assertEqual(create_response.status_code, 201)
+        supplier_id = create_response.data["id"]
+        self.assertTrue(create_response.data["has_image"])
+
+        retrieve_response = self.client.get(
+            f"/api/v1/suppliers/{supplier_id}/image/"
+        )
+        self.assertEqual(retrieve_response.status_code, 200)
+        self.assertEqual(retrieve_response["Content-Type"], "image/webp")
+
+        clear_response = self.client.patch(
+            f"/api/v1/suppliers/{supplier_id}/",
+            {"clear_image": "true"},
+            format="multipart",
+        )
+        self.assertEqual(clear_response.status_code, 200)
+        self.assertFalse(clear_response.data["has_image"])
+        self.assertIsNone(clear_response.data["image_name"])
+        self.assertIsNone(clear_response.data["image_content_type"])
+
+    def test_storekeeper_cannot_upload_supplier_image(self):
+        self.authenticate(self.keeper)
+        image = SimpleUploadedFile(
+            "supplier.png",
+            b"\x89PNG\r\n\x1a\nsupplier",
+            content_type="image/png",
+        )
+
+        response = self.client.patch(
+            f"/api/v1/suppliers/{self.supplier.id}/",
+            {"image": image},
+            format="multipart",
+        )
+
+        self.assert_error(response, 403, "permission_denied")
 
     def test_admin_can_deactivate_supplier_without_deleting_row(self):
         self.authenticate(self.admin)

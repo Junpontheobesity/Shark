@@ -13,6 +13,7 @@ import {
 import { InputField, TextareaField } from '@/components/FormField'
 import { useCreateCategory, useUpdateCategory } from '../hooks'
 import { categorySchema, type CategoryFormValues } from '../schemas'
+import { CatalogImageField } from '@/components/CatalogImageField'
 
 interface CategoryDialogProps {
   open: boolean
@@ -30,7 +31,7 @@ export function CategoryDialog({
   const updateCategory = useUpdateCategory(category?.id ?? 0)
   const form = useForm<CategoryFormValues>({
     resolver: zodResolver(categorySchema),
-    defaultValues: { name: '', description: '' },
+    defaultValues: { name: '', description: '', image: null, clear_image: false },
   })
 
   useEffect(() => {
@@ -38,6 +39,8 @@ export function CategoryDialog({
       form.reset({
         name: category?.name ?? '',
         description: category?.description ?? '',
+        image: null,
+        clear_image: false,
       })
     }
   }, [category, form, open])
@@ -46,7 +49,14 @@ export function CategoryDialog({
     const input = {
       name: values.name.trim(),
       description: values.description?.trim() || null,
+    } as {
+      name: string
+      description: string | null
+      image?: File
+      clear_image?: boolean
     }
+    if (values.image) input.image = values.image
+    if (values.clear_image) input.clear_image = true
     try {
       if (isEdit && category) {
         await updateCategory.mutateAsync(input)
@@ -98,6 +108,15 @@ export function CategoryDialog({
             control={form.control}
             name="description"
             label="Description"
+            disabled={pending}
+          />
+          <CatalogImageField
+            existingUrl={category?.image_url}
+            existingName={category?.image_name}
+            value={form.watch('image') ?? null}
+            clearImage={form.watch('clear_image') ?? false}
+            onChange={(image) => form.setValue('image', image)}
+            onClear={(clear) => form.setValue('clear_image', clear)}
             disabled={pending}
           />
           <div className="flex justify-end gap-2">

@@ -53,7 +53,7 @@ It is **not** a point-of-sale system. It has no sales records, customers, invoic
 - serial number tracking (the `tracks_serial` column exists on products but the UI hides it and every product is quantity-only; the `product_serials` table is not created until this is built)
 - dashboard widgets: top movers, slow stock; the integrity-check button (the `verify_stock` command stays in scope)
 - reports: stock valuation, movements, purchase orders (the dashboard, history page, and PO list cover most of this)
-- CSV export, PO approval step, product images, barcode scanning, stocktake workflow, warranty tracking, change history on products and users
+- CSV export, PO approval step, barcode scanning, stocktake workflow, warranty tracking, change history on products and users
 
 **Cut entirely:** sales, customers, invoices, multi-warehouse and transfers, product variants, batch and expiry tracking, multi-currency, supplier portal, payments.
 
@@ -139,6 +139,9 @@ The custom user model **must** be defined before the first migration is ever run
 |---|---|---|
 | name | VARCHAR2(100) | unique, not null |
 | description | VARCHAR2(255) | optional |
+| image | BLOB | optional, one image per category |
+| image_name | VARCHAR2(255) | optional, original upload filename |
+| image_content_type | VARCHAR2(100) | optional, stored MIME type |
 
 ### suppliers
 
@@ -150,6 +153,9 @@ The custom user model **must** be defined before the first migration is ever run
 | email | VARCHAR2(254) | optional |
 | address | VARCHAR2(255) | optional |
 | is_active | NUMBER(1) | default 1 |
+| image | BLOB | optional, one image per supplier |
+| image_name | VARCHAR2(255) | optional, original upload filename |
+| image_content_type | VARCHAR2(100) | optional, stored MIME type |
 
 ### products
 
@@ -165,6 +171,9 @@ The custom user model **must** be defined before the first migration is ever run
 | quantity_on_hand | NUMBER(10) | cached, not null, >= 0 |
 | tracks_serial | NUMBER(1) | 0 or 1 (unused in the one-week build) |
 | is_active | NUMBER(1) | default 1 |
+| image | BLOB | optional, one image per product |
+| image_name | VARCHAR2(255) | optional, original upload filename |
+| image_content_type | VARCHAR2(100) | optional, stored MIME type |
 
 ### purchase_orders
 
@@ -581,7 +590,7 @@ alerts, 4 KPI cards, movement chart + value by category, low-stock + open POs, r
 **Input validation**
 - ORM only, no SQL injection surface; React escapes output (no `dangerouslySetInnerHTML`)
 - trim and uppercase SKUs (and serials); sane upper limits on quantities; max page size
-- no file uploads in v1
+- catalog images are supported through direct Oracle BLOB storage: one optional image per category, product, and supplier; no other file uploads or filesystem storage
 
 **Transaction integrity**
 - atomic services, locked rows in a fixed order, request keys, database check constraints

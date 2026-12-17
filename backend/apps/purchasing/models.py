@@ -11,6 +11,9 @@ class Supplier(models.Model):
     email = models.EmailField(max_length=254, blank=True, null=True)
     address = models.CharField(max_length=255, blank=True, null=True)
     is_active = models.BooleanField(default=True)
+    image = models.BinaryField(blank=True, null=True)
+    image_name = models.CharField(max_length=255, blank=True, null=True)
+    image_content_type = models.CharField(max_length=100, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

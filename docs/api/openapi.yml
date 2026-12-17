@@ -143,7 +143,6 @@ paths:
         required: true
       security:
       - bearerAuth: []
-      - {}
       responses:
         '200':
           description: Refreshed JWT access token.
@@ -289,6 +288,28 @@ paths:
           description: not_found.
         '500':
           description: unexpected_error.
+  /api/v1/categories/{id}/image/:
+    get:
+      operationId: v1_categories_image_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this category.
+        required: true
+      tags:
+      - categories
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
   /api/v1/dashboard/low-stock:
     get:
       operationId: v1_dashboard_low_stock_retrieve
@@ -647,6 +668,28 @@ paths:
           description: not_found.
         '500':
           description: unexpected_error.
+  /api/v1/products/{id}/image/:
+    get:
+      operationId: v1_products_image_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this product.
+        required: true
+      tags:
+      - products
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
   /api/v1/products/{product_id}/history/:
     get:
       operationId: v1_products_history_list
@@ -690,6 +733,29 @@ paths:
           description: not_found.
         '500':
           description: unexpected_error.
+  /api/v1/products/{product_id}/serials/:
+    get:
+      operationId: v1_products_serials_list
+      parameters:
+      - in: path
+        name: product_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductSerial'
+          description: ''
   /api/v1/purchase-orders/:
     get:
       operationId: v1_purchase_orders_list
@@ -1429,6 +1495,28 @@ paths:
           description: not_found.
         '500':
           description: unexpected_error.
+  /api/v1/suppliers/{id}/image/:
+    get:
+      operationId: v1_suppliers_image_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this supplier.
+        required: true
+      tags:
+      - suppliers
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+          description: ''
   /api/v1/users/:
     get:
       operationId: v1_users_list
@@ -1590,6 +1678,11 @@ components:
         counted_quantity:
           type: integer
           minimum: 0
+        serials:
+          type: array
+          items:
+            type: string
+            minLength: 1
       required:
       - counted_quantity
       - product
@@ -1625,6 +1718,19 @@ components:
           type: string
           nullable: true
           maxLength: 255
+        has_image:
+          type: boolean
+          readOnly: true
+        image_name:
+          type: string
+          readOnly: true
+        image_content_type:
+          type: string
+          readOnly: true
+        image_url:
+          type: string
+          nullable: true
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -1635,7 +1741,11 @@ components:
           readOnly: true
       required:
       - created_at
+      - has_image
       - id
+      - image_content_type
+      - image_name
+      - image_url
       - name
       - updated_at
     CategoryRequest:
@@ -1649,6 +1759,14 @@ components:
           type: string
           nullable: true
           maxLength: 255
+        image:
+          type: string
+          format: binary
+          writeOnly: true
+          nullable: true
+        clear_image:
+          type: boolean
+          writeOnly: true
       required:
       - name
     ChangePasswordRequest:
@@ -1728,6 +1846,11 @@ components:
         quantity:
           type: integer
           minimum: 1
+        serials:
+          type: array
+          items:
+            type: string
+            minLength: 1
       required:
       - product
       - quantity
@@ -1945,6 +2068,14 @@ components:
           type: string
           nullable: true
           maxLength: 255
+        image:
+          type: string
+          format: binary
+          writeOnly: true
+          nullable: true
+        clear_image:
+          type: boolean
+          writeOnly: true
     PatchedProductRequest:
       type: object
       properties:
@@ -1975,8 +2106,21 @@ components:
           maximum: 99999999999
           minimum: 0
           format: int64
+        tracks_serial:
+          type: integer
+          maximum: 99999999999
+          minimum: 0
+          format: int64
         is_active:
           type: boolean
+        image:
+          type: string
+          format: binary
+          writeOnly: true
+          nullable: true
+        clear_image:
+          type: boolean
+          writeOnly: true
     PatchedPurchaseOrderUpdateRequest:
       type: object
       properties:
@@ -2027,6 +2171,14 @@ components:
           maxLength: 255
         is_active:
           type: boolean
+        image:
+          type: string
+          format: binary
+          writeOnly: true
+          nullable: true
+        clear_image:
+          type: boolean
+          writeOnly: true
     PatchedUpdateUserRequest:
       type: object
       properties:
@@ -2082,9 +2234,24 @@ components:
           readOnly: true
         tracks_serial:
           type: integer
-          readOnly: true
+          maximum: 99999999999
+          minimum: 0
+          format: int64
         is_active:
           type: boolean
+        has_image:
+          type: boolean
+          readOnly: true
+        image_name:
+          type: string
+          readOnly: true
+        image_content_type:
+          type: string
+          readOnly: true
+        image_url:
+          type: string
+          nullable: true
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -2096,13 +2263,16 @@ components:
       required:
       - category
       - created_at
+      - has_image
       - id
+      - image_content_type
+      - image_name
+      - image_url
       - name
       - quantity_on_hand
       - reorder_level
       - selling_price
       - sku
-      - tracks_serial
       - unit_cost
       - updated_at
     ProductRequest:
@@ -2135,8 +2305,21 @@ components:
           maximum: 99999999999
           minimum: 0
           format: int64
+        tracks_serial:
+          type: integer
+          maximum: 99999999999
+          minimum: 0
+          format: int64
         is_active:
           type: boolean
+        image:
+          type: string
+          format: binary
+          writeOnly: true
+          nullable: true
+        clear_image:
+          type: boolean
+          writeOnly: true
       required:
       - category
       - name
@@ -2144,6 +2327,50 @@ components:
       - selling_price
       - sku
       - unit_cost
+    ProductSerial:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        serial_number:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ProductSerialStatusEnum'
+          readOnly: true
+        in_txn:
+          type: integer
+          readOnly: true
+        out_txn:
+          type: integer
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - in_txn
+      - out_txn
+      - serial_number
+      - status
+      - updated_at
+    ProductSerialStatusEnum:
+      enum:
+      - IN_STOCK
+      - OUT
+      type: string
+      description: |-
+        * `IN_STOCK` - In stock
+        * `OUT` - Out
     PurchaseOrderCreateRequest:
       type: object
       properties:
@@ -2222,7 +2449,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/StatusEnum'
+          - $ref: '#/components/schemas/PurchaseOrderResponseStatusEnum'
           readOnly: true
         order_date:
           type: string
@@ -2276,6 +2503,20 @@ components:
           type: string
           nullable: true
           maxLength: 500
+    PurchaseOrderResponseStatusEnum:
+      enum:
+      - DRAFT
+      - ORDERED
+      - PARTIALLY_RECEIVED
+      - RECEIVED
+      - CANCELLED
+      type: string
+      description: |-
+        * `DRAFT` - Draft
+        * `ORDERED` - Ordered
+        * `PARTIALLY_RECEIVED` - Partially received
+        * `RECEIVED` - Received
+        * `CANCELLED` - Cancelled
     ReasonCodeEnum:
       enum:
       - SALE
@@ -2296,6 +2537,11 @@ components:
         quantity:
           type: integer
           minimum: 1
+        serials:
+          type: array
+          items:
+            type: string
+            minLength: 1
       required:
       - po_item
       - quantity
@@ -2324,20 +2570,6 @@ components:
       description: |-
         * `ADMIN` - Admin
         * `STOREKEEPER` - Storekeeper
-    StatusEnum:
-      enum:
-      - DRAFT
-      - ORDERED
-      - PARTIALLY_RECEIVED
-      - RECEIVED
-      - CANCELLED
-      type: string
-      description: |-
-        * `DRAFT` - Draft
-        * `ORDERED` - Ordered
-        * `PARTIALLY_RECEIVED` - Partially received
-        * `RECEIVED` - Received
-        * `CANCELLED` - Cancelled
     StockDocumentDetail:
       type: object
       properties:
@@ -2505,6 +2737,19 @@ components:
           maxLength: 255
         is_active:
           type: boolean
+        has_image:
+          type: boolean
+          readOnly: true
+        image_name:
+          type: string
+          readOnly: true
+        image_content_type:
+          type: string
+          readOnly: true
+        image_url:
+          type: string
+          nullable: true
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -2515,7 +2760,11 @@ components:
           readOnly: true
       required:
       - created_at
+      - has_image
       - id
+      - image_content_type
+      - image_name
+      - image_url
       - name
       - updated_at
     SupplierRequest:
@@ -2547,6 +2796,14 @@ components:
           maxLength: 255
         is_active:
           type: boolean
+        image:
+          type: string
+          format: binary
+          writeOnly: true
+          nullable: true
+        clear_image:
+          type: boolean
+          writeOnly: true
       required:
       - name
     TokenRefreshRequest:

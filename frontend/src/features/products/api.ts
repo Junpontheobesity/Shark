@@ -5,6 +5,7 @@ import type {
   ProductPage,
   ProductUpdateInput,
 } from '@/types/product'
+import { buildCatalogFormData } from '@/features/catalogImage'
 
 export interface ProductListParams {
   search?: string
@@ -38,7 +39,10 @@ export async function getProduct(id: number): Promise<ProductDetail> {
 }
 
 export async function createProduct(input: ProductInput): Promise<ProductDetail> {
-  const response = await apiClient.post<ProductDetail>('/products/', input)
+  const response = await apiClient.post<ProductDetail>(
+    '/products/',
+    buildCatalogFormData(input),
+  )
   return response.data
 }
 
@@ -48,7 +52,7 @@ export async function updateProduct(
 ): Promise<ProductDetail> {
   const response = await apiClient.patch<ProductDetail>(
     `/products/${id}/`,
-    input,
+    buildCatalogFormData(input),
   )
   return response.data
 }

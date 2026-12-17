@@ -18,6 +18,7 @@ import {
   useUpdateProduct,
 } from '../hooks'
 import { productSchema, type ProductFormValues } from '../schemas'
+import { CatalogImageField } from '@/components/CatalogImageField'
 
 export function ProductFormPage() {
   const { id } = useParams()
@@ -48,6 +49,8 @@ export function ProductFormPage() {
       reorder_level: 0,
       tracks_serial: false,
       is_active: true,
+      image: null,
+      clear_image: false,
     },
   })
 
@@ -63,6 +66,8 @@ export function ProductFormPage() {
       reorder_level: product.data.reorder_level,
       tracks_serial: product.data.tracks_serial === 1,
       is_active: product.data.is_active,
+      image: null,
+      clear_image: false,
     })
   }, [form, isEdit, product.data])
 
@@ -84,7 +89,21 @@ export function ProductFormPage() {
       reorder_level: values.reorder_level,
       tracks_serial: values.tracks_serial ? 1 : 0,
       is_active: values.is_active,
+    } as {
+      sku: string
+      name: string
+      category: number
+      description: string | null
+      unit_cost: string
+      selling_price: string
+      reorder_level: number
+      tracks_serial: number
+      is_active: boolean
+      image?: File
+      clear_image?: boolean
     }
+    if (values.image) input.image = values.image
+    if (values.clear_image) input.clear_image = true
 
     try {
       const saved = isEdit
@@ -165,6 +184,15 @@ export function ProductFormPage() {
           control={form.control}
           name="description"
           label="Description"
+          disabled={createProduct.isPending || updateProduct.isPending}
+        />
+        <CatalogImageField
+          existingUrl={product.data?.image_url}
+          existingName={product.data?.image_name}
+          value={form.watch('image') ?? null}
+          clearImage={form.watch('clear_image') ?? false}
+          onChange={(image) => form.setValue('image', image)}
+          onClear={(clear) => form.setValue('clear_image', clear)}
           disabled={createProduct.isPending || updateProduct.isPending}
         />
         <div className="grid gap-4 sm:grid-cols-2">

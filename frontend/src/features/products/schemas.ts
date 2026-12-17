@@ -29,6 +29,8 @@ export const productSchema = z.object({
     .nonnegative('Reorder level must be non-negative'),
   tracks_serial: z.boolean(),
   is_active: z.boolean(),
+  image: z.custom<File>((value) => value instanceof File).nullable().optional(),
+  clear_image: z.boolean().optional(),
 })
 
 export type ProductFormValues = z.infer<typeof productSchema>

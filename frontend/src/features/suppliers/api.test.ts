@@ -15,6 +15,7 @@ vi.mock('@/features/auth/api', () => ({
 }))
 
 import { createSupplier, getSuppliers, updateSupplier } from './api'
+import type { SupplierInput } from '@/types/supplier'
 
 describe('suppliers API', () => {
   beforeEach(() => {
@@ -35,5 +36,25 @@ describe('suppliers API', () => {
     expect(mocks.get).toHaveBeenCalledWith('/suppliers/', {
       params: { is_active: true, page: 1 },
     })
+  })
+
+  it('uses multipart for supplier image upload and clear', async () => {
+    mocks.post.mockResolvedValue({ data: { id: 8, has_image: true } })
+    mocks.patch.mockResolvedValue({ data: { id: 8, has_image: false } })
+    const image = new File([new Uint8Array([255, 216, 255])], 'supplier.jpg', {
+      type: 'image/jpeg',
+    })
+
+    await createSupplier({
+      name: 'Vendor',
+      image,
+    } as SupplierInput & { image: File })
+    await updateSupplier(8, {
+      clear_image: true,
+    } as unknown as Parameters<typeof updateSupplier>[1])
+
+    expect(mocks.post.mock.calls[0][1]).toBeInstanceOf(FormData)
+    expect(mocks.patch.mock.calls[0][1]).toBeInstanceOf(FormData)
+    expect(mocks.patch.mock.calls[0][1].get('clear_image')).toBe('true')
   })
 })

@@ -15,6 +15,7 @@ vi.mock('@/features/auth/api', () => ({
 }))
 
 import { createCategory, getCategories, updateCategory } from './api'
+import type { CategoryInput } from '@/types/category'
 
 describe('categories API', () => {
   beforeEach(() => {
@@ -35,5 +36,30 @@ describe('categories API', () => {
     expect(mocks.get).toHaveBeenCalledWith('/categories/', {
       params: { page: 1 },
     })
+  })
+
+  it('uses multipart for category image upload and clear', async () => {
+    mocks.post.mockResolvedValue({ data: { id: 4, has_image: true } })
+    mocks.patch.mockResolvedValue({ data: { id: 4, has_image: false } })
+    const image = new File([new Uint8Array([137, 80, 78, 71])], 'camera.png', {
+      type: 'image/png',
+    })
+
+    await createCategory({
+      name: 'Cameras',
+      image,
+    } as CategoryInput & { image: File })
+    await updateCategory(4, {
+      clear_image: true,
+    } as unknown as Parameters<typeof updateCategory>[1])
+
+    const createBody = mocks.post.mock.calls[0][1]
+    expect(createBody).toBeInstanceOf(FormData)
+    expect(createBody.get('name')).toBe('Cameras')
+    expect(createBody.get('image')).toBeInstanceOf(File)
+
+    const clearBody = mocks.patch.mock.calls[0][1]
+    expect(clearBody).toBeInstanceOf(FormData)
+    expect(clearBody.get('clear_image')).toBe('true')
   })
 })

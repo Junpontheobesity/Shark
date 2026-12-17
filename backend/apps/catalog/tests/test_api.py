@@ -1,4 +1,5 @@
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -294,6 +295,108 @@ class CatalogApiTests(TestCase):
         self.assertIn("count", response.data)
         self.assertIn("results", response.data)
         self.assertLessEqual(len(response.data["results"]), 100)
+
+    def test_admin_can_upload_replace_clear_and_retrieve_category_image(self):
+        self.authenticate(self.admin)
+        png = SimpleUploadedFile(
+            "category.png",
+            b"\x89PNG\r\n\x1a\ncategory-image",
+            content_type="image/png",
+        )
+
+        create_response = self.client.post(
+            "/api/v1/categories/",
+            {"name": "Imaged Category", "description": "", "image": png},
+            format="multipart",
+        )
+        self.assertEqual(create_response.status_code, 201)
+        self.assertTrue(create_response.data["has_image"])
+        self.assertEqual(create_response.data["image_name"], "category.png")
+        category_id = create_response.data["id"]
+
+        image_response = self.client.get(
+            f"/api/v1/categories/{category_id}/image/"
+        )
+        self.assertEqual(image_response.status_code, 200)
+        self.assertEqual(image_response["Content-Type"], "image/png")
+
+        jpeg = SimpleUploadedFile(
+            "category.jpg",
+            b"\xff\xd8\xffreplacement",
+            content_type="image/jpeg",
+        )
+        replace_response = self.client.patch(
+            f"/api/v1/categories/{category_id}/",
+            {"image": jpeg},
+            format="multipart",
+        )
+        self.assertEqual(replace_response.status_code, 200)
+        self.assertEqual(replace_response.data["image_name"], "category.jpg")
+        self.assertEqual(replace_response.data["image_content_type"], "image/jpeg")
+
+        clear_response = self.client.patch(
+            f"/api/v1/categories/{category_id}/",
+            {"clear_image": "true"},
+            format="multipart",
+        )
+        self.assertEqual(clear_response.status_code, 200)
+        self.assertFalse(clear_response.data["has_image"])
+        self.assertIsNone(clear_response.data["image_name"])
+        self.assertIsNone(clear_response.data["image_content_type"])
+        self.assertIsNone(clear_response.data["image_url"])
+
+    def test_category_image_conflict_and_storekeeper_upload_are_rejected(self):
+        image = SimpleUploadedFile(
+            "category.png",
+            b"\x89PNG\r\n\x1a\nimage",
+            content_type="image/png",
+        )
+        self.authenticate(self.admin)
+        conflict = self.client.patch(
+            f"/api/v1/categories/{self.audio.id}/",
+            {"image": image, "clear_image": "true"},
+            format="multipart",
+        )
+        self.assert_error(conflict, 400, "validation_error")
+
+        self.authenticate(self.keeper)
+        keeper_upload = self.client.patch(
+            f"/api/v1/categories/{self.audio.id}/",
+            {
+                "image": SimpleUploadedFile(
+                    "category.png",
+                    b"\x89PNG\r\n\x1a\nimage",
+                    content_type="image/png",
+                )
+            },
+            format="multipart",
+        )
+        self.assert_error(keeper_upload, 403, "permission_denied")
+
+    def test_product_text_update_preserves_existing_image(self):
+        self.normal_product.image = b"\x89PNG\r\n\x1a\nexisting"
+        self.normal_product.image_name = "existing.png"
+        self.normal_product.image_content_type = "image/png"
+        self.normal_product.save(
+            update_fields=["image", "image_name", "image_content_type", "updated_at"]
+        )
+        self.authenticate(self.admin)
+
+        response = self.client.patch(
+            f"/api/v1/products/{self.normal_product.id}/",
+            {"name": "Updated Phone"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["has_image"])
+        self.assertEqual(response.data["image_name"], "existing.png")
+
+        image_response = self.client.get(
+            f"/api/v1/products/{self.normal_product.id}/image/"
+        )
+        self.assertEqual(image_response.status_code, 200)
+        self.assertEqual(image_response["Content-Type"], "image/png")
 
     def test_openapi_schema_lists_catalog_summaries(self):
         response = self.client.get("/api/schema/")

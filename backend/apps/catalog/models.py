@@ -4,6 +4,9 @@ from django.db import models
 class Category(models.Model):
     name = models.CharField(max_length=100)
     description = models.CharField(max_length=255, blank=True, null=True)
+    image = models.BinaryField(blank=True, null=True)
+    image_name = models.CharField(max_length=255, blank=True, null=True)
+    image_content_type = models.CharField(max_length=100, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -35,6 +38,9 @@ class Product(models.Model):
     quantity_on_hand = models.PositiveIntegerField(default=0)
     tracks_serial = models.PositiveSmallIntegerField(default=0)
     is_active = models.BooleanField(default=True)
+    image = models.BinaryField(blank=True, null=True)
+    image_name = models.CharField(max_length=255, blank=True, null=True)
+    image_content_type = models.CharField(max_length=100, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

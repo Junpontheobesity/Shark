@@ -4,6 +4,7 @@ import type {
   CategoryInput,
   CategoryPage,
 } from '@/types/category'
+import { buildCatalogFormData } from '@/features/catalogImage'
 
 export interface CategoryListParams {
   page?: number
@@ -28,7 +29,10 @@ export async function getCategory(id: number): Promise<Category> {
 }
 
 export async function createCategory(input: CategoryInput): Promise<Category> {
-  const response = await apiClient.post<Category>('/categories/', input)
+  const response = await apiClient.post<Category>(
+    '/categories/',
+    buildCatalogFormData(input),
+  )
   return response.data
 }
 
@@ -38,7 +42,7 @@ export async function updateCategory(
 ): Promise<Category> {
   const response = await apiClient.patch<Category>(
     `/categories/${id}/`,
-    input,
+    buildCatalogFormData(input),
   )
   return response.data
 }

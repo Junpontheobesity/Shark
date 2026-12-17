@@ -5,6 +5,7 @@ import type {
   SupplierPage,
   SupplierUpdateInput,
 } from '@/types/supplier'
+import { buildCatalogFormData } from '@/features/catalogImage'
 
 export interface SupplierListParams {
   is_active?: boolean
@@ -33,7 +34,10 @@ export async function getSupplier(id: number): Promise<Supplier> {
 export async function createSupplier(
   input: SupplierInput,
 ): Promise<Supplier> {
-  const response = await apiClient.post<Supplier>('/suppliers/', input)
+  const response = await apiClient.post<Supplier>(
+    '/suppliers/',
+    buildCatalogFormData(input),
+  )
   return response.data
 }
 
@@ -43,7 +47,7 @@ export async function updateSupplier(
 ): Promise<Supplier> {
   const response = await apiClient.patch<Supplier>(
     `/suppliers/${id}/`,
-    input,
+    buildCatalogFormData(input),
   )
   return response.data
 }

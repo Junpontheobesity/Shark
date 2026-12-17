@@ -7,6 +7,8 @@ export const supplierSchema = z.object({
   email: z.union([z.literal(''), z.string().email('Enter a valid email')]).optional(),
   address: z.string().max(255).optional(),
   is_active: z.boolean(),
+  image: z.custom<File>((value) => value instanceof File).nullable().optional(),
+  clear_image: z.boolean().optional(),
 })
 
 export type SupplierFormValues = z.infer<typeof supplierSchema>

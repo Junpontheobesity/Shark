@@ -74,4 +74,31 @@ describe('products API', () => {
       id: 12,
     })
   })
+
+  it('uses multipart for product image upload and clear', async () => {
+    mocks.post.mockResolvedValue({ data: { id: 12, has_image: true } })
+    mocks.patch.mockResolvedValue({ data: { id: 12, has_image: false } })
+    const image = new File([new Uint8Array([255, 216, 255])], 'speaker.jpg', {
+      type: 'image/jpeg',
+    })
+
+    await createProduct({
+      sku: 'SPK-001',
+      name: 'Speaker',
+      category: 3,
+      unit_cost: '25.00',
+      selling_price: '39.99',
+      reorder_level: 5,
+      tracks_serial: 0,
+      is_active: true,
+      image,
+    } as Parameters<typeof createProduct>[0] & { image: File })
+    await updateProduct(12, {
+      clear_image: true,
+    } as unknown as Parameters<typeof updateProduct>[1])
+
+    expect(mocks.post.mock.calls[0][1]).toBeInstanceOf(FormData)
+    expect(mocks.patch.mock.calls[0][1]).toBeInstanceOf(FormData)
+    expect(mocks.patch.mock.calls[0][1].get('clear_image')).toBe('true')
+  })
 })
