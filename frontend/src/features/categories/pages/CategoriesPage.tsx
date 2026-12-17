@@ -59,7 +59,7 @@ export function CategoriesPage() {
             onClick={openCreate}
             className="h-10 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800"
           >
-            Add category
+            New
           </button>
         )}
       </div>

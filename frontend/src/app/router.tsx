@@ -12,6 +12,7 @@ import { SuppliersPage } from '@/features/suppliers/pages/SuppliersPage'
 import { PurchaseOrdersListPage } from '@/features/purchase-orders/pages/PurchaseOrdersListPage'
 import { PurchaseOrderDetailPage } from '@/features/purchase-orders/pages/PurchaseOrderDetailPage'
 import { PurchaseOrderFormPage } from '@/features/purchase-orders/pages/PurchaseOrderFormPage'
+import { PurchaseOrderReceivePage } from '@/features/purchase-orders/pages/PurchaseOrderReceivePage'
 import { AdminRoute, ProtectedRoute, RootRedirect } from './routeGuards'
 
 export const appRoutes: RouteObject[] = [
@@ -85,6 +86,10 @@ export const appRoutes: RouteObject[] = [
                 <PurchaseOrderFormPage />
               </AdminRoute>
             ),
+          },
+          {
+            path: '/purchase-orders/:id/receive',
+            element: <PurchaseOrderReceivePage />,
           },
           {
             path: '/purchase-orders/:id',

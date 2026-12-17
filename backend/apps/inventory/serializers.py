@@ -1,0 +1,159 @@
+from rest_framework import serializers
+
+from apps.accounts.models import User
+from apps.catalog.models import Product
+from apps.purchasing.models import PurchaseOrder, PurchaseOrderItem
+
+from .models import StockDocument, StockTransaction
+
+
+class RejectUnknownFieldsMixin:
+    def to_internal_value(self, data):
+        if hasattr(data, "keys"):
+            unknown_fields = set(data.keys()) - set(self.fields.keys())
+            if unknown_fields:
+                raise serializers.ValidationError(
+                    {
+                        field: ["This field is not allowed."]
+                        for field in sorted(unknown_fields)
+                    }
+                )
+        return super().to_internal_value(data)
+
+
+class ReceiptLineInputSerializer(
+    RejectUnknownFieldsMixin,
+    serializers.Serializer,
+):
+    po_item = serializers.PrimaryKeyRelatedField(
+        queryset=PurchaseOrderItem.objects.all()
+    )
+    quantity = serializers.IntegerField(min_value=1)
+
+
+class ReceiptRequestSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    po = serializers.PrimaryKeyRelatedField(queryset=PurchaseOrder.objects.all())
+    request_key = serializers.CharField(min_length=1, max_length=64)
+    lines = ReceiptLineInputSerializer(many=True, allow_empty=False)
+
+    def validate_lines(self, value):
+        po_item_ids = [line["po_item"].id for line in value]
+        if len(po_item_ids) != len(set(po_item_ids)):
+            raise serializers.ValidationError("Duplicate PO items are not allowed.")
+        return value
+
+
+class IssueLineInputSerializer(
+    RejectUnknownFieldsMixin,
+    serializers.Serializer,
+):
+    product = serializers.PrimaryKeyRelatedField(
+        queryset=Product.objects.filter(is_active=True)
+    )
+    quantity = serializers.IntegerField(min_value=1)
+
+
+class IssueRequestSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    request_key = serializers.CharField(min_length=1, max_length=64)
+    reason_code = serializers.ChoiceField(choices=StockDocument.ReasonCode.choices)
+    lines = IssueLineInputSerializer(many=True, allow_empty=False)
+
+    def validate_lines(self, value):
+        product_ids = [line["product"].id for line in value]
+        if len(product_ids) != len(set(product_ids)):
+            raise serializers.ValidationError("Duplicate products are not allowed.")
+        return value
+
+
+class AdjustmentLineInputSerializer(
+    RejectUnknownFieldsMixin,
+    serializers.Serializer,
+):
+    product = serializers.PrimaryKeyRelatedField(
+        queryset=Product.objects.filter(is_active=True)
+    )
+    counted_quantity = serializers.IntegerField(min_value=0)
+
+
+class AdjustmentRequestSerializer(
+    RejectUnknownFieldsMixin,
+    serializers.Serializer,
+):
+    request_key = serializers.CharField(min_length=1, max_length=64)
+    note = serializers.CharField(min_length=1, max_length=500)
+    lines = AdjustmentLineInputSerializer(many=True, allow_empty=False)
+
+    def validate_lines(self, value):
+        product_ids = [line["product"].id for line in value]
+        if len(product_ids) != len(set(product_ids)):
+            raise serializers.ValidationError("Duplicate products are not allowed.")
+        return value
+
+
+class StockTransactionFilterSerializer(serializers.Serializer):
+    product = serializers.PrimaryKeyRelatedField(
+        queryset=Product.objects.all(),
+        required=False,
+    )
+    type = serializers.ChoiceField(
+        choices=StockDocument.DocumentType.choices,
+        required=False,
+    )
+    date_from = serializers.DateField(required=False)
+    date_to = serializers.DateField(required=False)
+    user = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.all(),
+        required=False,
+    )
+
+    def validate(self, attrs):
+        date_from = attrs.get("date_from")
+        date_to = attrs.get("date_to")
+        if date_from is not None and date_to is not None and date_from > date_to:
+            raise serializers.ValidationError(
+                {"date_to": ["Must be on or after date_from."]}
+            )
+        return attrs
+
+
+class StockTransactionSerializer(serializers.ModelSerializer):
+    doc_type = serializers.CharField(source="doc.doc_type", read_only=True)
+
+    class Meta:
+        model = StockTransaction
+        fields = (
+            "id",
+            "doc",
+            "doc_type",
+            "product",
+            "quantity_change",
+            "balance_after",
+            "unit_cost",
+            "po_item",
+            "created_at",
+        )
+        read_only_fields = fields
+
+
+class StockDocumentHeaderSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = StockDocument
+        fields = (
+            "id",
+            "doc_number",
+            "doc_type",
+            "po",
+            "reason_code",
+            "note",
+            "created_by",
+            "created_at",
+        )
+        read_only_fields = fields
+
+
+class StockDocumentDetailSerializer(StockDocumentHeaderSerializer):
+    transactions = StockTransactionSerializer(many=True, read_only=True)
+
+    class Meta(StockDocumentHeaderSerializer.Meta):
+        fields = StockDocumentHeaderSerializer.Meta.fields + ("transactions",)
+        read_only_fields = fields

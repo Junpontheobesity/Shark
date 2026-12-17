@@ -5,6 +5,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { StatusBadge } from '@/components/StatusBadge'
 import { ApiError } from '@/types/auth'
 import { useAuth } from '@/features/auth/useAuth'
+import { useStockDocuments } from '@/features/stock/hooks'
 import {
   useCancelPurchaseOrder,
   useMarkPurchaseOrderOrdered,
@@ -18,6 +19,11 @@ export function PurchaseOrderDetailPage() {
   const purchaseOrder = usePurchaseOrder(poId)
   const markOrdered = useMarkPurchaseOrderOrdered(poId)
   const cancel = useCancelPurchaseOrder(poId)
+  const receipts = useStockDocuments({
+    po: poId,
+    doc_type: 'RECEIPT',
+    page_size: 100,
+  })
   const [markDialogOpen, setMarkDialogOpen] = useState(false)
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
 
@@ -80,8 +86,18 @@ export function PurchaseOrderDetailPage() {
           <h1 className="text-2xl font-semibold">{po.po_number}</h1>
           <StatusBadge status={po.status} />
         </div>
-        {role === 'admin' && (
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
+          {(po.status === 'ORDERED' ||
+            po.status === 'PARTIALLY_RECEIVED') && (
+            <Link
+              to={`/purchase-orders/${po.id}/receive`}
+              className="h-10 rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            >
+              Receive
+            </Link>
+          )}
+          {role === 'admin' && (
+            <>
             {isDraft && (
               <Link
                 to={`/purchase-orders/${po.id}/edit`}
@@ -111,8 +127,9 @@ export function PurchaseOrderDetailPage() {
                 Cancel
               </button>
             )}
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
 
       <dl className="grid gap-4 rounded-md border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -172,6 +189,48 @@ export function PurchaseOrderDetailPage() {
             ))}
           </tbody>
         </table>
+      </div>
+
+      <div className="rounded-md border border-slate-200 bg-white">
+        <h2 className="border-b border-slate-200 px-4 py-3 text-sm font-semibold">
+          Receipts
+        </h2>
+        {receipts.isLoading ? (
+          <p role="status" className="px-4 py-4 text-sm text-slate-600">
+            Loading receipts...
+          </p>
+        ) : receipts.error ? (
+          <p role="alert" className="px-4 py-4 text-sm text-red-700">
+            Receipts could not be loaded.
+          </p>
+        ) : !receipts.data || receipts.data.results.length === 0 ? (
+          <p className="px-4 py-4 text-sm text-slate-600">
+            No receipts recorded.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Document</th>
+                  <th className="px-4 py-3">Created</th>
+                  <th className="px-4 py-3">Created by</th>
+                </tr>
+              </thead>
+              <tbody>
+                {receipts.data.results.map((receipt) => (
+                  <tr key={receipt.id} className="border-b border-slate-100 last:border-0">
+                    <td className="px-4 py-3 font-medium">{receipt.doc_number}</td>
+                    <td className="px-4 py-3">
+                      {new Date(receipt.created_at).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3">User {receipt.created_by}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {role === 'admin' && (

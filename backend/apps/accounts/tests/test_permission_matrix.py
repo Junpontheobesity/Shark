@@ -5,6 +5,9 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import User
 from apps.catalog.models import Category, Product
+from apps.inventory.models import StockDocument
+from apps.inventory.services import receive_stock
+from apps.purchasing.models import PurchaseOrder, PurchaseOrderItem, Supplier
 
 
 class UserEndpointPermissionMatrixTests(TestCase):
@@ -233,3 +236,147 @@ class CatalogEndpointPermissionMatrixTests(TestCase):
                 ).status_code,
                 200,
             )
+
+
+class StockEndpointPermissionMatrixTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.admin = User.objects.create_user(
+            username="stock-matrix-admin",
+            full_name="Stock Matrix Admin",
+            password="Strong-stock-matrix-admin-42",
+            role=User.Role.ADMIN,
+        )
+        self.keeper = User.objects.create_user(
+            username="stock-matrix-keeper",
+            full_name="Stock Matrix Keeper",
+            password="Strong-stock-matrix-keeper-42",
+            role=User.Role.STOREKEEPER,
+        )
+        category = Category.objects.create(name="Stock Matrix Category")
+        self.product = Product.objects.create(
+            sku="STOCK-MATRIX-001",
+            name="Stock Matrix Product",
+            category=category,
+            unit_cost="10.00",
+            selling_price="20.00",
+            reorder_level=1,
+        )
+        self.supplier = Supplier.objects.create(name="Stock Matrix Supplier")
+        seed_po, seed_item = self.create_po(10)
+        self.seed_document = receive_stock(
+            actor=self.admin,
+            po=seed_po,
+            request_key="stock-matrix-seed",
+            lines=[{"po_item": seed_item, "quantity": 10}],
+        )
+
+    def authenticate(self, user):
+        access = RefreshToken.for_user(user).access_token
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+
+    def assert_error(self, response, status_code, code):
+        self.assertEqual(response.status_code, status_code)
+        self.assertEqual(response.data["code"], code)
+        self.assertIn("message", response.data)
+        self.assertIn("details", response.data)
+
+    def create_po(self, quantity):
+        po = PurchaseOrder.objects.create(
+            supplier=self.supplier,
+            created_by=self.admin,
+            status=PurchaseOrder.Status.ORDERED,
+        )
+        item = PurchaseOrderItem.objects.create(
+            po=po,
+            product=self.product,
+            quantity_ordered=quantity,
+            unit_cost=self.product.unit_cost,
+        )
+        return po, item
+
+    def test_role_matrix_for_stock_writes_and_history_reads(self):
+        for user in (self.admin, self.keeper):
+            po, item = self.create_po(2)
+            self.authenticate(user)
+            receipt = self.client.post(
+                "/api/v1/stock/receipts/",
+                {
+                    "po": po.id,
+                    "request_key": f"stock-matrix-receipt-{user.id}",
+                    "lines": [{"po_item": item.id, "quantity": 1}],
+                },
+                format="json",
+            )
+            issue = self.client.post(
+                "/api/v1/stock/issues/",
+                {
+                    "request_key": f"stock-matrix-issue-{user.id}",
+                    "reason_code": StockDocument.ReasonCode.INTERNAL_USE,
+                    "lines": [{"product": self.product.id, "quantity": 1}],
+                },
+                format="json",
+            )
+
+            self.assertEqual(receipt.status_code, 201)
+            self.assertEqual(issue.status_code, 201)
+            self.assertEqual(
+                self.client.get("/api/v1/stock/documents/").status_code,
+                200,
+            )
+            self.assertEqual(
+                self.client.get(
+                    f"/api/v1/stock/documents/{self.seed_document.id}/"
+                ).status_code,
+                200,
+            )
+            self.assertEqual(
+                self.client.get("/api/v1/stock/transactions/").status_code,
+                200,
+            )
+            self.assertEqual(
+                self.client.get(
+                    f"/api/v1/products/{self.product.id}/history/"
+                ).status_code,
+                200,
+            )
+
+        self.authenticate(self.keeper)
+        adjustment_response = self.client.post(
+            "/api/v1/stock/adjustments/",
+            {
+                "request_key": "stock-matrix-keeper-adjust",
+                "note": "Should not be allowed",
+                "lines": [
+                    {
+                        "product": self.product.id,
+                        "counted_quantity": self.product.quantity_on_hand + 1,
+                    }
+                ],
+            },
+            format="json",
+        )
+        self.assert_error(adjustment_response, 403, "permission_denied")
+
+        self.authenticate(self.admin)
+        adjustment_response = self.client.post(
+            "/api/v1/stock/adjustments/",
+            {
+                "request_key": "stock-matrix-admin-adjust",
+                "note": "Allowed count correction",
+                "lines": [
+                    {
+                        "product": self.product.id,
+                        "counted_quantity": self.product.quantity_on_hand + 1,
+                    }
+                ],
+            },
+            format="json",
+        )
+        self.assertEqual(adjustment_response.status_code, 201)
+
+    def test_unauthenticated_stock_access_returns_401_error_shape(self):
+        response = self.client.get("/api/v1/stock/documents/")
+
+        self.assert_error(response, 401, "not_authenticated")

@@ -55,6 +55,30 @@ vi.mock('@/features/purchase-orders/hooks', () => ({
   }),
 }))
 
+vi.mock('@/features/stock/hooks', () => ({
+  useStockDocuments: () => ({
+    isLoading: false,
+    error: null,
+    data: {
+      count: 1,
+      next: null,
+      previous: null,
+      results: [
+        {
+          id: 77,
+          doc_number: 'RCV-000077',
+          doc_type: 'RECEIPT',
+          po: 21,
+          reason_code: null,
+          note: null,
+          created_by: 3,
+          created_at: '2026-12-16T01:30:00Z',
+        },
+      ],
+    },
+  }),
+}))
+
 import { PurchaseOrderDetailPage } from './PurchaseOrderDetailPage'
 
 function renderDetail() {
@@ -138,5 +162,40 @@ describe('PurchaseOrderDetailPage', () => {
     expect(markButtons.some((button) => button.hasAttribute('disabled'))).toBe(
       true,
     )
+  })
+
+  it('shows Receive for both roles while the PO is ordered or partially received', () => {
+    mocks.poStatus = 'ORDERED'
+    renderDetail()
+    expect(
+      screen.getByRole('link', { name: 'Receive' }),
+    ).toHaveAttribute('href', '/purchase-orders/21/receive')
+  })
+
+  it('shows Receive for a storekeeper on a partially received PO', () => {
+    mocks.role = 'storekeeper'
+    mocks.poStatus = 'PARTIALLY_RECEIVED'
+    renderDetail()
+
+    expect(
+      screen.getByRole('link', { name: 'Receive' }),
+    ).toHaveAttribute('href', '/purchase-orders/21/receive')
+  })
+
+  it('hides Receive for closed or draft POs', () => {
+    for (const status of ['DRAFT', 'RECEIVED', 'CANCELLED'] as const) {
+      mocks.poStatus = status
+      const view = renderDetail()
+      expect(screen.queryByRole('link', { name: 'Receive' })).not.toBeInTheDocument()
+      view.unmount()
+    }
+  })
+
+  it('shows receipts associated with the PO', () => {
+    mocks.poStatus = 'PARTIALLY_RECEIVED'
+    renderDetail()
+
+    expect(screen.getByRole('heading', { name: 'Receipts' })).toBeInTheDocument()
+    expect(screen.getByText('RCV-000077')).toBeInTheDocument()
   })
 })

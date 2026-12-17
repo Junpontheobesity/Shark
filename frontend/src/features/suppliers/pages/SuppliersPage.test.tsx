@@ -66,7 +66,7 @@ describe('SuppliersPage', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('SHARK Vendor')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Add supplier' }),
+      screen.getByRole('button', { name: 'New' }),
     ).toBeInTheDocument()
   })
 
@@ -79,7 +79,7 @@ describe('SuppliersPage', () => {
     )
 
     expect(
-      screen.queryByRole('button', { name: 'Add supplier' }),
+      screen.queryByRole('button', { name: 'New' }),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Edit SHARK Vendor' }),
@@ -95,7 +95,7 @@ describe('SuppliersPage', () => {
       </MemoryRouter>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Add supplier' }))
+    await user.click(screen.getByRole('button', { name: 'New' }))
     await user.type(screen.getByLabelText('Name'), 'New Vendor')
     await user.type(screen.getByLabelText('Email'), 'vendor@example.com')
     await user.click(screen.getByRole('button', { name: 'Create supplier' }))
@@ -106,5 +106,22 @@ describe('SuppliersPage', () => {
         email: 'vendor@example.com',
       }),
     )
+  })
+
+  it('opens the selected supplier in the edit dialog', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <SuppliersPage />
+      </MemoryRouter>,
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit SHARK Vendor' }),
+    )
+    expect(
+      screen.getByRole('heading', { name: 'Edit supplier' }),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveValue('SHARK Vendor')
   })
 })

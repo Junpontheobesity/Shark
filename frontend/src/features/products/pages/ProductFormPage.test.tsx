@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/types/auth'
 
 const mocks = vi.hoisted(() => ({
   createMutate: vi.fn(),
@@ -100,5 +101,33 @@ describe('ProductFormPage', () => {
     ).toBeInTheDocument()
     expect(screen.queryByLabelText('Quantity on hand')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Created at')).not.toBeInTheDocument()
+  })
+
+  it('shows backend field errors beside the matching field', async () => {
+    mocks.createMutate.mockRejectedValue(
+      new ApiError({
+        code: 'validation_error',
+        message: 'The submitted data is invalid.',
+        details: { sku: ['A product with this SKU already exists.'] },
+      }),
+    )
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/products/new']}>
+        <Routes>
+          <Route path="/products/new" element={<ProductFormPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await user.type(screen.getByLabelText('SKU'), 'SPK-002')
+    await user.type(screen.getByLabelText('Name'), 'USB Speaker')
+    await user.type(screen.getByLabelText('Unit cost'), '30')
+    await user.type(screen.getByLabelText('Selling price'), '45')
+    await user.click(screen.getByRole('button', { name: 'Create product' }))
+
+    expect(
+      await screen.findByText('A product with this SKU already exists.'),
+    ).toBeInTheDocument()
   })
 })

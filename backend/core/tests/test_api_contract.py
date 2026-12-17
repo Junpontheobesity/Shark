@@ -12,7 +12,12 @@ from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
 from apps.accounts.models import User
-from core.exceptions import InvalidStatusTransition, custom_exception_handler
+from core.exceptions import (
+    InsufficientStock,
+    InvalidStatusTransition,
+    OverReceipt,
+    custom_exception_handler,
+)
 from core.permissions import IsActiveUser, IsAdmin
 
 
@@ -93,3 +98,9 @@ class ExceptionHandlerTests(SimpleTestCase):
             409,
             "invalid_status_transition",
         )
+
+    def test_insufficient_stock(self):
+        self.assert_error(InsufficientStock(), 409, "insufficient_stock")
+
+    def test_over_receipt(self):
+        self.assert_error(OverReceipt(), 409, "over_receipt")

@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -30,6 +31,7 @@ const mocks = vi.hoisted(() => ({
       ],
     },
   },
+  updateMutate: vi.fn(),
 }))
 
 vi.mock('@/features/auth/useAuth', () => ({
@@ -38,6 +40,10 @@ vi.mock('@/features/auth/useAuth', () => ({
 
 vi.mock('@/features/products/hooks', () => ({
   useProducts: () => mocks.products,
+  useUpdateProduct: () => ({
+    mutateAsync: mocks.updateMutate,
+    isPending: false,
+  }),
 }))
 
 vi.mock('@/features/categories/hooks', () => ({
@@ -56,6 +62,8 @@ import { ProductsListPage } from './ProductsListPage'
 describe('ProductsListPage', () => {
   beforeEach(() => {
     mocks.role = 'admin'
+    mocks.products.data.results[0].is_active = true
+    mocks.updateMutate.mockReset()
   })
 
   it('renders products and an admin-only add action', () => {
@@ -84,6 +92,94 @@ describe('ProductsListPage', () => {
 
     expect(
       screen.queryByRole('link', { name: 'Add product' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows an edit action for each product row', () => {
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    expect(
+      screen.getByRole('link', { name: 'Edit Bluetooth Speaker' }),
+    ).toHaveAttribute('href', '/products/12/edit')
+  })
+
+  it('deactivates an active product only after confirmation', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Deactivate Bluetooth Speaker' }),
+    )
+    expect(
+      screen.getByRole('heading', { name: 'Deactivate Bluetooth Speaker?' }),
+    ).toBeInTheDocument()
+    expect(mocks.updateMutate).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Deactivate' }))
+    await waitFor(() => {
+      expect(mocks.updateMutate).toHaveBeenCalledWith({ is_active: false })
+    })
+  })
+
+  it('reactivates an inactive product after confirmation', async () => {
+    mocks.products.data.results[0].is_active = false
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Reactivate Bluetooth Speaker' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Reactivate' }))
+
+    await waitFor(() => {
+      expect(mocks.updateMutate).toHaveBeenCalledWith({ is_active: true })
+    })
+  })
+
+  it('does not update product status when the confirmation is cancelled', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Deactivate Bluetooth Speaker' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(mocks.updateMutate).not.toHaveBeenCalled()
+  })
+
+  it('hides all product mutation actions from storekeepers', () => {
+    mocks.role = 'storekeeper'
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    expect(
+      screen.queryByRole('link', { name: 'Add product' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Edit Bluetooth Speaker' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Deactivate|Reactivate/ }),
     ).not.toBeInTheDocument()
   })
 })

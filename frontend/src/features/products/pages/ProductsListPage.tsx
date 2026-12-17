@@ -1,16 +1,75 @@
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FilterBar } from '@/components/FilterBar'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { StatusBadge } from '@/components/StatusBadge'
+import { useUpdateProduct } from '@/features/products/hooks'
 import { useAuth } from '@/features/auth/useAuth'
 import { useCategories } from '@/features/categories/hooks'
-import { useProducts } from '../hooks'
 import type { ProductDetail } from '@/types/product'
+import { useProducts } from '../hooks'
 
 function parseBoolean(value: string | null): boolean | undefined {
   if (value === 'true') return true
   if (value === 'false') return false
   return undefined
+}
+
+function ProductRowActions({ product }: { product: ProductDetail }) {
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const updateProduct = useUpdateProduct(product.id)
+  const nextActiveState = !product.is_active
+  const action = nextActiveState ? 'Reactivate' : 'Deactivate'
+
+  async function confirmStatusChange() {
+    try {
+      await updateProduct.mutateAsync({ is_active: nextActiveState })
+      setDialogOpen(false)
+      toast.success(
+        `${product.name} ${nextActiveState ? 'reactivated' : 'deactivated'}.`,
+      )
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : `Could not ${action.toLowerCase()} ${product.name}.`,
+      )
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-3">
+      <Link
+        to={`/products/${product.id}/edit`}
+        aria-label={`Edit ${product.name}`}
+        className="text-sm font-medium text-slate-700 underline-offset-4 hover:underline"
+      >
+        Edit
+      </Link>
+      <button
+        type="button"
+        aria-label={`${action} ${product.name}`}
+        onClick={() => setDialogOpen(true)}
+        className={`text-sm font-medium underline-offset-4 hover:underline ${
+          nextActiveState ? 'text-slate-700' : 'text-red-700'
+        }`}
+      >
+        {action}
+      </button>
+      <ConfirmDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        onConfirm={() => void confirmStatusChange()}
+        title={`${action} ${product.name}?`}
+        description={`This will ${action.toLowerCase()} this product in the catalog.`}
+        confirmLabel={action}
+        destructive={!nextActiveState}
+        confirmDisabled={updateProduct.isPending}
+      />
+    </div>
+  )
 }
 
 export function ProductsListPage() {
@@ -76,6 +135,17 @@ export function ProductsListPage() {
         <StatusBadge status={product.is_active ? 'Active' : 'Inactive'} />
       ),
     },
+    ...(role === 'admin'
+      ? [
+          {
+            id: 'actions',
+            header: 'Actions',
+            cell: (product: ProductDetail) => (
+              <ProductRowActions product={product} />
+            ),
+          },
+        ]
+      : []),
   ]
 
   function changePage(nextPage: number) {

@@ -54,6 +54,9 @@ describe('ProductDetailPage', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('SPK-001')).toBeInTheDocument()
     expect(
+      screen.getByRole('link', { name: 'Back to products' }),
+    ).toHaveAttribute('href', '/products')
+    expect(
       screen.getByRole('link', { name: 'Edit product' }),
     ).toBeInTheDocument()
     expect(
@@ -74,5 +77,8 @@ describe('ProductDetailPage', () => {
     expect(
       screen.queryByRole('link', { name: 'Edit product' }),
     ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Back to products' }),
+    ).toHaveAttribute('href', '/products')
   })
 })

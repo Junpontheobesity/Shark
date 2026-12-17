@@ -35,6 +35,12 @@ export function ProductDetailPage() {
 
   return (
     <section className="space-y-5">
+      <Link
+        to="/products"
+        className="inline-flex text-sm font-medium text-slate-600 underline-offset-4 hover:text-slate-950 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
+      >
+        Back to products
+      </Link>
       <div className="flex items-start justify-between gap-3">
         <h1 className="text-2xl font-semibold">{product.data.name}</h1>
         {role === 'admin' && (

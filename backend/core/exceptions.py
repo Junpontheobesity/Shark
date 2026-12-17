@@ -30,6 +30,18 @@ class InvalidStatusTransition(APIException):
         }
 
 
+class InsufficientStock(APIException):
+    status_code = 409
+    default_code = "insufficient_stock"
+    default_detail = "The requested quantity exceeds stock on hand."
+
+
+class OverReceipt(APIException):
+    status_code = 409
+    default_code = "over_receipt"
+    default_detail = "The receipt quantity exceeds the outstanding PO quantity."
+
+
 def _details(detail):
     if isinstance(detail, dict):
         return detail
@@ -43,6 +55,10 @@ def custom_exception_handler(exc, context):
         code = "invalid_status_transition"
         status_code = 409
         message = "The purchase order status transition is not allowed."
+    elif isinstance(exc, (InsufficientStock, OverReceipt)):
+        code = exc.default_code
+        status_code = 409
+        message = str(exc.default_detail)
     elif isinstance(exc, (ValidationError,)):
         code = "validation_error"
         status_code = 400

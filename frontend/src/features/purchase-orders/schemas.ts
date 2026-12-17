@@ -50,3 +50,53 @@ export const purchaseOrderSchema = z
   })
 
 export type PurchaseOrderFormValues = z.infer<typeof purchaseOrderSchema>
+
+export function createReceiveSchema(
+  outstandingQuantities: number[],
+) {
+  return z
+    .object({
+      lines: z.array(
+        z.object({
+          quantity: z.string(),
+        }),
+      ),
+    })
+    .superRefine((values, context) => {
+      let positiveQuantityCount = 0
+
+      values.lines.forEach((line, index) => {
+        if (line.quantity.trim() === '') return
+
+        const quantity = Number(line.quantity)
+        if (!Number.isInteger(quantity) || quantity < 0) {
+          context.addIssue({
+            code: 'custom',
+            path: ['lines', index, 'quantity'],
+            message: 'Quantity must be a whole number of zero or more',
+          })
+          return
+        }
+
+        const outstanding = outstandingQuantities[index] ?? 0
+        if (quantity > outstanding) {
+          context.addIssue({
+            code: 'custom',
+            path: ['lines', index, 'quantity'],
+            message: `Cannot exceed ${outstanding} outstanding units`,
+          })
+          return
+        }
+
+        if (quantity > 0) positiveQuantityCount += 1
+      })
+
+      if (positiveQuantityCount === 0) {
+        context.addIssue({
+          code: 'custom',
+          path: ['lines'],
+          message: 'Enter a quantity for at least one line',
+        })
+      }
+    })
+}

@@ -62,7 +62,7 @@ describe('CategoriesPage', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('Audio')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Add category' }),
+      screen.getByRole('button', { name: 'New' }),
     ).toBeInTheDocument()
   })
 
@@ -75,7 +75,7 @@ describe('CategoriesPage', () => {
     )
 
     expect(
-      screen.queryByRole('button', { name: 'Add category' }),
+      screen.queryByRole('button', { name: 'New' }),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Edit Audio' }),
@@ -91,7 +91,7 @@ describe('CategoriesPage', () => {
       </MemoryRouter>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Add category' }))
+    await user.click(screen.getByRole('button', { name: 'New' }))
     await user.type(screen.getByLabelText('Name'), 'Storage')
     await user.type(
       screen.getByLabelText('Description'),
@@ -103,5 +103,20 @@ describe('CategoriesPage', () => {
       name: 'Storage',
       description: 'Storage devices',
     })
+  })
+
+  it('opens the selected category in the edit dialog', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <CategoriesPage />
+      </MemoryRouter>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Edit Audio' }))
+    expect(
+      screen.getByRole('heading', { name: 'Edit category' }),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveValue('Audio')
   })
 })
