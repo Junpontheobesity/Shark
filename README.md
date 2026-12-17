@@ -66,6 +66,7 @@ Set at least:
 - `DJANGO_DEBUG`: `true` for local development
 - `CORS_ALLOWED_ORIGINS`: `http://127.0.0.1:5173,http://localhost:5173`
 - `BUSINESS_TIME_ZONE`: for example `UTC` or `Asia/Manila`
+- `VITE_API_BASE_URL`: for example `http://localhost:8000/api/v1`
 - `ORACLE_HOST`
 - `ORACLE_PORT`
 - `ORACLE_SERVICE_NAME`
