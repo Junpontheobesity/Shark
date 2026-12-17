@@ -22,7 +22,7 @@ interface RetriableConfig extends AxiosRequestConfig {
 const baseURL =
   import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1'
 
-function toApiError(error: unknown): ApiError {
+export function toApiError(error: unknown): ApiError {
   if (axios.isAxiosError(error)) {
     const data = error.response?.data as Partial<ApiErrorShape> | undefined
     return new ApiError({
@@ -43,7 +43,7 @@ function toApiError(error: unknown): ApiError {
   })
 }
 
-function normalizeAuthRole(role: string): AuthRole {
+export function normalizeAuthRole(role: string): AuthRole {
   if (role === 'ADMIN' || role === 'admin') return 'admin'
   if (role === 'STOREKEEPER' || role === 'storekeeper') {
     return 'storekeeper'

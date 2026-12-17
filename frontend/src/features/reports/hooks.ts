@@ -5,7 +5,7 @@ import {
   type ReportParams,
 } from './api'
 
-const reportKeys = {
+export const reportKeys = {
   all: ['reports'] as const,
   stockOnHand: (params: ReportParams) =>
     ['reports', 'stock-on-hand', params] as const,

@@ -22,7 +22,7 @@ import type {
   StockTransactionListParams,
 } from './types'
 
-const stockKeys = {
+export const stockKeys = {
   all: ['stock'] as const,
   documents: () => ['stock', 'documents'] as const,
   documentList: (params: StockDocumentListParams) =>
@@ -70,7 +70,7 @@ export function useIssueStock() {
   })
 }
 
-function useAdjustStock() {
+export function useAdjustStock() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: AdjustmentInput) => adjustStock(input),

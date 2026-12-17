@@ -10,7 +10,7 @@ export function setAccessToken(token: string): void {
   accessToken = token
 }
 
-function clearAccessToken(): void {
+export function clearAccessToken(): void {
   accessToken = null
 }
 
@@ -22,7 +22,7 @@ export function setRefreshToken(token: string): void {
   localStorage.setItem(REFRESH_TOKEN_KEY, token)
 }
 
-function clearRefreshToken(): void {
+export function clearRefreshToken(): void {
   localStorage.removeItem(REFRESH_TOKEN_KEY)
 }
 

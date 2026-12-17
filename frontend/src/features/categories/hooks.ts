@@ -8,7 +8,7 @@ import {
   type CategoryListParams,
 } from './api'
 
-const categoryKeys = {
+export const categoryKeys = {
   all: ['categories'] as const,
   lists: () => ['categories', 'list'] as const,
   list: (params: CategoryListParams) =>
@@ -24,7 +24,7 @@ export function useCategories(params: CategoryListParams = {}) {
   })
 }
 
-function useCategory(id: number) {
+export function useCategory(id: number) {
   return useQuery({
     queryKey: categoryKeys.detail(id),
     queryFn: () => getCategory(id),
