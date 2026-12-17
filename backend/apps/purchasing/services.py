@@ -50,14 +50,6 @@ def create_po(
             raise ValidationError(
                 {"unit_cost": ["Unit cost cannot be negative."]}
             )
-        if line["quantity_ordered"] <= 0:
-            raise ValidationError(
-                {"quantity_ordered": ["Quantity must be greater than zero."]}
-            )
-        if line["unit_cost"] < 0:
-            raise ValidationError(
-                {"unit_cost": ["Unit cost cannot be negative."]}
-            )
         product = line["product"]
         product_id = product.id if isinstance(product, Product) else int(product)
         if product_id in product_ids:
