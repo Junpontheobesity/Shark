@@ -455,6 +455,10 @@ class DashboardSummaryApiTests(TestCase):
                     self.assertEqual(len(period_response.data["buckets"]), 7)
                 if period == 90:
                     self.assertEqual(
+                        period_response.data["bucket"],
+                        "week",
+                    )
+                    self.assertEqual(
                         sum(
                             row["units_in"]
                             for row in period_response.data["buckets"]
@@ -468,6 +472,12 @@ class DashboardSummaryApiTests(TestCase):
                         ),
                         13,
                     )
+                    buckets = {
+                        row["week_start"]: row
+                        for row in period_response.data["buckets"]
+                    }
+                    self.assertEqual(buckets["2026-01-26"]["units_in"], 15)
+                    self.assertEqual(buckets["2026-01-26"]["units_out"], 13)
 
         invalid_response = self.client.get(
             "/api/v1/dashboard/movement?period=14"
