@@ -128,7 +128,7 @@ export function StockHistoryPage() {
           <select
             id="history-product"
             aria-label="Product"
-            className="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm"
+            className="h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm"
             value={productId ? String(productId) : ''}
             onChange={(event) => setFilter('product', event.currentTarget.value)}
           >
@@ -143,7 +143,7 @@ export function StockHistoryPage() {
           <select
             id="history-type"
             aria-label="Type"
-            className="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm"
+            className="h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm"
             value={type ?? ''}
             onChange={(event) => setFilter('type', event.currentTarget.value)}
           >
@@ -158,7 +158,7 @@ export function StockHistoryPage() {
           <input
             id="history-date-from"
             type="date"
-            className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm"
+            className="h-11 rounded-md border border-slate-300 bg-white px-3 text-sm"
             value={dateFrom ?? ''}
             onChange={(event) => setFilter('date_from', event.currentTarget.value)}
           />
@@ -168,7 +168,7 @@ export function StockHistoryPage() {
           <input
             id="history-date-to"
             type="date"
-            className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm"
+            className="h-11 rounded-md border border-slate-300 bg-white px-3 text-sm"
             value={dateTo ?? ''}
             onChange={(event) => setFilter('date_to', event.currentTarget.value)}
           />
@@ -204,6 +204,7 @@ export function StockHistoryPage() {
           onPageChange={changePage}
           onSortChange={() => undefined}
           isLoading={ledger.isLoading}
+          onRetry={() => void ledger.refetch()}
           error={ledger.error ? 'Stock ledger could not be loaded.' : undefined}
           emptyMessage="No ledger transactions found."
         />
@@ -219,6 +220,7 @@ export function StockHistoryPage() {
           onPageChange={changePage}
           onSortChange={() => undefined}
           isLoading={documents.isLoading}
+          onRetry={() => void documents.refetch()}
           error={documents.error ? 'Stock documents could not be loaded.' : undefined}
           emptyMessage="No stock documents found."
         />

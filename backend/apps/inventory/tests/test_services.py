@@ -25,11 +25,11 @@ from rest_framework.exceptions import ValidationError
 
 from apps.accounts.models import User
 from apps.catalog.models import Category, Product
-from apps.inventory.models import StockDocument, StockTransaction
+from apps.inventory.models import ProductSerial, StockDocument, StockTransaction
 from apps.inventory import services as inventory_services
 from apps.inventory.services import adjust_stock, issue_stock, receive_stock
 from apps.purchasing.models import PurchaseOrder, PurchaseOrderItem, Supplier
-from core.exceptions import InsufficientStock, InvalidStatusTransition, OverReceipt
+from core.exceptions import DuplicateSerial, InsufficientStock, InvalidStatusTransition, OverReceipt
 
 
 class InventoryServiceTests(TransactionTestCase):
@@ -125,6 +125,16 @@ class InventoryServiceTests(TransactionTestCase):
                 ledger_quantity,
                 f"{product.sku}: cached on-hand differs from ledger sum",
             )
+            if product.tracks_serial:
+                in_stock_count = ProductSerial.objects.filter(
+                    product_id=product.id,
+                    status=ProductSerial.Status.IN_STOCK,
+                ).count()
+                self.assertEqual(
+                    product.quantity_on_hand,
+                    in_stock_count,
+                    f"{product.sku}: cached on-hand differs from IN_STOCK serial count",
+                )
 
     def run_concurrently(self, calls):
         barrier = threading.Barrier(len(calls))
@@ -265,6 +275,34 @@ class InventoryServiceTests(TransactionTestCase):
         self.assertFalse(StockDocument.objects.filter(request_key=request_key).exists())
         self.assert_stock_invariant(self.product)
 
+    def test_receipt_rejects_serial_count_not_equal_quantity(self):
+        tracked = self.create_product("SERVICE-SERIAL-RECEIVE")
+        tracked.tracks_serial = 1
+        tracked.save(update_fields=["tracks_serial", "updated_at"])
+        po, items = self.create_po([(tracked, 2, 0, Decimal("80.00"))])
+        request_key = str(uuid.uuid4())
+
+        with self.assertRaises(ValidationError):
+            receive_stock(
+                actor=self.admin,
+                po=po,
+                request_key=request_key,
+                lines=[{
+                    "po_item": items[0],
+                    "quantity": 2,
+                    "serials": ["SER-RECEIVE-ONLY-ONE"],
+                }],
+            )
+
+        items[0].refresh_from_db()
+        tracked.refresh_from_db()
+        self.assertEqual(items[0].quantity_received, 0)
+        self.assertEqual(tracked.quantity_on_hand, 0)
+        self.assertFalse(
+            StockDocument.objects.filter(request_key=request_key).exists()
+        )
+        self.assert_stock_invariant(tracked)
+
     def test_issue_rejects_quantity_above_on_hand(self):
         self.seed_stock(self.product, 2)
         request_key = str(uuid.uuid4())
@@ -281,6 +319,226 @@ class InventoryServiceTests(TransactionTestCase):
         self.assertEqual(self.product.quantity_on_hand, 2)
         self.assertFalse(StockDocument.objects.filter(request_key=request_key).exists())
         self.assert_stock_invariant(self.product)
+
+    def test_issue_rejects_serial_not_in_stock(self):
+        tracked = self.create_product("SERVICE-SERIAL-OUT")
+        tracked.tracks_serial = 1
+        tracked.save(update_fields=["tracks_serial", "updated_at"])
+        seed_document = self.seed_stock(tracked, 1)
+        in_txn = seed_document.transactions.first()
+        serial = ProductSerial.objects.create(
+            product=tracked,
+            serial_number="SER-OUT",
+            status=ProductSerial.Status.OUT,
+            in_txn=in_txn,
+            out_txn=in_txn,
+        )
+        ProductSerial.objects.create(
+            product=tracked,
+            serial_number="SER-OUT-AVAILABLE",
+            status=ProductSerial.Status.IN_STOCK,
+            in_txn=in_txn,
+        )
+        request_key = str(uuid.uuid4())
+
+        with self.assertRaises(ValidationError):
+            issue_stock(
+                actor=self.admin,
+                request_key=request_key,
+                reason_code=StockDocument.ReasonCode.INTERNAL_USE,
+                lines=[{
+                    "product": tracked,
+                    "quantity": 1,
+                    "serials": [serial.serial_number],
+                }],
+            )
+
+        tracked.refresh_from_db()
+        self.assertEqual(tracked.quantity_on_hand, 1)
+        self.assertFalse(
+            StockDocument.objects.filter(request_key=request_key).exists()
+        )
+        self.assert_stock_invariant(tracked)
+
+    def test_issue_rejects_serial_count_not_equal_quantity(self):
+        tracked = self.create_product("SERVICE-SERIAL-COUNT")
+        tracked.tracks_serial = 1
+        tracked.save(update_fields=["tracks_serial", "updated_at"])
+        seed_document = self.seed_stock(tracked, 1)
+        in_txn = seed_document.transactions.first()
+        serial = ProductSerial.objects.create(
+            product=tracked,
+            serial_number="SER-COUNT",
+            status=ProductSerial.Status.IN_STOCK,
+            in_txn=in_txn,
+        )
+        request_key = str(uuid.uuid4())
+
+        with self.assertRaises(ValidationError):
+            issue_stock(
+                actor=self.admin,
+                request_key=request_key,
+                reason_code=StockDocument.ReasonCode.INTERNAL_USE,
+                lines=[{
+                    "product": tracked,
+                    "quantity": 1,
+                    "serials": [],
+                }],
+            )
+
+        tracked.refresh_from_db()
+        self.assertEqual(tracked.quantity_on_hand, 1)
+        self.assertTrue(
+            ProductSerial.objects.filter(
+                product=tracked,
+                serial_number=serial.serial_number,
+                status=ProductSerial.Status.IN_STOCK,
+            ).exists()
+        )
+        self.assert_stock_invariant(tracked)
+
+    def test_serial_receipt_normalizes_and_creates_in_stock_serials(self):
+        tracked = self.create_product("SERVICE-SERIAL-RECEIVE-SUCCESS")
+        tracked.tracks_serial = 1
+        tracked.save(update_fields=["tracks_serial", "updated_at"])
+        po, items = self.create_po([(tracked, 2, 0, Decimal("80.00"))])
+
+        document = receive_stock(
+            actor=self.admin,
+            po=po,
+            request_key=str(uuid.uuid4()),
+            lines=[{
+                "po_item": items[0],
+                "quantity": 2,
+                "serials": ["  alpha-1  ", "beta-1"],
+            }],
+        )
+
+        transaction = StockTransaction.objects.get(doc=document, product=tracked)
+        serials = ProductSerial.objects.filter(product=tracked).order_by("serial_number")
+        self.assertEqual(
+            list(serials.values_list("serial_number", "status", "in_txn_id", "out_txn_id")),
+            [
+                ("ALPHA-1", ProductSerial.Status.IN_STOCK, transaction.id, None),
+                ("BETA-1", ProductSerial.Status.IN_STOCK, transaction.id, None),
+            ],
+        )
+        self.assert_stock_invariant(tracked)
+
+    def test_serial_receipt_rejects_duplicate_numbers_before_mutation(self):
+        tracked = self.create_product("SERVICE-SERIAL-RECEIVE-DUPLICATE")
+        tracked.tracks_serial = 1
+        tracked.save(update_fields=["tracks_serial", "updated_at"])
+        po, items = self.create_po([(tracked, 2, 0, Decimal("80.00"))])
+        request_key = str(uuid.uuid4())
+
+        with self.assertRaises(DuplicateSerial):
+            receive_stock(
+                actor=self.admin,
+                po=po,
+                request_key=request_key,
+                lines=[{
+                    "po_item": items[0],
+                    "quantity": 2,
+                    "serials": [" duplicate-1 ", "DUPLICATE-1"],
+                }],
+            )
+
+        items[0].refresh_from_db()
+        tracked.refresh_from_db()
+        self.assertEqual(items[0].quantity_received, 0)
+        self.assertFalse(StockDocument.objects.filter(request_key=request_key).exists())
+        self.assert_stock_invariant(tracked)
+
+    def test_serial_issue_flips_in_stock_serial_to_out(self):
+        tracked = self.create_product("SERVICE-SERIAL-ISSUE-SUCCESS")
+        tracked.tracks_serial = 1
+        tracked.save(update_fields=["tracks_serial", "updated_at"])
+        seed_document = self.seed_stock(tracked, 1)
+        in_txn = seed_document.transactions.first()
+        serial = ProductSerial.objects.create(
+            product=tracked,
+            serial_number="SER-ISSUE-SUCCESS",
+            status=ProductSerial.Status.IN_STOCK,
+            in_txn=in_txn,
+        )
+
+        document = issue_stock(
+            actor=self.admin,
+            request_key=str(uuid.uuid4()),
+            reason_code=StockDocument.ReasonCode.INTERNAL_USE,
+            lines=[{
+                "product": tracked,
+                "quantity": 1,
+                "serials": ["  ser-issue-success  "],
+            }],
+        )
+
+        out_txn = StockTransaction.objects.get(doc=document, product=tracked)
+        serial.refresh_from_db()
+        self.assertEqual(serial.status, ProductSerial.Status.OUT)
+        self.assertEqual(serial.out_txn_id, out_txn.id)
+        self.assert_stock_invariant(tracked)
+
+    def test_serial_positive_adjustment_creates_in_stock_rows(self):
+        tracked = self.create_product("SERVICE-SERIAL-ADJUST-POS")
+        tracked.tracks_serial = 1
+        tracked.save(update_fields=["tracks_serial", "updated_at"])
+
+        document = adjust_stock(
+            actor=self.admin,
+            request_key=str(uuid.uuid4()),
+            note="Found units",
+            lines=[{
+                "product": tracked,
+                "counted_quantity": 2,
+                "serials": [" adj-pos-1 ", "ADJ-POS-2"],
+            }],
+        )
+
+        txn = StockTransaction.objects.get(doc=document, product=tracked)
+        serials = ProductSerial.objects.filter(product=tracked)
+        self.assertEqual(serials.filter(status=ProductSerial.Status.IN_STOCK).count(), 2)
+        self.assertFalse(serials.exclude(in_txn_id=txn.id).exists())
+        self.assert_stock_invariant(tracked)
+
+    def test_serial_negative_adjustment_flips_in_stock_rows_to_out(self):
+        tracked = self.create_product("SERVICE-SERIAL-ADJUST-NEG")
+        tracked.tracks_serial = 1
+        tracked.save(update_fields=["tracks_serial", "updated_at"])
+        seed_document = self.seed_stock(tracked, 2)
+        in_txn = seed_document.transactions.first()
+        first = ProductSerial.objects.create(
+            product=tracked,
+            serial_number="ADJ-NEG-1",
+            status=ProductSerial.Status.IN_STOCK,
+            in_txn=in_txn,
+        )
+        second = ProductSerial.objects.create(
+            product=tracked,
+            serial_number="ADJ-NEG-2",
+            status=ProductSerial.Status.IN_STOCK,
+            in_txn=in_txn,
+        )
+
+        document = adjust_stock(
+            actor=self.admin,
+            request_key=str(uuid.uuid4()),
+            note="Cycle count",
+            lines=[{
+                "product": tracked,
+                "counted_quantity": 1,
+                "serials": [" adj-neg-2 "],
+            }],
+        )
+
+        out_txn = StockTransaction.objects.get(doc=document, product=tracked)
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(first.status, ProductSerial.Status.IN_STOCK)
+        self.assertEqual(second.status, ProductSerial.Status.OUT)
+        self.assertEqual(second.out_txn_id, out_txn.id)
+        self.assert_stock_invariant(tracked)
 
     def test_issue_rejects_zero_and_negative_quantities(self):
         self.seed_stock(self.product, 2)

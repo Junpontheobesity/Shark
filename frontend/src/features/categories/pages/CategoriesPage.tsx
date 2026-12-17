@@ -57,7 +57,7 @@ export function CategoriesPage() {
           <button
             type="button"
             onClick={openCreate}
-            className="h-10 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800"
+            className="h-11 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800"
           >
             New
           </button>
@@ -74,6 +74,7 @@ export function CategoriesPage() {
         onPageChange={() => undefined}
         onSortChange={() => undefined}
         isLoading={categories.isLoading}
+        onRetry={() => void categories.refetch()}
         error={
           categories.error ? 'Categories could not be loaded.' : undefined
         }

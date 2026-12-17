@@ -1,5 +1,6 @@
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,6 +12,7 @@ from .models import StockDocument, StockTransaction
 from .serializers import (
     AdjustmentRequestSerializer,
     IssueRequestSerializer,
+    ProductSerialSerializer,
     ReceiptRequestSerializer,
     StockDocumentDetailSerializer,
     StockDocumentFilterSerializer,
@@ -21,10 +23,48 @@ from .serializers import (
 from .services import adjust_stock, issue_stock, receive_stock
 
 
+class ProductSerialListView(generics.ListAPIView):
+    permission_classes = (IsActiveUser,)
+    http_method_names = ("get", "head", "options")
+    serializer_class = ProductSerialSerializer
+    pagination_class = None
+
+    @extend_schema(
+        summary="List a product's serial numbers",
+        description="Permissions: authenticated active user (admin or storekeeper).",
+        responses={
+            200: OpenApiResponse(response=ProductSerialSerializer(many=True)),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            404: OpenApiResponse(description="not_found."),
+        },
+    )
+    def get_queryset(self):
+        product = get_object_or_404(Product, pk=self.kwargs["product_id"])
+        return product.serials.select_related("in_txn", "out_txn").order_by(
+            "serial_number",
+            "id",
+        )
+
+
 class StockReceiptView(APIView):
     permission_classes = (IsActiveUser,)
     http_method_names = ("post", "options")
+    serializer_class = ReceiptRequestSerializer
 
+    @extend_schema(
+        summary="Receive stock against a purchase order",
+        description="Permissions: authenticated active user (admin or storekeeper). Receipt quantities cannot exceed PO outstanding quantities.",
+        responses={
+            201: StockDocumentHeaderSerializer,
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            404: OpenApiResponse(description="not_found."),
+            409: OpenApiResponse(description="over_receipt or invalid_status_transition."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def post(self, request):
         serializer = ReceiptRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -41,7 +81,20 @@ class StockReceiptView(APIView):
 class StockIssueView(APIView):
     permission_classes = (IsActiveUser,)
     http_method_names = ("post", "options")
+    serializer_class = IssueRequestSerializer
 
+    @extend_schema(
+        summary="Issue stock",
+        description="Permissions: authenticated active user (admin or storekeeper). The service blocks negative stock.",
+        responses={
+            201: StockDocumentHeaderSerializer,
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            409: OpenApiResponse(description="insufficient_stock."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def post(self, request):
         serializer = IssueRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -58,7 +111,20 @@ class StockIssueView(APIView):
 class StockAdjustmentView(APIView):
     permission_classes = (IsAdmin,)
     http_method_names = ("post", "options")
+    serializer_class = AdjustmentRequestSerializer
 
+    @extend_schema(
+        summary="Post a stock adjustment",
+        description="Permissions: admin only. A counted quantity and note are required.",
+        responses={
+            201: StockDocumentHeaderSerializer,
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            409: OpenApiResponse(description="insufficient_stock."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def post(self, request):
         serializer = AdjustmentRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -76,6 +142,27 @@ class StockDocumentListView(generics.ListAPIView):
     permission_classes = (IsActiveUser,)
     http_method_names = ("get", "head", "options")
     serializer_class = StockDocumentHeaderSerializer
+
+    @extend_schema(
+        summary="List stock documents",
+        description="Permissions: authenticated active user.",
+        parameters=[
+            OpenApiParameter(name="product", type=int, required=False),
+            OpenApiParameter(name="type", type=str, required=False),
+            OpenApiParameter(name="po", type=int, required=False),
+            OpenApiParameter(name="date_from", type=str, required=False),
+            OpenApiParameter(name="date_to", type=str, required=False),
+        ],
+        responses={
+            200: OpenApiResponse(response=StockDocumentHeaderSerializer(many=True)),
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
         filter_serializer = StockDocumentFilterSerializer(
@@ -128,11 +215,46 @@ class StockDocumentDetailView(generics.RetrieveAPIView):
         )
     )
 
+    @extend_schema(
+        summary="Retrieve a stock document",
+        description="Permissions: authenticated active user.",
+        responses={
+            200: StockDocumentDetailSerializer,
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            404: OpenApiResponse(description="not_found."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
+
 
 class StockTransactionListView(generics.ListAPIView):
     permission_classes = (IsActiveUser,)
     http_method_names = ("get", "head", "options")
     serializer_class = StockTransactionSerializer
+
+    @extend_schema(
+        summary="List stock ledger transactions",
+        description="Permissions: authenticated active user.",
+        parameters=[
+            OpenApiParameter(name="product", type=int, required=False),
+            OpenApiParameter(name="type", type=str, required=False),
+            OpenApiParameter(name="date_from", type=str, required=False),
+            OpenApiParameter(name="date_to", type=str, required=False),
+            OpenApiParameter(name="user", type=int, required=False),
+        ],
+        responses={
+            200: OpenApiResponse(response=StockTransactionSerializer(many=True)),
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
         filter_serializer = StockTransactionFilterSerializer(
@@ -170,6 +292,20 @@ class ProductHistoryView(generics.ListAPIView):
     permission_classes = (IsActiveUser,)
     http_method_names = ("get", "head", "options")
     serializer_class = StockTransactionSerializer
+
+    @extend_schema(
+        summary="List a product's stock history",
+        description="Permissions: authenticated active user.",
+        responses={
+            200: OpenApiResponse(response=StockTransactionSerializer(many=True)),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            404: OpenApiResponse(description="not_found."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
         product = get_object_or_404(Product, pk=self.kwargs["product_id"])

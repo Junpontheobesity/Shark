@@ -1,0 +1,2595 @@
+openapi: 3.0.3
+info:
+  title: SHARK API
+  version: 1.0.0
+paths:
+  /api/v1/auth/change-password/:
+    post:
+      operationId: v1_auth_change_password_create
+      description: 'Permissions: authenticated active user.'
+      summary: Change the current user's password
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Password changed.
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '500':
+          description: unexpected_error.
+  /api/v1/auth/login/:
+    post:
+      operationId: v1_auth_login_create
+      description: Public endpoint. Returns access and refresh tokens for an active
+        user.
+      summary: Log in and obtain JWT tokens
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      - {}
+      responses:
+        '200':
+          description: JWT access and refresh tokens.
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '429':
+          description: throttled.
+        '500':
+          description: unexpected_error.
+  /api/v1/auth/logout/:
+    post:
+      operationId: v1_auth_logout_create
+      description: 'Permissions: authenticated active user.'
+      summary: Logout and blacklist a refresh token
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Refresh token blacklisted.
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '500':
+          description: unexpected_error.
+  /api/v1/auth/me/:
+    get:
+      operationId: v1_auth_me_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Get the current user
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+        '401':
+          description: not_authenticated.
+        '500':
+          description: unexpected_error.
+  /api/v1/auth/refresh/:
+    post:
+      operationId: v1_auth_refresh_create
+      description: Public endpoint. Submits a valid refresh token and returns a new
+        access token.
+      summary: Refresh an access token
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      security:
+      - bearerAuth: []
+      - {}
+      responses:
+        '200':
+          description: Refreshed JWT access token.
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '429':
+          description: throttled.
+        '500':
+          description: unexpected_error.
+  /api/v1/categories/:
+    get:
+      operationId: v1_categories_list
+      description: 'Permissions: authenticated active user.'
+      summary: List categories
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - categories
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCategoryList'
+          description: ''
+    post:
+      operationId: v1_categories_create
+      description: 'Permissions: admin only.'
+      summary: Create a category
+      tags:
+      - categories
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/categories/{id}/:
+    get:
+      operationId: v1_categories_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Retrieve a category
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this category.
+        required: true
+      tags:
+      - categories
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+    patch:
+      operationId: v1_categories_partial_update
+      description: 'Permissions: admin only.'
+      summary: Update a category
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this category.
+        required: true
+      tags:
+      - categories
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryRequest'
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '404':
+          description: not_found.
+        '500':
+          description: unexpected_error.
+  /api/v1/dashboard/low-stock:
+    get:
+      operationId: v1_dashboard_low_stock_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Get dashboard low-stock products
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/dashboard/movement:
+    get:
+      operationId: v1_dashboard_movement_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Get dashboard stock movement
+      parameters:
+      - in: query
+        name: period
+        schema:
+          type: integer
+          enum:
+          - 30
+          - 7
+          - 90
+          default: 30
+        description: Rolling movement period in local calendar days.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/dashboard/open-purchase-orders:
+    get:
+      operationId: v1_dashboard_open_purchase_orders_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Get dashboard open purchase orders
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/dashboard/recent-activity:
+    get:
+      operationId: v1_dashboard_recent_activity_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Get recent stock activity
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/dashboard/summary:
+    get:
+      operationId: v1_dashboard_summary_retrieve
+      description: 'Permissions: authenticated active user. Accepts a 7, 30, or 90
+        day period.'
+      summary: Get dashboard KPI summary
+      parameters:
+      - in: query
+        name: period
+        schema:
+          type: integer
+          enum:
+          - 30
+          - 7
+          - 90
+          default: 30
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Dashboard KPI and alert counts.
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/dashboard/value-by-category:
+    get:
+      operationId: v1_dashboard_value_by_category_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Get stock value by category
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/health/:
+    get:
+      operationId: v1_health_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Check API and database health
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+          description: ''
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/products/:
+    get:
+      operationId: v1_products_list
+      description: 'Permissions: authenticated active user.'
+      summary: List products
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: integer
+        description: Exact category ID.
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+        description: Filter by active state.
+      - in: query
+        name: low_stock
+        schema:
+          type: boolean
+        description: Set to true for active products below or at reorder level.
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Case-insensitive search across SKU and name.
+      tags:
+      - products
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProductList'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+    post:
+      operationId: v1_products_create
+      description: 'Permissions: admin only.'
+      summary: Create a product
+      tags:
+      - products
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/products/{id}/:
+    get:
+      operationId: v1_products_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Retrieve a product
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this product.
+        required: true
+      tags:
+      - products
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '404':
+          description: not_found.
+        '500':
+          description: unexpected_error.
+    patch:
+      operationId: v1_products_partial_update
+      description: 'Permissions: admin only.'
+      summary: Update or deactivate a product
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this product.
+        required: true
+      tags:
+      - products
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProductRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProductRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProductRequest'
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '404':
+          description: not_found.
+        '500':
+          description: unexpected_error.
+  /api/v1/products/{product_id}/history/:
+    get:
+      operationId: v1_products_history_list
+      description: 'Permissions: authenticated active user.'
+      summary: List a product's stock history
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: path
+        name: product_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockTransactionList'
+          description: ''
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '404':
+          description: not_found.
+        '500':
+          description: unexpected_error.
+  /api/v1/purchase-orders/:
+    get:
+      operationId: v1_purchase_orders_list
+      description: 'Permissions: authenticated active user.'
+      summary: List purchase orders
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: Filter purchase orders by status.
+      - in: query
+        name: supplier
+        schema:
+          type: integer
+        description: Filter purchase orders by supplier ID.
+      tags:
+      - purchase-orders
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPurchaseOrderResponseList'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+    post:
+      operationId: v1_purchase_orders_create
+      description: 'Permissions: admin only.'
+      summary: Create a draft purchase order
+      tags:
+      - purchase-orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrderResponse'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/purchase-orders/{id}/:
+    get:
+      operationId: v1_purchase_orders_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Retrieve a purchase order
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this purchase order.
+        required: true
+      tags:
+      - purchase-orders
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrderResponse'
+          description: ''
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '404':
+          description: not_found.
+        '500':
+          description: unexpected_error.
+    patch:
+      operationId: v1_purchase_orders_partial_update
+      description: 'Permissions: admin only. Lines and fields are editable only while
+        the PO is DRAFT.'
+      summary: Update a draft purchase order
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this purchase order.
+        required: true
+      tags:
+      - purchase-orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPurchaseOrderUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPurchaseOrderUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPurchaseOrderUpdateRequest'
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrderResponse'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '404':
+          description: not_found.
+        '409':
+          description: invalid_status_transition.
+        '500':
+          description: unexpected_error.
+  /api/v1/purchase-orders/{id}/cancel/:
+    post:
+      operationId: v1_purchase_orders_cancel_create
+      description: 'Permissions: admin only. Cancelling a partially received PO cancels
+        only the remainder.'
+      summary: Cancel an allowed purchase order
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this purchase order.
+        required: true
+      tags:
+      - purchase-orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderResponseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderResponseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderResponseRequest'
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrderResponse'
+          description: ''
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '404':
+          description: not_found.
+        '409':
+          description: invalid_status_transition.
+        '500':
+          description: unexpected_error.
+  /api/v1/purchase-orders/{id}/mark-ordered/:
+    post:
+      operationId: v1_purchase_orders_mark_ordered_create
+      description: 'Permissions: admin only.'
+      summary: Mark a draft purchase order ordered
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this purchase order.
+        required: true
+      tags:
+      - purchase-orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderResponseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderResponseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderResponseRequest'
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrderResponse'
+          description: ''
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '404':
+          description: not_found.
+        '409':
+          description: invalid_status_transition.
+        '500':
+          description: unexpected_error.
+  /api/v1/reports/low-stock:
+    get:
+      operationId: v1_reports_low_stock_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Get low-stock report
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: integer
+        description: Exact category ID.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/reports/stock-on-hand:
+    get:
+      operationId: v1_reports_stock_on_hand_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Get stock-on-hand report
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: integer
+        description: Exact category ID.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/stock/adjustments/:
+    post:
+      operationId: v1_stock_adjustments_create
+      description: 'Permissions: admin only. A counted quantity and note are required.'
+      summary: Post a stock adjustment
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjustmentRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AdjustmentRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AdjustmentRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockDocumentHeader'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '409':
+          description: insufficient_stock.
+        '500':
+          description: unexpected_error.
+  /api/v1/stock/documents/:
+    get:
+      operationId: v1_stock_documents_list
+      description: 'Permissions: authenticated active user.'
+      summary: List stock documents
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+      - in: query
+        name: date_to
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: po
+        schema:
+          type: integer
+      - in: query
+        name: product
+        schema:
+          type: integer
+      - in: query
+        name: type
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockDocumentHeaderList'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/stock/documents/{id}/:
+    get:
+      operationId: v1_stock_documents_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Retrieve a stock document
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockDocumentDetail'
+          description: ''
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '404':
+          description: not_found.
+        '500':
+          description: unexpected_error.
+  /api/v1/stock/issues/:
+    post:
+      operationId: v1_stock_issues_create
+      description: 'Permissions: authenticated active user (admin or storekeeper).
+        The service blocks negative stock.'
+      summary: Issue stock
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IssueRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IssueRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockDocumentHeader'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '409':
+          description: insufficient_stock.
+        '500':
+          description: unexpected_error.
+  /api/v1/stock/receipts/:
+    post:
+      operationId: v1_stock_receipts_create
+      description: 'Permissions: authenticated active user (admin or storekeeper).
+        Receipt quantities cannot exceed PO outstanding quantities.'
+      summary: Receive stock against a purchase order
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiptRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReceiptRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReceiptRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockDocumentHeader'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '404':
+          description: not_found.
+        '409':
+          description: over_receipt or invalid_status_transition.
+        '500':
+          description: unexpected_error.
+  /api/v1/stock/transactions/:
+    get:
+      operationId: v1_stock_transactions_list
+      description: 'Permissions: authenticated active user.'
+      summary: List stock ledger transactions
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+      - in: query
+        name: date_to
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: product
+        schema:
+          type: integer
+      - in: query
+        name: type
+        schema:
+          type: string
+      - in: query
+        name: user
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockTransactionList'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/suppliers/:
+    get:
+      operationId: v1_suppliers_list
+      description: 'Permissions: authenticated active user.'
+      summary: List suppliers
+      parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+        description: Filter suppliers by active state.
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - suppliers
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSupplierList'
+          description: ''
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+    post:
+      operationId: v1_suppliers_create
+      description: 'Permissions: admin only.'
+      summary: Create a supplier
+      tags:
+      - suppliers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplierRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SupplierRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SupplierRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/suppliers/{id}/:
+    get:
+      operationId: v1_suppliers_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Retrieve a supplier
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this supplier.
+        required: true
+      tags:
+      - suppliers
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+          description: ''
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '404':
+          description: not_found.
+        '500':
+          description: unexpected_error.
+    patch:
+      operationId: v1_suppliers_partial_update
+      description: 'Permissions: admin only.'
+      summary: Update or deactivate a supplier
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this supplier.
+        required: true
+      tags:
+      - suppliers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplierRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplierRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplierRequest'
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '404':
+          description: not_found.
+        '500':
+          description: unexpected_error.
+  /api/v1/users/:
+    get:
+      operationId: v1_users_list
+      description: 'Permissions: admin only.'
+      summary: List users
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserList'
+          description: ''
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+    post:
+      operationId: v1_users_create
+      description: 'Permissions: admin only.'
+      summary: Create a user
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/users/{id}/:
+    get:
+      operationId: v1_users_retrieve
+      description: 'Permissions: admin only.'
+      summary: Retrieve a user
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this user.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '404':
+          description: not_found.
+        '500':
+          description: unexpected_error.
+    patch:
+      operationId: v1_users_partial_update
+      description: 'Permissions: admin only. This PATCH endpoint can deactivate or
+        change role, subject to last-admin safeguards.'
+      summary: Update a user
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this user.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUpdateUserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUpdateUserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUpdateUserRequest'
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '404':
+          description: not_found.
+        '409':
+          description: invalid_status_transition.
+        '500':
+          description: unexpected_error.
+components:
+  schemas:
+    AdjustmentLineInputRequest:
+      type: object
+      properties:
+        product:
+          type: integer
+        counted_quantity:
+          type: integer
+          minimum: 0
+      required:
+      - counted_quantity
+      - product
+    AdjustmentRequestRequest:
+      type: object
+      properties:
+        request_key:
+          type: string
+          minLength: 1
+          maxLength: 64
+        note:
+          type: string
+          minLength: 1
+          maxLength: 500
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdjustmentLineInputRequest'
+      required:
+      - lines
+      - note
+      - request_key
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          nullable: true
+          maxLength: 255
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - updated_at
+    CategoryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          nullable: true
+          maxLength: 255
+      required:
+      - name
+    ChangePasswordRequest:
+      type: object
+      properties:
+        old_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - new_password
+      - old_password
+    CreateUserRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 150
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        email:
+          nullable: true
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        is_active:
+          type: boolean
+          default: true
+      required:
+      - full_name
+      - password
+      - role
+      - username
+    DocTypeEnum:
+      enum:
+      - RECEIPT
+      - ISSUE
+      - ADJUSTMENT
+      type: string
+      description: |-
+        * `RECEIPT` - Receipt
+        * `ISSUE` - Issue
+        * `ADJUSTMENT` - Adjustment
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          readOnly: true
+        database:
+          type: string
+          readOnly: true
+      required:
+      - database
+      - status
+    IssueLineInputRequest:
+      type: object
+      properties:
+        product:
+          type: integer
+        quantity:
+          type: integer
+          minimum: 1
+      required:
+      - product
+      - quantity
+    IssueRequestRequest:
+      type: object
+      properties:
+        request_key:
+          type: string
+          minLength: 1
+          maxLength: 64
+        reason_code:
+          $ref: '#/components/schemas/ReasonCodeEnum'
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/IssueLineInputRequest'
+      required:
+      - lines
+      - reason_code
+      - request_key
+    LoginRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 150
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - password
+      - username
+    LogoutRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    NullEnum:
+      enum:
+      - null
+    PaginatedCategoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+    PaginatedProductList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+    PaginatedPurchaseOrderResponseList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrderResponse'
+    PaginatedStockDocumentHeaderList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockDocumentHeader'
+    PaginatedStockTransactionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockTransaction'
+    PaginatedSupplierList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Supplier'
+    PaginatedUserList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+    PatchedCategoryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          nullable: true
+          maxLength: 255
+    PatchedProductRequest:
+      type: object
+      properties:
+        sku:
+          type: string
+          minLength: 1
+          maxLength: 50
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        category:
+          type: integer
+        description:
+          type: string
+          nullable: true
+          maxLength: 1000
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        selling_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        reorder_level:
+          type: integer
+          maximum: 99999999999
+          minimum: 0
+          format: int64
+        is_active:
+          type: boolean
+    PatchedPurchaseOrderUpdateRequest:
+      type: object
+      properties:
+        supplier:
+          type: integer
+        order_date:
+          type: string
+          format: date
+          nullable: true
+        expected_date:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+          maxLength: 500
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrderLineRequest'
+    PatchedSupplierRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        contact_person:
+          type: string
+          nullable: true
+          maxLength: 100
+        phone:
+          type: string
+          nullable: true
+          maxLength: 30
+        email:
+          nullable: true
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        address:
+          type: string
+          nullable: true
+          maxLength: 255
+        is_active:
+          type: boolean
+    PatchedUpdateUserRequest:
+      type: object
+      properties:
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        email:
+          nullable: true
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        is_active:
+          type: boolean
+    Product:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        sku:
+          type: string
+          maxLength: 50
+        name:
+          type: string
+          maxLength: 200
+        category:
+          type: integer
+        description:
+          type: string
+          nullable: true
+          maxLength: 1000
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        selling_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        reorder_level:
+          type: integer
+          maximum: 99999999999
+          minimum: 0
+          format: int64
+        quantity_on_hand:
+          type: integer
+          readOnly: true
+        tracks_serial:
+          type: integer
+          readOnly: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - category
+      - created_at
+      - id
+      - name
+      - quantity_on_hand
+      - reorder_level
+      - selling_price
+      - sku
+      - tracks_serial
+      - unit_cost
+      - updated_at
+    ProductRequest:
+      type: object
+      properties:
+        sku:
+          type: string
+          minLength: 1
+          maxLength: 50
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        category:
+          type: integer
+        description:
+          type: string
+          nullable: true
+          maxLength: 1000
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        selling_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        reorder_level:
+          type: integer
+          maximum: 99999999999
+          minimum: 0
+          format: int64
+        is_active:
+          type: boolean
+      required:
+      - category
+      - name
+      - reorder_level
+      - selling_price
+      - sku
+      - unit_cost
+    PurchaseOrderCreateRequest:
+      type: object
+      properties:
+        supplier:
+          type: integer
+        order_date:
+          type: string
+          format: date
+          nullable: true
+        expected_date:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+          maxLength: 500
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrderLineRequest'
+      required:
+      - lines
+      - supplier
+    PurchaseOrderLine:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        product:
+          type: integer
+        quantity_ordered:
+          type: integer
+          minimum: 1
+        quantity_received:
+          type: integer
+          readOnly: true
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - id
+      - product
+      - quantity_ordered
+      - quantity_received
+      - unit_cost
+    PurchaseOrderLineRequest:
+      type: object
+      properties:
+        product:
+          type: integer
+        quantity_ordered:
+          type: integer
+          minimum: 1
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - product
+      - quantity_ordered
+      - unit_cost
+    PurchaseOrderResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        po_number:
+          type: string
+          readOnly: true
+        supplier:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusEnum'
+          readOnly: true
+        order_date:
+          type: string
+          format: date
+          nullable: true
+        expected_date:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+          maxLength: 500
+        created_by:
+          type: integer
+          readOnly: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrderLine'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - id
+      - lines
+      - po_number
+      - status
+      - supplier
+      - updated_at
+    PurchaseOrderResponseRequest:
+      type: object
+      properties:
+        order_date:
+          type: string
+          format: date
+          nullable: true
+        expected_date:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+          maxLength: 500
+    ReasonCodeEnum:
+      enum:
+      - SALE
+      - DAMAGED_LOST
+      - RETURN_TO_SUPPLIER
+      - INTERNAL_USE
+      type: string
+      description: |-
+        * `SALE` - Sale
+        * `DAMAGED_LOST` - Damaged or lost
+        * `RETURN_TO_SUPPLIER` - Return to supplier
+        * `INTERNAL_USE` - Internal use
+    ReceiptLineInputRequest:
+      type: object
+      properties:
+        po_item:
+          type: integer
+        quantity:
+          type: integer
+          minimum: 1
+      required:
+      - po_item
+      - quantity
+    ReceiptRequestRequest:
+      type: object
+      properties:
+        po:
+          type: integer
+        request_key:
+          type: string
+          minLength: 1
+          maxLength: 64
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceiptLineInputRequest'
+      required:
+      - lines
+      - po
+      - request_key
+    RoleEnum:
+      enum:
+      - ADMIN
+      - STOREKEEPER
+      type: string
+      description: |-
+        * `ADMIN` - Admin
+        * `STOREKEEPER` - Storekeeper
+    StatusEnum:
+      enum:
+      - DRAFT
+      - ORDERED
+      - PARTIALLY_RECEIVED
+      - RECEIVED
+      - CANCELLED
+      type: string
+      description: |-
+        * `DRAFT` - Draft
+        * `ORDERED` - Ordered
+        * `PARTIALLY_RECEIVED` - Partially received
+        * `RECEIVED` - Received
+        * `CANCELLED` - Cancelled
+    StockDocumentDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        doc_number:
+          type: string
+          readOnly: true
+        doc_type:
+          allOf:
+          - $ref: '#/components/schemas/DocTypeEnum'
+          readOnly: true
+        po:
+          type: integer
+          readOnly: true
+          nullable: true
+        reason_code:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/ReasonCodeEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        note:
+          type: string
+          readOnly: true
+          nullable: true
+        created_by:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockTransaction'
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - doc_number
+      - doc_type
+      - id
+      - note
+      - po
+      - reason_code
+      - transactions
+    StockDocumentHeader:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        doc_number:
+          type: string
+          readOnly: true
+        doc_type:
+          allOf:
+          - $ref: '#/components/schemas/DocTypeEnum'
+          readOnly: true
+        po:
+          type: integer
+          readOnly: true
+          nullable: true
+        reason_code:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/ReasonCodeEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        note:
+          type: string
+          readOnly: true
+          nullable: true
+        created_by:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - doc_number
+      - doc_type
+      - id
+      - note
+      - po
+      - reason_code
+    StockTransaction:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        doc:
+          type: integer
+          readOnly: true
+        doc_type:
+          type: string
+          readOnly: true
+        product:
+          type: integer
+          readOnly: true
+        quantity_change:
+          type: integer
+          readOnly: true
+        balance_after:
+          type: integer
+          readOnly: true
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        po_item:
+          type: integer
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - balance_after
+      - created_at
+      - doc
+      - doc_type
+      - id
+      - po_item
+      - product
+      - quantity_change
+      - unit_cost
+    Supplier:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        contact_person:
+          type: string
+          nullable: true
+          maxLength: 100
+        phone:
+          type: string
+          nullable: true
+          maxLength: 30
+        email:
+          nullable: true
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        address:
+          type: string
+          nullable: true
+          maxLength: 255
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - updated_at
+    SupplierRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        contact_person:
+          type: string
+          nullable: true
+          maxLength: 100
+        phone:
+          type: string
+          nullable: true
+          maxLength: 30
+        email:
+          nullable: true
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        address:
+          type: string
+          nullable: true
+          maxLength: 255
+        is_active:
+          type: boolean
+      required:
+      - name
+    TokenRefreshRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+          nullable: true
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+      required:
+      - email
+      - full_name
+      - id
+      - is_active
+      - role
+      - username
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

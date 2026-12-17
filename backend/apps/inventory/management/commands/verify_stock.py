@@ -19,15 +19,22 @@ class Command(BaseCommand):
 
         if repair:
             for record in records:
-                self.stdout.write(
-                    f"REPAIRED PRODUCT {record['sku']} (id={record['id']}): "
-                    f"cached={record['cached']}, ledger={record['ledger']}"
-                )
+                if record["repaired"]:
+                    self.stdout.write(
+                        f"REPAIRED PRODUCT {record['sku']} (id={record['id']}): "
+                        f"cached={record['cached']}, ledger={record['ledger']}"
+                    )
+                else:
+                    self.stdout.write(
+                        f"SERIAL MISMATCH PRODUCT {record['sku']} (id={record['id']}): "
+                        f"cached={record['cached']}, ledger={record['ledger']}, "
+                        f"serial_count={record['serial_count']}"
+                    )
             if records:
                 self.stdout.write(
                     self.style.SUCCESS(
                         f"Stock verification complete: {len(records)} "
-                        f"mismatch(es) repaired."
+                        f"mismatch(es) found."
                     )
                 )
             else:
@@ -39,10 +46,17 @@ class Command(BaseCommand):
             return
 
         for record in records:
-            self.stdout.write(
-                f"PRODUCT {record['sku']} (id={record['id']}): "
-                f"cached={record['cached']}, ledger={record['ledger']}"
-            )
+            if "serial_count" in record:
+                self.stdout.write(
+                    f"PRODUCT {record['sku']} (id={record['id']}): "
+                    f"cached={record['cached']}, ledger={record['ledger']}, "
+                    f"serial_count={record['serial_count']}"
+                )
+            else:
+                self.stdout.write(
+                    f"PRODUCT {record['sku']} (id={record['id']}): "
+                    f"cached={record['cached']}, ledger={record['ledger']}"
+                )
         if records:
             self.stdout.write(
                 f"Stock verification complete: {len(records)} mismatch(es) found."

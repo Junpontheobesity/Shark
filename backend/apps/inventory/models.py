@@ -145,3 +145,67 @@ class StockTransaction(models.Model):
             ),
             models.Index(fields=["created_at"], name="inv_txn_created"),
         ]
+
+
+class ProductSerial(models.Model):
+    class Status(models.TextChoices):
+        IN_STOCK = "IN_STOCK", "In stock"
+        OUT = "OUT", "Out"
+
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.PROTECT,
+        related_name="serials",
+        db_index=True,
+    )
+    serial_number = models.CharField(max_length=100)
+    status = models.CharField(max_length=10, choices=Status.choices)
+    in_txn = models.ForeignKey(
+        StockTransaction,
+        on_delete=models.PROTECT,
+        related_name="serial_entries_in",
+        db_index=True,
+    )
+    out_txn = models.ForeignKey(
+        StockTransaction,
+        on_delete=models.PROTECT,
+        related_name="serial_entries_out",
+        db_index=True,
+        blank=True,
+        null=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["serial_number"],
+                name="inv_serial_number_unique",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=("IN_STOCK", "OUT")),
+                name="inv_serial_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="IN_STOCK", out_txn__isnull=True)
+                    | models.Q(status="OUT", out_txn__isnull=False)
+                ),
+                name="inv_serial_out_txn_valid",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["product", "status"],
+                name="inv_serial_product_status",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.serial_number is not None:
+            self.serial_number = self.serial_number.strip().upper()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.serial_number

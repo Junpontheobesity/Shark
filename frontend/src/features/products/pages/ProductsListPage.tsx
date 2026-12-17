@@ -171,7 +171,7 @@ export function ProductsListPage() {
         {role === 'admin' && (
           <Link
             to="/products/new"
-            className="inline-flex h-10 items-center justify-center rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
+            className="inline-flex h-11 items-center justify-center rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
           >
             Add product
           </Link>
@@ -215,6 +215,7 @@ export function ProductsListPage() {
         onPageChange={changePage}
         onSortChange={() => undefined}
         isLoading={products.isLoading}
+        onRetry={() => void products.refetch()}
         error={
           products.error
             ? 'Products could not be loaded.'

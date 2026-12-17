@@ -48,7 +48,6 @@ class ProductSerializer(serializers.ModelSerializer):
         read_only_fields = (
             "id",
             "quantity_on_hand",
-            "tracks_serial",
             "created_at",
             "updated_at",
         )
@@ -66,3 +65,8 @@ class ProductSerializer(serializers.ModelSerializer):
 
     def validate_sku(self, value):
         return value.strip().upper()
+
+    def validate_tracks_serial(self, value):
+        if value not in (0, 1):
+            raise serializers.ValidationError("Must be either 0 or 1.")
+        return value

@@ -66,6 +66,7 @@ describe('products API', () => {
         unit_cost: '25.00',
         selling_price: '39.99',
         reorder_level: 5,
+        tracks_serial: 0,
         is_active: true,
       }),
     ).resolves.toEqual({ id: 12 })

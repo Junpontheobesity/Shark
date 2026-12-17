@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { ProductPicker } from '@/components/ProductPicker'
+import { SerialInput } from '@/components/SerialInput'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Product } from '@/types/product'
@@ -9,6 +10,7 @@ export interface LineItemValue {
   product: Product | null
   quantity: number
   unitCost?: string
+  serials?: string[]
 }
 
 interface LineItemsEditorProps {
@@ -20,6 +22,9 @@ interface LineItemsEditorProps {
   isLoading?: boolean
   error?: Error | null
   showUnitCost?: boolean
+  showOnHand?: boolean
+  lineErrors?: Record<number, string>
+  idPrefix?: string
 }
 
 export function LineItemsEditor({
@@ -31,6 +36,9 @@ export function LineItemsEditor({
   isLoading = false,
   error = null,
   showUnitCost = false,
+  showOnHand = false,
+  lineErrors = {},
+  idPrefix = 'line-item',
 }: LineItemsEditorProps) {
   const nextKey = useRef(0)
 
@@ -45,7 +53,9 @@ export function LineItemsEditor({
 
   function updateItem(
     key: string,
-    changes: Partial<Pick<LineItemValue, 'product' | 'quantity' | 'unitCost'>>,
+    changes: Partial<
+      Pick<LineItemValue, 'product' | 'quantity' | 'unitCost' | 'serials'>
+    >,
   ) {
     onChange(
       value.map((item) =>
@@ -57,8 +67,11 @@ export function LineItemsEditor({
   return (
     <div className="space-y-3">
       {value.map((item, index) => {
-        const quantityId = `line-item-${index + 1}-quantity`
-        const unitCostId = `line-item-${index + 1}-unit-cost`
+        const productId = `${idPrefix}-${index + 1}-product`
+        const quantityId = `${idPrefix}-${index + 1}-quantity`
+        const unitCostId = `${idPrefix}-${index + 1}-unit-cost`
+        const serialInputId = `${idPrefix}-${index + 1}-serials`
+        const quantityErrorId = `${quantityId}-error`
 
         return (
           <div
@@ -69,13 +82,14 @@ export function LineItemsEditor({
           >
             <div className="space-y-1.5">
               <label
-                htmlFor={`line-item-${index + 1}-product`}
+                htmlFor={productId}
                 className="text-sm font-medium text-slate-800"
               >
                 Product
               </label>
-              <div id={`line-item-${index + 1}-product`}>
+              <div>
                 <ProductPicker
+                  id={productId}
                   products={products}
                   value={item.product}
                   search={search}
@@ -102,6 +116,8 @@ export function LineItemsEditor({
                 min={1}
                 step={1}
                 aria-label={`Quantity for line item ${index + 1}`}
+                aria-invalid={Boolean(lineErrors[index])}
+                aria-describedby={lineErrors[index] ? quantityErrorId : undefined}
                 value={item.quantity}
                 onChange={(event) =>
                   updateItem(item.key, {
@@ -112,6 +128,16 @@ export function LineItemsEditor({
                   })
                 }
               />
+              {showOnHand && item.product && (
+                <p className="text-xs text-slate-600">
+                  On hand: {item.product.quantity_on_hand}
+                </p>
+              )}
+              {lineErrors[index] && (
+                <p id={quantityErrorId} role="alert" className="text-xs text-red-700">
+                  {lineErrors[index]}
+                </p>
+              )}
             </div>
 
             {showUnitCost && (
@@ -136,6 +162,23 @@ export function LineItemsEditor({
                   }
                 />
               </div>
+            )}
+
+            {item.product?.tracks_serial === 1 && (
+              <SerialInput
+                id={serialInputId}
+                label={`Serial numbers for line item ${index + 1}`}
+                value={item.serials ?? []}
+                quantity={item.quantity}
+                onChange={(serials) =>
+                  updateItem(item.key, { serials })
+                }
+                error={
+                  lineErrors[index]?.toLowerCase().includes('serial')
+                    ? lineErrors[index]
+                    : undefined
+                }
+              />
             )}
 
             <Button

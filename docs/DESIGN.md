@@ -77,7 +77,7 @@ It is **not** a point-of-sale system. It has no sales records, customers, invoic
 | catalog | admin manages categories, products, suppliers; storekeeper is read-only |
 | categories | flat list, no nesting |
 | variants | none. Each model or configuration is its own product |
-| serial numbers | flagged per product; **[deferred]** for the one-week build |
+| serial numbers | flagged per product; foundation and model active, service behavior implemented in serial sections |
 | money | each item carries unit cost and selling price. No revenue or profit reporting, because sales are not recorded |
 | cost method | each receipt stores its cost on the ledger line; the product's current cost updates to the latest receipt; stock value = on hand x current cost |
 | audit trail | the stock ledger is the only audit trail in v1 (no change history on products or users) |
@@ -103,7 +103,7 @@ These are the rules that make SHARK a real inventory system. They are enforced i
 - **BR-10 PO lifecycle.** DRAFT, ORDERED, PARTIALLY_RECEIVED, RECEIVED, CANCELLED. Status changes only through the actions and the receive service, never by a plain update. Lines are editable only in DRAFT. Admin can cancel from DRAFT, ORDERED, or PARTIALLY_RECEIVED (cancelling a partially received PO cancels only the remainder).
 - **BR-11 Cost.** Every ledger line stores the unit cost at the time. A receipt updates the product's current cost to the receipt line's cost.
 - **BR-12 Deactivation.** Products, suppliers, and users are deactivated, never deleted once referenced (foreign keys use PROTECT).
-- **BR-13 Serial products [deferred].** Flagged products track serial numbers per unit. Serials are unique system-wide with status IN_STOCK or OUT. Receiving and issuing must name the exact serials, and for these products on hand equals the count of IN_STOCK serials.
+- **BR-13 Serial products.** Flagged products track serial numbers per unit. Serials are unique system-wide with status IN_STOCK or OUT. Receiving and issuing must name the exact serials, and for these products on hand equals the count of IN_STOCK serials. Receipts create IN_STOCK serial rows; issues and negative adjustments move named IN_STOCK serials to OUT; positive adjustments create IN_STOCK serial rows.
 - **BR-14 Low stock.** Low: `0 < quantity_on_hand <= reorder_level`. Out of stock: `quantity_on_hand = 0`. Active products only.
 - **BR-15 Accuracy.** A `verify_stock` command compares each product's cached on hand against the ledger sum. If they disagree, the repair rebuilds the cache from the ledger. It never edits the ledger.
 - **BR-16 Time.** Store UTC. Use one business timezone (configured) for grouping by day and for display.
@@ -214,7 +214,7 @@ Unique on (po_id, product_id). Check: `quantity_received <= quantity_ordered`.
 
 Sign rule (enforced in the service layer): RECEIPT lines are positive, ISSUE lines are negative, ADJUSTMENT lines may be either.
 
-### product_serials **[deferred]**
+### product_serials
 
 | column | type | rules |
 |---|---|---|
@@ -232,7 +232,7 @@ Every foreign key column, plus:
 - `stock_documents (doc_type, created_at)`
 - `purchase_orders (status)`
 - `products (name)`: search
-- `product_serials (product_id, status)` **[deferred]**
+- `product_serials (product_id, status)`
 
 Unique constraints (sku, serial, po_number, doc_number, request_key, username) create their own indexes.
 
@@ -428,7 +428,7 @@ One JSON shape everywhere: `code`, `message`, `details`. Custom exceptions are m
 | insufficient_stock | 409 |
 | over_receipt | 409 |
 | invalid_status_transition | 409 |
-| duplicate_serial **[deferred]** | 409 |
+| duplicate_serial | 409 |
 | unexpected error | 500 with a generic message; detail goes to the log only |
 
 A repeated `request_key` is not an error: it returns the original result.
@@ -870,3 +870,18 @@ Backend endpoint with permissions and tests, visible in the OpenAPI docs. Fronte
 - **Business timezone:** set `TIME_ZONE` in config. Until confirmed it defaults to UTC, which makes daily chart buckets wrong at local midnight.
 - **Document number format:** generated server-side with a prefix per type (PO, RCV, ISS, ADJ). Exact format is the agent's choice; it must be unique and human-readable.
 - **Reorder levels and demo data:** the seed script should include realistic electronics products, suppliers, POs in every status, and a few low-stock and out-of-stock items so the dashboard shows something meaningful.
+
+## 13. Design implementation divergences
+
+The following implementation choices are different from or additional to the original design text.
+
+| Area | Approved design | Implemented behavior | Reason | Status |
+|---|---|---|---|---|
+| API export location | Section 11 required OpenAPI cleanup and a Postman export, but no repository path was approved. | Machine-readable exports are committed at `docs/api/openapi.yml` and `docs/api/postman_collection.json`; `backend/schema.yml` is kept synchronized. | Gives the project a stable documentation handoff location and a reproducible export workflow. | Approved implementation choice |
+| Demo seed command | Section 12 required the demo data but did not require a specific command. | `python manage.py seed_demo` creates repeatable demo categories, suppliers, products, POs, receipts, and issue activity, and makes no changes when demo POs already exist. | Provides zero-to-running demo setup and avoids a second manual data-loading mechanism. | Approved implementation choice |
+| Health endpoint | The design listed a health endpoint in phase 0 but did not state whether it was protected. | `GET /api/v1/health/` requires an authenticated active user and is documented as such. | Reuses the global active-user permission and avoids exposing database health without authentication. | Approved implementation choice |
+| Dashboard integrity UI | The integrity-check button was deferred; the `verify_stock` command remained in scope. | The command is implemented, but no dashboard integrity endpoint or button is exposed. | Matches the approved scope and avoids adding a deferred endpoint. | Intentionally deferred |
+| Serial tracking | Serial tracking was deferred, and no `product_serials` table or serial UI was to be built. | Section 6B-1 adds the `ProductSerial` model, migration, writable `tracks_serial` product flag, frontend checkbox, and duplicate error foundation. Section 6B-2 adds receive, issue, adjustment, and verification service behavior. | Matches the approved serial foundation and service scope. | Implemented in Sections 6B-1 and 6B-2 |
+| Top movers and slow stock | Both dashboard widgets were deferred. | They are not exposed and their endpoints are not generated. | Matches the approved scope cut. | Intentionally deferred |
+| Additional stock reports | Stock valuation, movement, and purchase-order reports were deferred. | Only stock-on-hand and low-stock reports are implemented. | Matches the approved report scope. | Intentionally deferred |
+| Zero-to-running setup | The design required README portability but did not specify a seed command or export script location. | README includes Oracle SQL, environment setup, migration, admin creation, seed, server, test, and troubleshooting commands. | Makes the repository reproducible on a clean Windows machine with Oracle installed. | Approved implementation choice |

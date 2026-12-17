@@ -1,4 +1,7 @@
+import logging
+
 from django.contrib.auth import authenticate
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import viewsets
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -23,6 +26,9 @@ from .serializers import (
 from .services import update_user
 
 
+logger = logging.getLogger("accounts.audit")
+
+
 class LoginThrottle(AnonRateThrottle):
     scope = "login"
 
@@ -32,6 +38,17 @@ class LoginView(APIView):
     throttle_classes = (LoginThrottle,)
     serializer_class = LoginSerializer
 
+    @extend_schema(
+        summary="Log in and obtain JWT tokens",
+        description="Public endpoint. Returns access and refresh tokens for an active user.",
+        responses={
+            200: OpenApiResponse(response=None, description="JWT access and refresh tokens."),
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            429: OpenApiResponse(description="throttled."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -40,6 +57,10 @@ class LoginView(APIView):
         password = serializer.validated_data["password"]
         user = authenticate(request=request, username=username, password=password)
         if user is None or not user.is_active:
+            logger.warning(
+                "login_failure event=login_failure username=%s",
+                username,
+            )
             return Response(
                 {
                     "code": "not_authenticated",
@@ -50,6 +71,12 @@ class LoginView(APIView):
             )
 
         refresh = RefreshToken.for_user(user)
+        logger.info(
+            "login_success event=login_success user_id=%s username=%s role=%s",
+            user.id,
+            user.username,
+            user.role,
+        )
         return Response(
             {
                 "access": str(refresh.access_token),
@@ -62,11 +89,35 @@ class LoginView(APIView):
 class RefreshView(TokenRefreshView):
     permission_classes = (AllowAny,)
 
+    @extend_schema(
+        summary="Refresh an access token",
+        description="Public endpoint. Submits a valid refresh token and returns a new access token.",
+        responses={
+            200: OpenApiResponse(description="Refreshed JWT access token."),
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            429: OpenApiResponse(description="throttled."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
 
 class LogoutView(APIView):
     permission_classes = (IsActiveUser,)
     serializer_class = LogoutSerializer
 
+    @extend_schema(
+        summary="Logout and blacklist a refresh token",
+        description="Permissions: authenticated active user.",
+        responses={
+            200: OpenApiResponse(description="Refresh token blacklisted."),
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def post(self, request):
         serializer = LogoutSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -98,6 +149,15 @@ class MeView(APIView):
     permission_classes = (IsActiveUser,)
     serializer_class = UserSerializer
 
+    @extend_schema(
+        summary="Get the current user",
+        description="Permissions: authenticated active user.",
+        responses={
+            200: UserSerializer,
+            401: OpenApiResponse(description="not_authenticated."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def get(self, request):
         return Response(UserSerializer(request.user).data, status=200)
 
@@ -106,6 +166,16 @@ class ChangePasswordView(APIView):
     permission_classes = (IsActiveUser,)
     serializer_class = ChangePasswordSerializer
 
+    @extend_schema(
+        summary="Change the current user's password",
+        description="Permissions: authenticated active user.",
+        responses={
+            200: OpenApiResponse(description="Password changed."),
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def post(self, request):
         serializer = ChangePasswordSerializer(
             data=request.data,
@@ -134,6 +204,63 @@ class UserViewSet(viewsets.ModelViewSet):
         if self.action in ("update", "partial_update"):
             return UpdateUserSerializer
         return UserSerializer
+
+    @extend_schema(
+        summary="List users",
+        description="Permissions: admin only.",
+        responses={
+            200: OpenApiResponse(response=UserSerializer(many=True)),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
+
+    @extend_schema(
+        summary="Retrieve a user",
+        description="Permissions: admin only.",
+        responses={
+            200: UserSerializer,
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            404: OpenApiResponse(description="not_found."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
+    def retrieve(self, request, *args, **kwargs):
+        return super().retrieve(request, *args, **kwargs)
+
+    @extend_schema(
+        summary="Create a user",
+        description="Permissions: admin only.",
+        responses={
+            201: UserSerializer,
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
+
+    @extend_schema(
+        summary="Update a user",
+        description="Permissions: admin only. This PATCH endpoint can deactivate or change role, subject to last-admin safeguards.",
+        responses={
+            200: UserSerializer,
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            404: OpenApiResponse(description="not_found."),
+            409: OpenApiResponse(description="invalid_status_transition."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
+    def partial_update(self, request, *args, **kwargs):
+        return super().partial_update(request, *args, **kwargs)
 
     def perform_update(self, serializer):
         return update_user(

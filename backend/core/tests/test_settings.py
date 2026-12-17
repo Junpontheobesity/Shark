@@ -1,7 +1,11 @@
 from datetime import timedelta
+import importlib
+import os
+from unittest.mock import patch
 
 from django.conf import settings
 from django.test import SimpleTestCase
+from django.test import override_settings
 
 
 class AuthenticationSettingsTests(SimpleTestCase):
@@ -51,3 +55,41 @@ class AuthenticationSettingsTests(SimpleTestCase):
             settings.CORS_ALLOWED_ORIGINS,
             ["http://localhost:5173"],
         )
+
+    @override_settings(
+        SECURE_SSL_REDIRECT=True,
+        SECURE_HSTS_SECONDS=31536000,
+        SECURE_HSTS_INCLUDE_SUBDOMINS=True,
+        SECURE_HSTS_PRELOAD=True,
+        SECURE_CONTENT_TYPE_NOSNIFF=True,
+        SECURE_REFERRER_POLICY="same-origin",
+        SESSION_COOKIE_SECURE=True,
+        CSRF_COOKIE_SECURE=True,
+        X_FRAME_OPTIONS="DENY",
+    )
+    def test_production_security_headers_are_explicit(self):
+        self.assertTrue(settings.SECURE_SSL_REDIRECT)
+        self.assertEqual(settings.SECURE_HSTS_SECONDS, 31536000)
+        self.assertTrue(settings.SECURE_HSTS_INCLUDE_SUBDOMINS)
+        self.assertTrue(settings.SECURE_HSTS_PRELOAD)
+        self.assertTrue(settings.SECURE_CONTENT_TYPE_NOSNIFF)
+        self.assertEqual(settings.SECURE_REFERRER_POLICY, "same-origin")
+        self.assertTrue(settings.SESSION_COOKIE_SECURE)
+        self.assertTrue(settings.CSRF_COOKIE_SECURE)
+        self.assertEqual(settings.X_FRAME_OPTIONS, "DENY")
+
+    def test_production_settings_use_explicit_environment_allow_lists(self):
+        with patch.dict(
+            os.environ,
+            {
+                "DJANGO_SECRET_KEY": "temporary-test-secret",
+                "DJANGO_ALLOWED_HOSTS": "shark.example.com",
+                "CORS_ALLOWED_ORIGINS": "https://shark.example.com",
+            },
+        ):
+            prod = importlib.reload(importlib.import_module("config.settings.prod"))
+
+        self.assertFalse(prod.DEBUG)
+        self.assertEqual(prod.ALLOWED_HOSTS, ["shark.example.com"])
+        self.assertEqual(prod.CORS_ALLOWED_ORIGINS, ["https://shark.example.com"])
+        self.assertFalse(prod.CORS_ALLOW_ALL_ORIGINS)

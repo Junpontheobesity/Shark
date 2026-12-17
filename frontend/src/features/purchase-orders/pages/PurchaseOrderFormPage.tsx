@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { ErrorState, LoadingState } from '@/components/QueryState'
 import { LineItemsEditor, type LineItemValue } from '@/components/LineItemsEditor'
 import { ApiError } from '@/types/auth'
 import { useProductSearch } from '@/features/products/hooks'
@@ -131,24 +132,25 @@ export function PurchaseOrderFormPage() {
 
   if (isEdit && purchaseOrder.isLoading) {
     return (
-      <section role="status" className="text-sm text-slate-600">
-        Loading purchase order...
+      <section>
+        <LoadingState label="Loading purchase order..." />
       </section>
     )
   }
 
   if (invalidEditId) {
     return (
-      <section role="alert" className="text-sm text-red-700">
-        Invalid purchase order ID.
-      </section>
+      <section><ErrorState message="Invalid purchase order ID." /></section>
     )
   }
 
   if (isEdit && purchaseOrder.error) {
     return (
-      <section role="alert" className="text-sm text-red-700">
-        The purchase order could not be loaded.
+      <section>
+        <ErrorState
+          message="The purchase order could not be loaded."
+          onRetry={() => void purchaseOrder.refetch()}
+        />
       </section>
     )
   }
@@ -210,7 +212,7 @@ export function PurchaseOrderFormPage() {
             aria-label="Supplier"
             {...form.register('supplier')}
             disabled={pending || suppliers.isLoading}
-            className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm"
+            className="h-11 rounded-md border border-slate-300 bg-white px-3 text-sm"
           >
             <option value="">Select a supplier</option>
             {suppliers.data?.results.map((supplier) => (
@@ -233,7 +235,7 @@ export function PurchaseOrderFormPage() {
               type="date"
               {...form.register('order_date')}
               disabled={pending}
-              className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm"
+              className="h-11 rounded-md border border-slate-300 bg-white px-3 text-sm"
             />
           </label>
           <label className="grid gap-1 text-sm font-medium text-slate-700">
@@ -242,7 +244,7 @@ export function PurchaseOrderFormPage() {
               type="date"
               {...form.register('expected_date')}
               disabled={pending}
-              className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm"
+              className="h-11 rounded-md border border-slate-300 bg-white px-3 text-sm"
             />
           </label>
         </div>
@@ -285,14 +287,14 @@ export function PurchaseOrderFormPage() {
             type="button"
             onClick={() => navigate(-1)}
             disabled={pending}
-            className="h-10 rounded-md border border-slate-300 px-4 text-sm text-slate-700 hover:bg-slate-100"
+            className="h-11 rounded-md border border-slate-300 px-4 text-sm text-slate-700 hover:bg-slate-100"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={pending}
-            className="h-10 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            className="h-11 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
           >
             {isEdit ? 'Save changes' : 'Create purchase order'}
           </button>

@@ -1,5 +1,6 @@
 from django.contrib.auth.models import AnonymousUser
 from django.test import SimpleTestCase
+from django.test import RequestFactory
 from rest_framework.exceptions import (
     AuthenticationFailed,
     NotAuthenticated,
@@ -13,6 +14,7 @@ from rest_framework.test import APIRequestFactory
 
 from apps.accounts.models import User
 from core.exceptions import (
+    DuplicateSerial,
     InsufficientStock,
     InvalidStatusTransition,
     OverReceipt,
@@ -104,3 +106,50 @@ class ExceptionHandlerTests(SimpleTestCase):
 
     def test_over_receipt(self):
         self.assert_error(OverReceipt(), 409, "over_receipt")
+
+    def test_duplicate_serial(self):
+        self.assert_error(DuplicateSerial(), 409, "duplicate_serial")
+
+    def test_permission_denial_is_logged_without_headers_or_tokens(self):
+        user = User(
+            id=42,
+            username="keeper",
+            full_name="Keeper",
+            role=User.Role.STOREKEEPER,
+            is_active=True,
+        )
+        request = RequestFactory().get(
+            "/api/v1/users/",
+            HTTP_AUTHORIZATION="Bearer secret-access-token",
+        )
+        request.user = user
+
+        with self.assertLogs("core.audit", level="WARNING") as captured:
+            custom_exception_handler(PermissionDenied(), {"request": request})
+
+        output = "\n".join(captured.output)
+        self.assertIn("permission_denied", output)
+        self.assertIn("STOREKEEPER", output)
+        self.assertNotIn("secret-access-token", output)
+        self.assertNotIn("Bearer", output)
+
+    def test_stock_error_is_logged_with_only_safe_identifier_details(self):
+        exception = InsufficientStock(
+            detail={
+                "product_id": 17,
+                "available": 1,
+                "requested": 3,
+            }
+        )
+
+        with self.assertLogs("core.audit", level="WARNING") as captured:
+            custom_exception_handler(
+                exception,
+                {"view": type("StockIssueView", (), {})()},
+            )
+
+        output = "\n".join(captured.output)
+        self.assertIn("stock_error", output)
+        self.assertIn("product_id", output)
+        self.assertNotIn("password", output)
+        self.assertNotIn("token", output)

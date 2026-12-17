@@ -15,6 +15,7 @@ from rest_framework.views import exception_handler
 
 
 logger = logging.getLogger(__name__)
+audit_logger = logging.getLogger("core.audit")
 
 
 class InvalidStatusTransition(APIException):
@@ -42,6 +43,12 @@ class OverReceipt(APIException):
     default_detail = "The receipt quantity exceeds the outstanding PO quantity."
 
 
+class DuplicateSerial(APIException):
+    status_code = 409
+    default_code = "duplicate_serial"
+    default_detail = "The serial number is already in use."
+
+
 def _details(detail):
     if isinstance(detail, dict):
         return detail
@@ -51,11 +58,52 @@ def _details(detail):
 
 
 def custom_exception_handler(exc, context):
+    request = context.get("request") if isinstance(context, dict) else None
+
+    if isinstance(exc, PermissionDenied):
+        user = getattr(request, "user", None) if request is not None else None
+        user_id = getattr(user, "id", None)
+        role = getattr(user, "role", None)
+        method = getattr(request, "method", "-") if request is not None else "-"
+        path = getattr(request, "path", "-") if request is not None else "-"
+        audit_logger.warning(
+            "permission_denied event=permission_denied user_id=%s role=%s method=%s path=%s",
+            user_id or "-",
+            role or "-",
+            method,
+            path,
+        )
+    elif isinstance(
+        exc,
+        (InsufficientStock, OverReceipt, InvalidStatusTransition, DuplicateSerial),
+    ):
+        detail = getattr(exc, "detail", {})
+        audit_logger.warning(
+            "stock_error event=stock_error code=%s detail=%s",
+            getattr(exc, "default_code", exc.__class__.__name__.lower()),
+            str(detail),
+        )
+    elif isinstance(exc, ValidationError):
+        view = context.get("view") if isinstance(context, dict) else None
+        view_name = view.__class__.__name__ if view is not None else "-"
+        if "stock" in view_name.lower():
+            audit_logger.warning(
+                "stock_error event=stock_error code=validation_error view=%s",
+                view_name,
+            )
+
+    if getattr(request, "path", "").endswith("/auth/login/") and isinstance(exc, Throttled):
+        audit_logger.warning(
+            "login_throttled event=login_throttled method=%s path=%s",
+            getattr(request, "method", "-"),
+            getattr(request, "path", "-"),
+        )
+
     if isinstance(exc, InvalidStatusTransition):
         code = "invalid_status_transition"
         status_code = 409
         message = "The purchase order status transition is not allowed."
-    elif isinstance(exc, (InsufficientStock, OverReceipt)):
+    elif isinstance(exc, (InsufficientStock, OverReceipt, DuplicateSerial)):
         code = exc.default_code
         status_code = 409
         message = str(exc.default_detail)

@@ -36,6 +36,7 @@ interface DataTableProps<T> {
   isLoading?: boolean
   error?: ReactNode
   emptyMessage?: string
+  onRetry?: () => void
 }
 
 export function DataTable<T>({
@@ -51,6 +52,7 @@ export function DataTable<T>({
   isLoading = false,
   error,
   emptyMessage = 'No results found.',
+  onRetry,
 }: DataTableProps<T>) {
   const pageCount = Math.max(1, Math.ceil(total / Math.max(pageSize, 1)))
   const busy = isLoading
@@ -60,7 +62,7 @@ export function DataTable<T>({
   return (
     <div className="space-y-3">
       <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-        <Table aria-busy={busy}>
+        <Table aria-busy={busy} aria-label="Data results">
           <TableHeader>
             <TableRow>
               {columns.map((column) => {
@@ -78,7 +80,7 @@ export function DataTable<T>({
                     {column.sortable ? (
                       <button
                         type="button"
-                        className="inline-flex items-center gap-2 font-medium text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
+                        className="inline-flex min-h-11 items-center gap-2 font-medium text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
                         aria-label={`Sort by ${column.sortLabel ?? column.id}`}
                         onClick={() =>
                           onSortChange({
@@ -112,14 +114,21 @@ export function DataTable<T>({
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={Math.max(columns.length, 1)} role="status">
-                  Loading...
+                <TableCell colSpan={Math.max(columns.length, 1)} role="status" aria-busy="true">
+                  <div className="animate-pulse py-4 text-slate-600">Loading results...</div>
                 </TableCell>
               </TableRow>
             ) : failed ? (
               <TableRow>
                 <TableCell colSpan={Math.max(columns.length, 1)}>
-                  <div role="alert">{error}</div>
+                  <div role="alert" className="flex flex-wrap items-center justify-between gap-3 text-red-700">
+                    <span>{error}</span>
+                    {onRetry && (
+                      <Button variant="outline" size="sm" onClick={onRetry}>
+                        Try again
+                      </Button>
+                    )}
+                  </div>
                 </TableCell>
               </TableRow>
             ) : rows.length === 0 ? (

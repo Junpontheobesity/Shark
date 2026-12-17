@@ -69,6 +69,29 @@ describe('AppLayout', () => {
     expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument()
   })
 
+  it('closes the drawer with Escape and restores focus', () => {
+    const router = createMemoryRouter(
+      [
+        {
+          element: <AppLayout />,
+          children: [{ path: '/dashboard', element: <h1>Dashboard</h1> }],
+        },
+      ],
+      { initialEntries: ['/dashboard'] },
+    )
+
+    render(<RouterProvider router={router} />)
+
+    const openButton = screen.getByRole('button', { name: 'Open navigation' })
+    openButton.focus()
+    fireEvent.click(openButton)
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument()
+    expect(openButton).toHaveFocus()
+  })
+
   it('shows Users only to admins', () => {
     const router = createMemoryRouter(
       [
@@ -122,6 +145,46 @@ describe('AppLayout', () => {
       expect(screen.getAllByRole('link', { name: 'Products' }).length).toBeGreaterThan(0)
       expect(screen.getAllByRole('link', { name: 'Categories' }).length).toBeGreaterThan(0)
       expect(screen.getAllByRole('link', { name: 'Suppliers' }).length).toBeGreaterThan(0)
+      unmount()
+    }
+  })
+
+  it('shows Issue stock to both roles', () => {
+    for (const role of ['admin', 'storekeeper'] as const) {
+      mocks.auth.role = role
+      mocks.auth.user.role = role
+      const router = createMemoryRouter(
+        [
+          {
+            element: <AppLayout />,
+            children: [{ path: '/dashboard', element: <h1>Dashboard</h1> }],
+          },
+        ],
+        { initialEntries: ['/dashboard'] },
+      )
+
+      const { unmount } = render(<RouterProvider router={router} />)
+      expect(screen.getAllByRole('link', { name: 'Issue stock' }).length).toBeGreaterThan(0)
+      unmount()
+    }
+  })
+
+  it('shows Reports to both roles', () => {
+    for (const role of ['admin', 'storekeeper'] as const) {
+      mocks.auth.role = role
+      mocks.auth.user.role = role
+      const router = createMemoryRouter(
+        [
+          {
+            element: <AppLayout />,
+            children: [{ path: '/dashboard', element: <h1>Dashboard</h1> }],
+          },
+        ],
+        { initialEntries: ['/dashboard'] },
+      )
+
+      const { unmount } = render(<RouterProvider router={router} />)
+      expect(screen.getAllByRole('link', { name: 'Reports' }).length).toBeGreaterThan(0)
       unmount()
     }
   })

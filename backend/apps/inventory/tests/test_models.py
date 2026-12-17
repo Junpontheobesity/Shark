@@ -6,7 +6,7 @@ from django.test import TestCase
 
 from apps.accounts.models import User
 from apps.catalog.models import Category, Product
-from apps.inventory.models import StockDocument, StockTransaction
+from apps.inventory.models import ProductSerial, StockDocument, StockTransaction
 from apps.purchasing.models import PurchaseOrder, PurchaseOrderItem, Supplier
 
 
@@ -177,3 +177,68 @@ class InventoryModelTests(TestCase):
 
         with self.assertRaises(ProtectedError):
             self.po_item.delete()
+
+    def test_serial_number_normalized_and_unique_system_wide(self):
+        stock_transaction = self.create_transaction(
+            quantity_change=1,
+            balance_after=11,
+        )
+        serial = ProductSerial.objects.create(
+            product=self.product,
+            serial_number="  abc-123  ",
+            status=ProductSerial.Status.IN_STOCK,
+            in_txn=stock_transaction,
+        )
+
+        self.assertEqual(serial.serial_number, "ABC-123")
+
+        second_product = Product.objects.create(
+            sku="INV-PHONE-002",
+            name="Second Inventory Phone",
+            category=self.category,
+            unit_cost="300.00",
+            selling_price="400.00",
+            reorder_level=5,
+            quantity_on_hand=0,
+            tracks_serial=1,
+        )
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                ProductSerial.objects.create(
+                    product=second_product,
+                    serial_number="ABC-123",
+                    status=ProductSerial.Status.IN_STOCK,
+                    in_txn=stock_transaction,
+                )
+
+    def test_in_stock_serial_requires_no_out_transaction(self):
+        stock_transaction = self.create_transaction(
+            quantity_change=1,
+            balance_after=11,
+        )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                ProductSerial.objects.create(
+                    product=self.product,
+                    serial_number="IN-STOCK-WITH-OUT",
+                    status=ProductSerial.Status.IN_STOCK,
+                    in_txn=stock_transaction,
+                    out_txn=stock_transaction,
+                )
+
+    def test_out_serial_requires_out_transaction(self):
+        stock_transaction = self.create_transaction(
+            quantity_change=1,
+            balance_after=11,
+        )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                ProductSerial.objects.create(
+                    product=self.product,
+                    serial_number="OUT-WITHOUT-OUT-TXN",
+                    status=ProductSerial.Status.OUT,
+                    in_txn=stock_transaction,
+                    out_txn=None,
+                )

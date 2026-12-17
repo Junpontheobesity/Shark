@@ -4,6 +4,7 @@ import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { useStockTransactions } from '@/features/stock/hooks'
 import type { StockTransaction } from '@/features/stock/types'
 import { useProduct } from '../hooks'
+import { EmptyState, ErrorState, LoadingState } from '@/components/QueryState'
 import { ProductInfo } from '../components/ProductInfo'
 
 function formatDateTime(value: string): string {
@@ -20,25 +21,24 @@ export function ProductDetailPage() {
 
   if (product.isLoading) {
     return (
-      <section role="status" className="text-sm text-slate-600">
-        Loading product...
-      </section>
+      <section><LoadingState label="Loading product..." /></section>
     )
   }
 
   if (product.error) {
     return (
-      <section role="alert" className="text-sm text-red-700">
-        Product could not be loaded.
+      <section>
+        <ErrorState
+          message="Product could not be loaded."
+          onRetry={() => void product.refetch()}
+        />
       </section>
     )
   }
 
   if (!product.data) {
     return (
-      <section role="status" className="text-sm text-slate-600">
-        Product not found.
-      </section>
+      <section><EmptyState message="Product not found." /></section>
     )
   }
 
@@ -87,7 +87,7 @@ export function ProductDetailPage() {
         {role === 'admin' && (
           <Link
             to={`/products/${product.data.id}/edit`}
-            className="inline-flex h-10 items-center justify-center rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
+            className="inline-flex h-11 items-center justify-center rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
           >
             Edit product
           </Link>
@@ -107,6 +107,7 @@ export function ProductDetailPage() {
           onPageChange={() => undefined}
           onSortChange={() => undefined}
           isLoading={history.isLoading}
+          onRetry={() => void history.refetch()}
           error={
             history.error
               ? 'Stock history could not be loaded.'

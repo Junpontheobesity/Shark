@@ -104,14 +104,14 @@ export function CategoryDialog({
             <button
               type="button"
               onClick={() => onOpenChange(false)}
-              className="h-10 rounded-md border border-slate-300 px-4 text-sm text-slate-700 hover:bg-slate-100"
+              className="h-11 rounded-md border border-slate-300 px-4 text-sm text-slate-700 hover:bg-slate-100"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={pending}
-              className="h-10 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              className="h-11 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
               {isEdit ? 'Save changes' : 'Create category'}
             </button>

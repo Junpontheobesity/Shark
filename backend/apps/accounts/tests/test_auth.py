@@ -35,19 +35,30 @@ class AuthenticationTests(TestCase):
         return str(refresh.access_token)
 
     def test_login_succeeds_for_admin_and_storekeeper(self):
-        admin_response = self.login()
-        keeper_response = self.login("keeper", "Strong-keeper-password-42")
+        with self.assertLogs("accounts.audit", level="INFO") as captured:
+            admin_response = self.login()
+            keeper_response = self.login("keeper", "Strong-keeper-password-42")
 
         self.assertEqual(admin_response.status_code, 200)
         self.assertIn("access", admin_response.data)
         self.assertIn("refresh", admin_response.data)
         self.assertEqual(keeper_response.status_code, 200)
+        output = "\n".join(captured.output)
+        self.assertIn("login_success", output)
+        self.assertNotIn("Strong-owner-password-42", output)
+        self.assertNotIn("Strong-keeper-password-42", output)
+        self.assertNotIn(admin_response.data["access"], output)
+        self.assertNotIn(admin_response.data["refresh"], output)
 
     def test_wrong_password_returns_not_authenticated(self):
-        response = self.login(password="Wrong-password-42")
+        with self.assertLogs("accounts.audit", level="WARNING") as captured:
+            response = self.login(password="Wrong-password-42")
 
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.data["code"], "not_authenticated")
+        output = "\n".join(captured.output)
+        self.assertIn("login_failure", output)
+        self.assertNotIn("Wrong-password-42", output)
 
     def test_deactivated_user_cannot_login(self):
         self.admin.is_active = False

@@ -17,9 +17,9 @@ const variants: Record<ButtonVariant, string> = {
 }
 
 const sizes: Record<ButtonSize, string> = {
-  default: 'h-10 px-4 py-2',
-  sm: 'h-8 px-3 text-xs',
-  icon: 'size-9',
+  default: 'h-11 px-4 py-2',
+  sm: 'h-11 px-3 text-sm',
+  icon: 'size-11',
 }
 
 export function Button({
@@ -33,7 +33,7 @@ export function Button({
     <button
       type={type}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950 disabled:pointer-events-none disabled:opacity-50',
+        'inline-flex min-h-11 items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950 disabled:pointer-events-none disabled:opacity-50',
         variants[variant],
         sizes[size],
         className,

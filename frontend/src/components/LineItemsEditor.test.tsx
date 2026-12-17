@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -42,6 +42,7 @@ const phone: Product = {
   unit_cost: '199.00',
   quantity_on_hand: 12,
   is_active: true,
+  tracks_serial: 1,
 }
 
 const cable: Product = {
@@ -51,11 +52,16 @@ const cable: Product = {
   unit_cost: '8.50',
   quantity_on_hand: 40,
   is_active: true,
+  tracks_serial: 0,
 }
 
 function renderEditor(
   initialValue: LineItemValue[],
-  options: { showUnitCost?: boolean } = {},
+  options: {
+    showUnitCost?: boolean
+    showOnHand?: boolean
+    lineErrors?: Record<number, string>
+  } = {},
 ) {
   function ControlledEditor() {
     const [value, setValue] = useState(initialValue)
@@ -71,6 +77,8 @@ function renderEditor(
         isLoading={false}
         error={null}
         showUnitCost={options.showUnitCost}
+        showOnHand={options.showOnHand}
+        lineErrors={options.lineErrors}
       />
     )
   }
@@ -182,5 +190,49 @@ describe('LineItemsEditor', () => {
     expect(
       screen.queryByRole('spinbutton', { name: 'Unit cost for line item 1' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('shows serial count for tracked products and omits it for quantity-only products', async () => {
+    renderEditor([
+      { key: 'tracked', product: phone, quantity: 3 },
+      { key: 'quantity', product: cable, quantity: 2 },
+    ])
+
+    const trackedRow = screen.getByRole('group', { name: 'Line item 1' })
+    const quantityRow = screen.getByRole('group', { name: 'Line item 2' })
+    const serialInput = within(trackedRow).getByLabelText(
+      'Serial numbers for line item 1',
+    )
+
+    fireEvent.change(serialInput, {
+      target: { value: ' phone-a\nphone-b ' },
+    })
+
+    expect(
+      within(trackedRow).getByText('2 / 3 serials entered'),
+    ).toBeInTheDocument()
+    expect(
+      within(quantityRow).queryByLabelText('Serial numbers for line item 2'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows on-hand quantity and a matching line error', () => {
+    renderEditor(
+      [{ key: 'first', product: phone, quantity: 13 }],
+      {
+        showOnHand: true,
+        lineErrors: {
+          0: 'Insufficient stock for Smartphone 8: 12 available, 13 requested.',
+        },
+      },
+    )
+
+    const row = screen.getByRole('group', { name: 'Line item 1' })
+    expect(within(row).getByText('On hand: 12')).toBeInTheDocument()
+    expect(
+      within(row).getByRole('alert'),
+    ).toHaveTextContent(
+      'Insufficient stock for Smartphone 8: 12 available, 13 requested.',
+    )
   })
 })

@@ -4,7 +4,22 @@ from apps.accounts.models import User
 from apps.catalog.models import Product
 from apps.purchasing.models import PurchaseOrder, PurchaseOrderItem
 
-from .models import StockDocument, StockTransaction
+from .models import ProductSerial, StockDocument, StockTransaction
+
+
+class ProductSerialSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductSerial
+        fields = (
+            "id",
+            "serial_number",
+            "status",
+            "in_txn",
+            "out_txn",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = fields
 
 
 class RejectUnknownFieldsMixin:
@@ -29,6 +44,10 @@ class ReceiptLineInputSerializer(
         queryset=PurchaseOrderItem.objects.all()
     )
     quantity = serializers.IntegerField(min_value=1)
+    serials = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+    )
 
 
 class ReceiptRequestSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
@@ -51,6 +70,10 @@ class IssueLineInputSerializer(
         queryset=Product.objects.filter(is_active=True)
     )
     quantity = serializers.IntegerField(min_value=1)
+    serials = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+    )
 
 
 class IssueRequestSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
@@ -73,6 +96,10 @@ class AdjustmentLineInputSerializer(
         queryset=Product.objects.filter(is_active=True)
     )
     counted_quantity = serializers.IntegerField(min_value=0)
+    serials = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+    )
 
 
 class AdjustmentRequestSerializer(

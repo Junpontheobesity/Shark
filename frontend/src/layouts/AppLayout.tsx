@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/features/auth/useAuth'
 
@@ -39,6 +39,8 @@ function NavigationLinks({
 export function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const navigate = useNavigate()
+  const drawerRef = useRef<HTMLDivElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
   const { user, role, logout } = useAuth()
   const navigation: NavigationItem[] = [
     { label: 'Overview', to: '/dashboard' },
@@ -48,6 +50,7 @@ export function AppLayout() {
     { label: 'Purchase orders', to: '/purchase-orders' },
     { label: 'Issue stock', to: '/stock/issue' },
     { label: 'Stock history', to: '/stock/history' },
+    { label: 'Reports', to: '/reports' },
     ...(role === 'admin' ? [{ label: 'Users', to: '/users' }] : []),
   ]
 
@@ -56,8 +59,58 @@ export function AppLayout() {
     navigate('/login', { replace: true })
   }
 
+  useEffect(() => {
+    if (!drawerOpen) return
+
+    const previousOverflow = document.body.style.overflow
+    const menuButton = menuButtonRef.current
+    document.body.style.overflow = 'hidden'
+
+    const drawer = drawerRef.current
+    const focusable = drawer?.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )
+    focusable?.[0]?.focus()
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setDrawerOpen(false)
+        return
+      }
+
+      if (event.key !== 'Tab' || !drawer) return
+      const items = drawer.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+      if (items.length === 0) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.body.style.overflow = previousOverflow
+      menuButton?.focus()
+    }
+  }, [drawerOpen])
+
   return (
     <div className="min-h-svh bg-slate-50 text-slate-950">
+      <a
+        href="#main-content"
+        className="sr-only fixed left-3 top-3 z-[70] rounded-md bg-slate-950 px-4 py-3 text-sm font-medium text-white focus:not-sr-only"
+      >
+        Skip to main content
+      </a>
       <aside className="fixed inset-y-0 left-0 hidden w-60 border-r border-slate-200 bg-white p-4 md:block">
         <div className="mb-6 px-3 text-base font-semibold">SHARK</div>
         <NavigationLinks
@@ -70,8 +123,9 @@ export function AppLayout() {
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4">
           <button
             type="button"
+            ref={menuButtonRef}
             aria-label="Open navigation"
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950 md:hidden"
+            className="h-11 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950 md:hidden"
             onClick={() => setDrawerOpen(true)}
           >
             Menu
@@ -98,13 +152,14 @@ export function AppLayout() {
 
         {drawerOpen && (
           <div className="fixed inset-0 z-40 md:hidden">
-            <button
-              type="button"
+            <div
               aria-label="Close navigation overlay"
+              aria-hidden="true"
               className="absolute inset-0 bg-slate-950/30"
               onClick={() => setDrawerOpen(false)}
             />
             <div
+              ref={drawerRef}
               role="dialog"
               aria-label="Navigation"
               aria-modal="true"
@@ -115,7 +170,7 @@ export function AppLayout() {
                 <button
                   type="button"
                   aria-label="Close navigation"
-                  className="rounded-md border border-slate-300 px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
+                  className="h-11 rounded-md border border-slate-300 px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
                   onClick={() => setDrawerOpen(false)}
                 >
                   Close
@@ -126,7 +181,7 @@ export function AppLayout() {
           </div>
         )}
 
-        <main className="p-4 sm:p-6">
+        <main id="main-content" className="p-4 sm:p-6">
           <Outlet />
         </main>
       </div>

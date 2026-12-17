@@ -87,6 +87,28 @@ describe('ProductFormPage', () => {
     expect(payload).not.toHaveProperty('updated_at')
   })
 
+  it('submits serial tracking as 1 or 0', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/products/new']}>
+        <Routes>
+          <Route path="/products/new" element={<ProductFormPage />} />
+          <Route path="/products/:id" element={<div>Product saved</div>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await user.type(screen.getByLabelText('SKU'), 'SER-001')
+    await user.type(screen.getByLabelText('Name'), 'Serial Device')
+    await user.type(screen.getByLabelText('Unit cost'), '20')
+    await user.type(screen.getByLabelText('Selling price'), '30')
+    await user.click(screen.getByLabelText('Track serial numbers'))
+    await user.click(screen.getByRole('button', { name: 'Create product' }))
+
+    await waitFor(() => expect(mocks.createMutate).toHaveBeenCalled())
+    expect(mocks.createMutate.mock.calls[0][0].tracks_serial).toBe(1)
+  })
+
   it('renders edit mode without editable stock fields', () => {
     render(
       <MemoryRouter initialEntries={['/products/12/edit']}>

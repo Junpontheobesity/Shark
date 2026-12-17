@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { StatusBadge } from '@/components/StatusBadge'
 import { ApiError } from '@/types/auth'
+import { ErrorState, LoadingState } from '@/components/QueryState'
 import { useReceiveStock } from '@/features/stock/hooks'
 import { useRequestKey } from '@/features/stock/useRequestKey'
 import { usePurchaseOrder } from '../hooks'
@@ -36,16 +37,19 @@ export function PurchaseOrderReceivePage() {
 
   if (purchaseOrder.isLoading) {
     return (
-      <section role="status" className="text-sm text-slate-600">
-        Loading purchase order...
+      <section>
+        <LoadingState label="Loading purchase order..." />
       </section>
     )
   }
 
   if (purchaseOrder.error || !purchaseOrder.data) {
     return (
-      <section role="alert" className="text-sm text-red-700">
-        The purchase order could not be loaded.
+      <section>
+        <ErrorState
+          message="The purchase order could not be loaded."
+          onRetry={() => void purchaseOrder.refetch()}
+        />
       </section>
     )
   }
@@ -64,7 +68,7 @@ export function PurchaseOrderReceivePage() {
         </p>
         <Link
           to={`/purchase-orders/${po.id}`}
-          className="inline-flex h-10 items-center rounded-md border border-slate-300 px-4 text-sm font-medium text-slate-700 hover:bg-slate-100"
+          className="inline-flex h-11 items-center rounded-md border border-slate-300 px-4 text-sm font-medium text-slate-700 hover:bg-slate-100"
         >
           Back to purchase order
         </Link>
@@ -157,7 +161,7 @@ function ReceiveForm({
         </div>
         <Link
           to={`/purchase-orders/${poId}`}
-          className="h-10 rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+          className="h-11 rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
         >
           Back
         </Link>
@@ -169,13 +173,15 @@ function ReceiveForm({
       </div>
 
       <form
+        aria-label="Receive stock form"
         onSubmit={(event) => void form.handleSubmit(submit)(event)}
         noValidate
+        aria-busy={receivePending || submitting}
         className="space-y-4"
       >
-        <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
+        <div className="rounded-md border border-slate-200 bg-white">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+            <thead className="hidden border-b border-slate-200 text-xs uppercase text-slate-500 md:table-header-group">
               <tr>
                 <th className="px-4 py-3">Product</th>
                 <th className="px-4 py-3">Ordered</th>
@@ -186,24 +192,42 @@ function ReceiveForm({
             </thead>
             <tbody>
               {outstandingLines.map((line, index) => (
-                <tr key={line.id} className="border-b border-slate-100 last:border-0">
-                  <td className="px-4 py-3 font-medium">Product {line.product}</td>
-                  <td className="px-4 py-3">{line.quantity_ordered}</td>
-                  <td className="px-4 py-3">{line.quantity_received}</td>
-                  <td className="px-4 py-3">{outstandingQuantity(line)}</td>
-                  <td className="px-4 py-3">
+                <tr key={line.id} className="block border-b border-slate-100 p-4 last:border-0 md:table-row md:p-0">
+                  <td className="block px-0 py-1 font-medium md:table-cell md:px-4 md:py-3">
+                    <span className="mr-2 text-xs uppercase text-slate-500 md:hidden">Product</span>
+                    Product {line.product}
+                  </td>
+                  <td className="block px-0 py-1 md:table-cell md:px-4 md:py-3">
+                    <span className="mr-2 text-xs uppercase text-slate-500 md:hidden">Ordered</span>
+                    {line.quantity_ordered}
+                  </td>
+                  <td className="block px-0 py-1 md:table-cell md:px-4 md:py-3">
+                    <span className="mr-2 text-xs uppercase text-slate-500 md:hidden">Received</span>
+                    {line.quantity_received}
+                  </td>
+                  <td className="block px-0 py-1 md:table-cell md:px-4 md:py-3">
+                    <span className="mr-2 text-xs uppercase text-slate-500 md:hidden">Outstanding</span>
+                    {outstandingQuantity(line)}
+                  </td>
+                  <td className="block px-0 pt-3 md:table-cell md:px-4 md:py-3">
+                    <label htmlFor={`received-quantity-${line.id}`} className="mb-1 block text-xs font-medium text-slate-700 md:hidden">
+                      Received quantity
+                    </label>
                     <input
                       type="number"
                       min={0}
                       step={1}
                       inputMode="numeric"
-                      aria-label="Received quantity"
+                      id={`received-quantity-${line.id}`}
+                      aria-label={`Received quantity for Product ${line.product}, line ${index + 1}`}
+                      aria-invalid={Boolean(form.formState.errors.lines?.[index]?.quantity)}
+                      aria-describedby={form.formState.errors.lines?.[index]?.quantity ? `received-quantity-${line.id}-error` : undefined}
                       disabled={receivePending}
-                      className="h-10 w-28 rounded-md border border-slate-300 px-3 text-sm"
+                      className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm md:w-28"
                       {...form.register(`lines.${index}.quantity`)}
                     />
                     {form.formState.errors.lines?.[index]?.quantity && (
-                      <p className="mt-1 max-w-52 text-xs text-red-700">
+                      <p id={`received-quantity-${line.id}-error`} role="alert" className="mt-1 max-w-52 text-xs text-red-700">
                         {form.formState.errors.lines[index]?.quantity?.message}
                       </p>
                     )}
@@ -228,9 +252,9 @@ function ReceiveForm({
         <button
           type="submit"
           disabled={receivePending || submitting}
-          className="h-10 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          className="h-11 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
         >
-          Receive stock
+          {receivePending || submitting ? 'Receiving stock...' : 'Receive stock'}
         </button>
       </form>
     </section>

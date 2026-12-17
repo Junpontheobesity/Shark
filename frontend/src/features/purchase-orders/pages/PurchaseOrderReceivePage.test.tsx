@@ -136,7 +136,7 @@ describe('PurchaseOrderReceivePage', () => {
     mocks.receivePending = true
     renderReceive()
 
-    const submit = screen.getByRole('button', { name: 'Receive stock' })
+    const submit = screen.getByRole('button', { name: 'Receiving stock...' })
 
     expect(submit).toBeDisabled()
     expect(mocks.receiveMutate).not.toHaveBeenCalled()

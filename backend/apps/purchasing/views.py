@@ -1,5 +1,5 @@
 from django_filters.rest_framework import DjangoFilterBackend
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -33,6 +33,7 @@ class SupplierViewSet(viewsets.ModelViewSet):
 
     @extend_schema(
         summary="List suppliers",
+        description="Permissions: authenticated active user.",
         parameters=[
             OpenApiParameter(
                 name="is_active",
@@ -41,19 +42,56 @@ class SupplierViewSet(viewsets.ModelViewSet):
                 type=bool,
             ),
         ],
+        responses={
+            200: OpenApiResponse(response=SupplierSerializer(many=True)),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
     )
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
 
-    @extend_schema(summary="Retrieve a supplier")
+    @extend_schema(
+        summary="Retrieve a supplier",
+        description="Permissions: authenticated active user.",
+        responses={
+            200: SupplierSerializer,
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            404: OpenApiResponse(description="not_found."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def retrieve(self, request, *args, **kwargs):
         return super().retrieve(request, *args, **kwargs)
 
-    @extend_schema(summary="Create a supplier")
+    @extend_schema(
+        summary="Create a supplier",
+        description="Permissions: admin only.",
+        responses={
+            201: SupplierSerializer,
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def create(self, request, *args, **kwargs):
         return super().create(request, *args, **kwargs)
 
-    @extend_schema(summary="Update or deactivate a supplier")
+    @extend_schema(
+        summary="Update or deactivate a supplier",
+        description="Permissions: admin only.",
+        responses={
+            200: SupplierSerializer,
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            404: OpenApiResponse(description="not_found."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def partial_update(self, request, *args, **kwargs):
         return super().partial_update(request, *args, **kwargs)
 
@@ -91,6 +129,7 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
 
     @extend_schema(
         summary="List purchase orders",
+        description="Permissions: authenticated active user.",
         parameters=[
             OpenApiParameter(
                 name="status",
@@ -105,15 +144,42 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
                 type=int,
             ),
         ],
+        responses={
+            200: OpenApiResponse(response=PurchaseOrderResponseSerializer(many=True)),
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
     )
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
 
-    @extend_schema(summary="Retrieve a purchase order")
+    @extend_schema(
+        summary="Retrieve a purchase order",
+        description="Permissions: authenticated active user.",
+        responses={
+            200: PurchaseOrderResponseSerializer,
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            404: OpenApiResponse(description="not_found."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def retrieve(self, request, *args, **kwargs):
         return super().retrieve(request, *args, **kwargs)
 
-    @extend_schema(summary="Create a draft purchase order")
+    @extend_schema(
+        summary="Create a draft purchase order",
+        description="Permissions: admin only.",
+        responses={
+            201: PurchaseOrderResponseSerializer,
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def create(self, request, *args, **kwargs):
         serializer = PurchaseOrderCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -131,7 +197,19 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
             status=status.HTTP_201_CREATED,
         )
 
-    @extend_schema(summary="Update a draft purchase order")
+    @extend_schema(
+        summary="Update a draft purchase order",
+        description="Permissions: admin only. Lines and fields are editable only while the PO is DRAFT.",
+        responses={
+            200: PurchaseOrderResponseSerializer,
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            404: OpenApiResponse(description="not_found."),
+            409: OpenApiResponse(description="invalid_status_transition."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def partial_update(self, request, *args, **kwargs):
         po = self.get_object()
         serializer = PurchaseOrderUpdateSerializer(
@@ -150,14 +228,36 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
         )
         return Response(PurchaseOrderResponseSerializer(updated_po).data)
 
-    @extend_schema(summary="Mark a draft purchase order ordered")
+    @extend_schema(
+        summary="Mark a draft purchase order ordered",
+        description="Permissions: admin only.",
+        responses={
+            200: PurchaseOrderResponseSerializer,
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            404: OpenApiResponse(description="not_found."),
+            409: OpenApiResponse(description="invalid_status_transition."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     @action(detail=True, methods=["post"], url_path="mark-ordered")
     def mark_ordered_action(self, request, pk=None):
         po = self.get_object()
         updated_po = mark_ordered(po=po)
         return Response(PurchaseOrderResponseSerializer(updated_po).data)
 
-    @extend_schema(summary="Cancel an allowed purchase order")
+    @extend_schema(
+        summary="Cancel an allowed purchase order",
+        description="Permissions: admin only. Cancelling a partially received PO cancels only the remainder.",
+        responses={
+            200: PurchaseOrderResponseSerializer,
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            404: OpenApiResponse(description="not_found."),
+            409: OpenApiResponse(description="invalid_status_transition."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     @action(detail=True, methods=["post"], url_path="cancel")
     def cancel_action(self, request, pk=None):
         po = self.get_object()

@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     ProductHistoryView,
+    ProductSerialListView,
     StockAdjustmentView,
     StockDocumentDetailView,
     StockDocumentListView,
@@ -38,5 +39,10 @@ urlpatterns = [
         "products/<int:product_id>/history/",
         ProductHistoryView.as_view(),
         name="product-history",
+    ),
+    path(
+        "products/<int:product_id>/serials/",
+        ProductSerialListView.as_view(),
+        name="product-serial-list",
     ),
 ]

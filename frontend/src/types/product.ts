@@ -5,6 +5,7 @@ export interface Product {
   unit_cost: string
   quantity_on_hand: number
   is_active: boolean
+  tracks_serial?: number
 }
 
 export interface ProductDetail extends Product {
@@ -32,6 +33,7 @@ export interface ProductInput {
   unit_cost: string
   selling_price: string
   reorder_level: number
+  tracks_serial: number
   is_active: boolean
 }
 

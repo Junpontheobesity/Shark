@@ -1,13 +1,13 @@
 from django.db import IntegrityError, transaction
-from django.db.models import Sum
+from django.db.models import Count, Sum
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts.models import User
 from apps.catalog.models import Product
 from apps.purchasing.models import PurchaseOrder, PurchaseOrderItem
-from core.exceptions import InsufficientStock, InvalidStatusTransition, OverReceipt
+from core.exceptions import DuplicateSerial, InsufficientStock, InvalidStatusTransition, OverReceipt
 
-from .models import StockDocument, StockTransaction
+from .models import ProductSerial, StockDocument, StockTransaction
 
 
 _STOCK_ROLES = (User.Role.ADMIN, User.Role.STOREKEEPER)
@@ -55,9 +55,11 @@ def _product_lines(lines, quantity_field):
         if product_id in seen_product_ids:
             raise ValidationError({"lines": ["Duplicate products are not allowed."]})
         seen_product_ids.add(product_id)
-        normalized.append(
-            (product_id, _positive_quantity(line.get(quantity_field), quantity_field))
-        )
+        normalized.append((
+            product_id,
+            _positive_quantity(line.get(quantity_field), quantity_field),
+            line.get("serials"),
+        ))
     return normalized
 
 
@@ -74,9 +76,11 @@ def _receipt_lines(lines):
         if po_item_id in seen_item_ids:
             raise ValidationError({"lines": ["Duplicate PO items are not allowed."]})
         seen_item_ids.add(po_item_id)
-        normalized.append(
-            (po_item_id, _positive_quantity(line.get("quantity"), "quantity"))
-        )
+        normalized.append((
+            po_item_id,
+            _positive_quantity(line.get("quantity"), "quantity"),
+            line.get("serials"),
+        ))
     return normalized
 
 
@@ -102,8 +106,53 @@ def _adjustment_lines(lines):
             raise ValidationError(
                 {"counted_quantity": ["Counted quantity must be a nonnegative integer."]}
             )
-        normalized.append((product_id, counted_quantity))
+        normalized.append((product_id, counted_quantity, line.get("serials")))
     return normalized
+
+
+def _normalize_serial_numbers(serials, expected_count):
+    if not isinstance(serials, (list, tuple)) or len(serials) != expected_count:
+        raise ValidationError(
+            {"serials": ["Serial numbers must contain exactly one entry per unit."]}
+        )
+
+    normalized = []
+    for serial in serials:
+        if not isinstance(serial, str) or not serial.strip():
+            raise ValidationError(
+                {"serials": ["Serial numbers must be non-empty strings."]}
+            )
+        value = serial.strip().upper()
+        if len(value) > 100:
+            raise ValidationError(
+                {"serials": ["Serial numbers must be at most 100 characters."]}
+            )
+        normalized.append(value)
+
+    if len(normalized) != len(set(normalized)):
+        raise DuplicateSerial()
+    return normalized
+
+
+def _lock_serials(product_id, serial_numbers):
+    serials = list(
+        ProductSerial.objects.select_for_update()
+        .filter(serial_number__in=serial_numbers)
+        .order_by("id")
+    )
+    by_number = {serial.serial_number: serial for serial in serials}
+    if (
+        len(serials) != len(serial_numbers)
+        or any(by_number[number].product_id != product_id for number in serial_numbers)
+        or any(
+            by_number[number].status != ProductSerial.Status.IN_STOCK
+            for number in serial_numbers
+        )
+    ):
+        raise ValidationError(
+            {"serials": ["Serial numbers must belong to the product and be IN_STOCK."]}
+        )
+    return [by_number[number] for number in serial_numbers]
 
 
 def _lock_products(product_ids):
@@ -147,23 +196,49 @@ def verify_stock_cache(*, repair: bool = False) -> list[dict]:
         "id",
         "sku",
         "quantity_on_hand",
+        "tracks_serial",
     )
     ledger_totals = dict(
         StockTransaction.objects.values("product_id")
         .annotate(quantity=Sum("quantity_change"))
         .values_list("product_id", "quantity")
     )
+    tracked_ids = [
+        product.id
+        for product in products
+        if product.tracks_serial
+    ]
+    serial_totals = dict(
+        ProductSerial.objects.filter(
+            product_id__in=tracked_ids,
+            status=ProductSerial.Status.IN_STOCK,
+        )
+        .values("product_id")
+        .annotate(quantity=Count("id"))
+        .values_list("product_id", "quantity")
+    ) if tracked_ids else {}
     for product in products:
         ledger_quantity = ledger_totals.get(product.id, 0)
-        if product.quantity_on_hand != ledger_quantity:
-            mismatches.append(
-                {
-                    "id": product.id,
-                    "sku": product.sku,
-                    "cached": product.quantity_on_hand,
-                    "ledger": ledger_quantity,
-                }
-            )
+        serial_count = (
+            serial_totals.get(product.id, 0)
+            if product.tracks_serial
+            else None
+        )
+        ledger_mismatch = product.quantity_on_hand != ledger_quantity
+        serial_mismatch = (
+            product.tracks_serial
+            and product.quantity_on_hand != serial_count
+        )
+        if ledger_mismatch or serial_mismatch:
+            record = {
+                "id": product.id,
+                "sku": product.sku,
+                "cached": product.quantity_on_hand,
+                "ledger": ledger_quantity,
+            }
+            if product.tracks_serial:
+                record["serial_count"] = serial_count
+            mismatches.append(record)
 
     if not repair:
         return mismatches
@@ -187,20 +262,43 @@ def verify_stock_cache(*, repair: bool = False) -> list[dict]:
                 )["quantity"]
                 or 0
             )
-            if product.quantity_on_hand == ledger_quantity:
+            ledger_mismatch = product.quantity_on_hand != ledger_quantity
+            serial_count = (
+                ProductSerial.objects.filter(
+                    product_id=product.id,
+                    status=ProductSerial.Status.IN_STOCK,
+                ).count()
+                if product.tracks_serial
+                else None
+            )
+            if not ledger_mismatch and (
+                not product.tracks_serial
+                or product.quantity_on_hand == serial_count
+            ):
                 continue
             old_quantity = product.quantity_on_hand
-            product.quantity_on_hand = ledger_quantity
-            product.save(update_fields=["quantity_on_hand", "updated_at"])
-            repaired.append(
-                {
+            if ledger_mismatch:
+                product.quantity_on_hand = ledger_quantity
+                product.save(update_fields=["quantity_on_hand", "updated_at"])
+                record = {
                     "id": product.id,
                     "sku": product.sku,
                     "cached": old_quantity,
                     "ledger": ledger_quantity,
                     "repaired": True,
                 }
-            )
+                if product.tracks_serial:
+                    record["serial_count"] = serial_count
+                repaired.append(record)
+            elif product.tracks_serial:
+                repaired.append({
+                    "id": product.id,
+                    "sku": product.sku,
+                    "cached": old_quantity,
+                    "ledger": ledger_quantity,
+                    "serial_count": serial_count,
+                    "repaired": False,
+                })
     return repaired
 
 
@@ -226,7 +324,7 @@ def issue_stock(
 
             normalized_lines = _product_lines(lines, "quantity")
             product_ids = sorted(
-                product_id for product_id, _ in normalized_lines
+                product_id for product_id, _, _ in normalized_lines
             )
             products = _lock_products(product_ids)
 
@@ -234,7 +332,7 @@ def issue_stock(
             if existing is not None:
                 return existing
 
-            for product_id, quantity in normalized_lines:
+            for product_id, quantity, serial_numbers in normalized_lines:
                 product = products[product_id]
                 if product.quantity_on_hand < quantity:
                     raise InsufficientStock(
@@ -244,6 +342,9 @@ def issue_stock(
                             "requested": quantity,
                         }
                     )
+                if product.tracks_serial:
+                    normalized_serials = _normalize_serial_numbers(serial_numbers, quantity)
+                    _lock_serials(product_id, normalized_serials)
 
             document = StockDocument.objects.create(
                 doc_type=StockDocument.DocumentType.ISSUE,
@@ -251,16 +352,23 @@ def issue_stock(
                 request_key=request_key,
                 created_by=actor,
             )
-            for product_id, quantity in normalized_lines:
+            for product_id, quantity, serial_numbers in normalized_lines:
                 product = products[product_id]
                 balance_after = product.quantity_on_hand - quantity
-                StockTransaction.objects.create(
+                txn = StockTransaction.objects.create(
                     doc=document,
                     product=product,
                     quantity_change=-quantity,
                     balance_after=balance_after,
                     unit_cost=product.unit_cost,
                 )
+                if product.tracks_serial:
+                    normalized_serials = _normalize_serial_numbers(serial_numbers, quantity)
+                    serial_entries = _lock_serials(product_id, normalized_serials)
+                    for serial in serial_entries:
+                        serial.status = ProductSerial.Status.OUT
+                        serial.out_txn = txn
+                        serial.save(update_fields=["status", "out_txn", "updated_at"])
                 product.quantity_on_hand = balance_after
                 product.save(update_fields=["quantity_on_hand", "updated_at"])
             return document
@@ -289,7 +397,7 @@ def receive_stock(
             po_id = _as_id(po, "po")
             normalized_lines = _receipt_lines(lines)
             requested_item_ids = [
-                po_item_id for po_item_id, _ in normalized_lines
+                po_item_id for po_item_id, _, _ in normalized_lines
             ]
 
             locked_pos = list(
@@ -335,7 +443,7 @@ def receive_stock(
                     requested_action="receive",
                 )
 
-            for item_id, quantity in normalized_lines:
+            for item_id, quantity, serial_numbers in normalized_lines:
                 item = item_map[item_id]
                 outstanding = item.quantity_ordered - item.quantity_received
                 if quantity > outstanding:
@@ -346,6 +454,24 @@ def receive_stock(
                             "requested": quantity,
                         }
                     )
+                product = products[item.product_id]
+                if product.tracks_serial:
+                    normalized_serials = _normalize_serial_numbers(serial_numbers, quantity)
+                    if ProductSerial.objects.filter(
+                        serial_number__in=normalized_serials
+                    ).exists():
+                        raise DuplicateSerial()
+
+            all_receipt_serials = []
+            for item_id, quantity, serial_numbers in normalized_lines:
+                item = item_map[item_id]
+                product = products[item.product_id]
+                if product.tracks_serial:
+                    all_receipt_serials.extend(
+                        _normalize_serial_numbers(serial_numbers, quantity)
+                    )
+            if len(all_receipt_serials) != len(set(all_receipt_serials)):
+                raise DuplicateSerial()
 
             document = StockDocument.objects.create(
                 doc_type=StockDocument.DocumentType.RECEIPT,
@@ -353,11 +479,11 @@ def receive_stock(
                 request_key=request_key,
                 created_by=actor,
             )
-            for item_id, quantity in normalized_lines:
+            for item_id, quantity, serial_numbers in normalized_lines:
                 item = item_map[item_id]
                 product = products[item.product_id]
                 balance_after = product.quantity_on_hand + quantity
-                StockTransaction.objects.create(
+                txn = StockTransaction.objects.create(
                     doc=document,
                     product=product,
                     quantity_change=quantity,
@@ -365,6 +491,15 @@ def receive_stock(
                     unit_cost=item.unit_cost,
                     po_item=item,
                 )
+                if product.tracks_serial:
+                    normalized_serials = _normalize_serial_numbers(serial_numbers, quantity)
+                    for serial_number in normalized_serials:
+                        ProductSerial.objects.create(
+                            product=product,
+                            serial_number=serial_number,
+                            status=ProductSerial.Status.IN_STOCK,
+                            in_txn=txn,
+                        )
                 product.quantity_on_hand = balance_after
                 product.unit_cost = item.unit_cost
                 product.save(
@@ -405,7 +540,7 @@ def adjust_stock(
         raise ValidationError({"note": ["A note of at most 500 characters is required."]})
 
     normalized_lines = _adjustment_lines(lines)
-    product_ids = sorted(product_id for product_id, _ in normalized_lines)
+    product_ids = sorted(product_id for product_id, _, _ in normalized_lines)
 
     def write():
         products = _lock_products(product_ids)
@@ -414,14 +549,52 @@ def adjust_stock(
             return existing_document
 
         changes = []
-        for product_id, counted_quantity in normalized_lines:
+        for product_id, counted_quantity, serial_numbers in normalized_lines:
             product = products[product_id]
             quantity_change = counted_quantity - product.quantity_on_hand
             if quantity_change == 0:
                 raise ValidationError(
                     {"lines": ["Counted quantity matches current stock; no adjustment is needed."]}
                 )
-            changes.append((product, counted_quantity, quantity_change))
+            normalized_serials = None
+            serial_entries = None
+            if product.tracks_serial:
+                normalized_serials = _normalize_serial_numbers(
+                    serial_numbers,
+                    abs(quantity_change),
+                )
+                if quantity_change < 0:
+                    serial_entries = _lock_serials(
+                        product_id,
+                        normalized_serials,
+                    )
+                elif ProductSerial.objects.filter(
+                    serial_number__in=normalized_serials
+                ).exists():
+                    raise DuplicateSerial()
+            changes.append((
+                product,
+                counted_quantity,
+                quantity_change,
+                normalized_serials,
+                serial_entries,
+            ))
+
+        all_positive_serials = [
+            serial
+            for _, _, quantity_change, normalized_serials, _ in changes
+            if quantity_change > 0 and normalized_serials is not None
+            for serial in normalized_serials
+        ]
+        all_negative_serials = [
+            serial
+            for _, _, quantity_change, normalized_serials, _ in changes
+            if quantity_change < 0 and normalized_serials is not None
+            for serial in normalized_serials
+        ]
+        all_serials = all_positive_serials + all_negative_serials
+        if len(all_serials) != len(set(all_serials)):
+            raise DuplicateSerial()
 
         document = StockDocument.objects.create(
             doc_type=StockDocument.DocumentType.ADJUSTMENT,
@@ -429,14 +602,27 @@ def adjust_stock(
             request_key=request_key,
             created_by=actor,
         )
-        for product, counted_quantity, quantity_change in changes:
-            StockTransaction.objects.create(
+        for product, counted_quantity, quantity_change, normalized_serials, serial_entries in changes:
+            txn = StockTransaction.objects.create(
                 doc=document,
                 product=product,
                 quantity_change=quantity_change,
                 balance_after=counted_quantity,
                 unit_cost=product.unit_cost,
             )
+            if product.tracks_serial and quantity_change < 0:
+                for serial in serial_entries:
+                    serial.status = ProductSerial.Status.OUT
+                    serial.out_txn = txn
+                    serial.save(update_fields=["status", "out_txn", "updated_at"])
+            elif product.tracks_serial:
+                for serial_number in normalized_serials:
+                    ProductSerial.objects.create(
+                        product=product,
+                        serial_number=serial_number,
+                        status=ProductSerial.Status.IN_STOCK,
+                        in_txn=txn,
+                    )
             product.quantity_on_hand = counted_quantity
             product.save(update_fields=["quantity_on_hand", "updated_at"])
         return document

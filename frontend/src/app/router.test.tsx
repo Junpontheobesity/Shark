@@ -16,6 +16,47 @@ vi.mock('@/features/auth/useAuth', () => ({
   useAuth: () => mocks.auth,
 }))
 
+vi.mock('@/features/dashboard/hooks', () => ({
+  useDashboardSummary: () => ({
+    data: {
+      period_days: 30,
+      stock_value: { cost: '0.00', retail: '0.00' },
+      low_stock_count: 0,
+      out_of_stock_count: 0,
+      open_purchase_orders: { count: 0, outstanding_value: '0.00' },
+      losses: { amount: '0.00' },
+      alert_counts: {
+        out_of_stock: 0,
+        overdue_purchase_orders: 0,
+      },
+    },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+}))
+
+vi.mock('@/features/categories/hooks', () => ({
+  useCategories: () => ({
+    data: { count: 0, next: null, previous: null, results: [] },
+    isLoading: false,
+    isError: false,
+  }),
+}))
+
+vi.mock('@/features/reports/hooks', () => ({
+  useStockOnHandReport: () => ({
+    data: { count: 0, next: null, previous: null, results: [] },
+    isLoading: false,
+    error: null,
+  }),
+  useLowStockReport: () => ({
+    data: { count: 0, next: null, previous: null, results: [] },
+    isLoading: false,
+    error: null,
+  }),
+}))
+
 describe('app routes', () => {
   beforeEach(() => {
     mocks.auth.user = null
@@ -49,6 +90,19 @@ describe('app routes', () => {
     render(<RouterProvider router={router} />)
 
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+  })
+
+  it('renders /reports for both authenticated roles', () => {
+    for (const role of ['admin', 'storekeeper'] as const) {
+      mocks.auth.user = { role }
+      mocks.auth.role = role
+      mocks.auth.isAuthenticated = true
+      const router = createMemoryRouter(appRoutes, { initialEntries: ['/reports'] })
+      const view = render(<RouterProvider router={router} />)
+
+      expect(screen.getByRole('heading', { name: 'Reports' })).toBeInTheDocument()
+      view.unmount()
+    }
   })
 
   it('redirects a storekeeper away from /users', () => {

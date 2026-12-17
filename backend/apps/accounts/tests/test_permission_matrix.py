@@ -1,5 +1,6 @@
 from django.core.cache import cache
 from django.test import TestCase
+from django.urls import URLPattern, URLResolver, get_resolver, reverse
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -380,3 +381,223 @@ class StockEndpointPermissionMatrixTests(TestCase):
         response = self.client.get("/api/v1/stock/documents/")
 
         self.assert_error(response, 401, "not_authenticated")
+
+
+class DashboardAndReportPermissionMatrixTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.admin = User.objects.create_user(
+            username="read-matrix-admin",
+            full_name="Read Matrix Admin",
+            password="Strong-read-matrix-admin-42",
+            role=User.Role.ADMIN,
+        )
+        self.keeper = User.objects.create_user(
+            username="read-matrix-keeper",
+            full_name="Read Matrix Keeper",
+            password="Strong-read-matrix-keeper-42",
+            role=User.Role.STOREKEEPER,
+        )
+        self.paths = (
+            "/api/v1/dashboard/summary",
+            "/api/v1/dashboard/movement",
+            "/api/v1/dashboard/value-by-category",
+            "/api/v1/dashboard/low-stock",
+            "/api/v1/dashboard/open-purchase-orders",
+            "/api/v1/dashboard/recent-activity",
+            "/api/v1/reports/stock-on-hand",
+            "/api/v1/reports/low-stock",
+        )
+
+    def authenticate(self, user):
+        access = RefreshToken.for_user(user).access_token
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+
+    def assert_error(self, response, status_code, code):
+        self.assertEqual(response.status_code, status_code)
+        self.assertEqual(response.data["code"], code)
+        self.assertIn("message", response.data)
+        self.assertIn("details", response.data)
+
+    def test_admin_and_storekeeper_can_read_every_dashboard_and_report(self):
+        for user in (self.admin, self.keeper):
+            self.authenticate(user)
+            for path in self.paths:
+                with self.subTest(role=user.role, path=path):
+                    response = self.client.get(path)
+                    self.assertEqual(response.status_code, 200)
+
+    def test_unauthenticated_cannot_read_every_dashboard_and_report(self):
+        self.client.credentials()
+        for path in self.paths:
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assert_error(
+                    response,
+                    401,
+                    "not_authenticated",
+                )
+
+
+class CompleteRegisteredEndpointPermissionMatrixTests(TestCase):
+    MATRIX = {
+        ("GET", "health"): "active",
+        ("GET", "api-root"): "active",
+        ("POST", "auth-login"): "public",
+        ("POST", "auth-refresh"): "public",
+        ("POST", "auth-logout"): "active",
+        ("GET", "auth-me"): "active",
+        ("POST", "auth-change-password"): "active",
+        ("GET", "user-list"): "admin",
+        ("POST", "user-list"): "admin",
+        ("GET", "user-detail"): "admin",
+        ("PATCH", "user-detail"): "admin",
+        ("GET", "category-list"): "active",
+        ("POST", "category-list"): "admin",
+        ("GET", "category-detail"): "active",
+        ("PATCH", "category-detail"): "admin",
+        ("GET", "product-list"): "active",
+        ("POST", "product-list"): "admin",
+        ("GET", "product-detail"): "active",
+        ("PATCH", "product-detail"): "admin",
+        ("GET", "supplier-list"): "active",
+        ("POST", "supplier-list"): "admin",
+        ("GET", "supplier-detail"): "active",
+        ("PATCH", "supplier-detail"): "admin",
+        ("GET", "purchase-order-list"): "active",
+        ("POST", "purchase-order-list"): "admin",
+        ("GET", "purchase-order-detail"): "active",
+        ("PATCH", "purchase-order-detail"): "admin",
+        ("POST", "purchase-order-mark-ordered-action"): "admin",
+        ("POST", "purchase-order-cancel-action"): "admin",
+        ("POST", "stock-receipts"): "active",
+        ("POST", "stock-issues"): "active",
+        ("POST", "stock-adjustments"): "admin",
+        ("GET", "stock-document-list"): "active",
+        ("GET", "stock-document-detail"): "active",
+        ("GET", "stock-transaction-list"): "active",
+        ("GET", "product-history"): "active",
+        ("GET", "dashboard-summary"): "active",
+        ("GET", "dashboard-movement"): "active",
+        ("GET", "dashboard-value-by-category"): "active",
+        ("GET", "dashboard-low-stock"): "active",
+        ("GET", "dashboard-open-purchase-orders"): "active",
+        ("GET", "dashboard-recent-activity"): "active",
+        ("GET", "report-stock-on-hand"): "active",
+        ("GET", "report-low-stock"): "active",
+    }
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.admin = User.objects.create_user(
+            username="complete-matrix-admin",
+            full_name="Complete Matrix Admin",
+            password="Strong-complete-matrix-admin-42",
+            role=User.Role.ADMIN,
+        )
+        self.keeper = User.objects.create_user(
+            username="complete-matrix-keeper",
+            full_name="Complete Matrix Keeper",
+            password="Strong-complete-matrix-keeper-42",
+            role=User.Role.STOREKEEPER,
+        )
+
+    def authenticate(self, user):
+        access = RefreshToken.for_user(user).access_token
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+
+    def registered_api_route_names(self):
+        names = set()
+        stack = [("", get_resolver().url_patterns)]
+
+        while stack:
+            prefix, patterns = stack.pop()
+            for pattern in patterns:
+                if isinstance(pattern, URLResolver):
+                    stack.append((prefix + str(pattern.pattern), pattern.url_patterns))
+                elif isinstance(pattern, URLPattern) and pattern.name:
+                    route = prefix + str(pattern.pattern)
+                    if route.startswith("api/v1/"):
+                        names.add(pattern.name)
+
+        return names
+
+    def matrix_route_names(self):
+        return {route_name for _method, route_name in self.MATRIX}
+
+    def reverse_route(self, route_name):
+        detail_routes = {
+            "user-detail",
+            "category-detail",
+            "product-detail",
+            "supplier-detail",
+            "purchase-order-detail",
+            "purchase-order-mark-ordered-action",
+            "purchase-order-cancel-action",
+            "stock-document-detail",
+            "product-history",
+        }
+        if route_name in detail_routes:
+            kwargs = (
+                {"product_id": 1}
+                if route_name == "product-history"
+                else {"pk": 1}
+            )
+            return reverse(route_name, kwargs=kwargs)
+        return reverse(route_name)
+
+    def assert_error(self, response, status_code, code):
+        self.assertEqual(response.status_code, status_code)
+        self.assertEqual(response.data["code"], code)
+        self.assertIn("message", response.data)
+        self.assertIn("details", response.data)
+
+    def test_every_registered_api_v1_route_is_in_the_permission_matrix(self):
+        missing = sorted(
+            self.registered_api_route_names() - self.matrix_route_names()
+        )
+        self.assertEqual(
+            missing,
+            [],
+            f"Registered endpoints missing from the permission matrix: {missing}",
+        )
+
+    def test_every_registered_endpoint_matches_the_three_actor_matrix(self):
+        for (method, route_name), required_access in self.MATRIX.items():
+            path = self.reverse_route(route_name)
+
+            actor_responses = (
+                ("admin", self.admin, "active" if required_access == "public" else required_access),
+                ("storekeeper", self.keeper, "active" if required_access == "public" else required_access),
+                ("unauthenticated", None, "public"),
+            )
+
+            for actor_name, actor, _expected in actor_responses:
+                if actor is None:
+                    self.client.credentials()
+                else:
+                    self.authenticate(actor)
+
+                with self.subTest(method=method, route=route_name, actor=actor_name):
+                    response = getattr(self.client, method.lower())(
+                        path,
+                        {},
+                        format="json",
+                    )
+
+                    if required_access == "public":
+                        self.assertNotIn(response.status_code, (401, 403))
+                    elif required_access == "active":
+                        if actor is None:
+                            self.assert_error(response, 401, "not_authenticated")
+                        else:
+                            self.assertNotIn(response.status_code, (401, 403))
+                    elif required_access == "admin":
+                        if actor is None:
+                            self.assert_error(response, 401, "not_authenticated")
+                        elif actor.role != User.Role.ADMIN:
+                            self.assert_error(response, 403, "permission_denied")
+                        else:
+                            self.assertNotIn(response.status_code, (401, 403))

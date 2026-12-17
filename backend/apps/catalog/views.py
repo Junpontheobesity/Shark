@@ -1,6 +1,6 @@
 from django.db.models import F
 from django_filters.rest_framework import DjangoFilterBackend
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import viewsets
 from rest_framework.filters import SearchFilter
 
@@ -22,19 +22,40 @@ class CategoryViewSet(viewsets.ModelViewSet):
             return [IsAdmin()]
         return [IsActiveUser()]
 
-    @extend_schema(summary="List categories")
+    @extend_schema(summary="List categories", description="Permissions: authenticated active user.")
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
 
-    @extend_schema(summary="Retrieve a category")
+    @extend_schema(summary="Retrieve a category", description="Permissions: authenticated active user.")
     def retrieve(self, request, *args, **kwargs):
         return super().retrieve(request, *args, **kwargs)
 
-    @extend_schema(summary="Create a category")
+    @extend_schema(
+        summary="Create a category",
+        description="Permissions: admin only.",
+        responses={
+            201: CategorySerializer,
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def create(self, request, *args, **kwargs):
         return super().create(request, *args, **kwargs)
 
-    @extend_schema(summary="Update a category")
+    @extend_schema(
+        summary="Update a category",
+        description="Permissions: admin only.",
+        responses={
+            200: CategorySerializer,
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            404: OpenApiResponse(description="not_found."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def partial_update(self, request, *args, **kwargs):
         return super().partial_update(request, *args, **kwargs)
 
@@ -66,6 +87,7 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     @extend_schema(
         summary="List products",
+        description="Permissions: authenticated active user.",
         parameters=[
             OpenApiParameter(
                 name="search",
@@ -92,18 +114,56 @@ class ProductViewSet(viewsets.ModelViewSet):
                 type=bool,
             ),
         ],
+        responses={
+            200: OpenApiResponse(response=ProductSerializer(many=True)),
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
     )
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
 
-    @extend_schema(summary="Retrieve a product")
+    @extend_schema(
+        summary="Retrieve a product",
+        description="Permissions: authenticated active user.",
+        responses={
+            200: ProductSerializer,
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            404: OpenApiResponse(description="not_found."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def retrieve(self, request, *args, **kwargs):
         return super().retrieve(request, *args, **kwargs)
 
-    @extend_schema(summary="Create a product")
+    @extend_schema(
+        summary="Create a product",
+        description="Permissions: admin only.",
+        responses={
+            201: ProductSerializer,
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def create(self, request, *args, **kwargs):
         return super().create(request, *args, **kwargs)
 
-    @extend_schema(summary="Update or deactivate a product")
+    @extend_schema(
+        summary="Update or deactivate a product",
+        description="Permissions: admin only.",
+        responses={
+            200: ProductSerializer,
+            400: OpenApiResponse(description="validation_error."),
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            404: OpenApiResponse(description="not_found."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
     def partial_update(self, request, *args, **kwargs):
         return super().partial_update(request, *args, **kwargs)

@@ -6,7 +6,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import User
 from apps.catalog.models import Category, Product
-from apps.inventory.models import StockDocument, StockTransaction
+from apps.inventory.models import ProductSerial, StockDocument, StockTransaction
 from apps.inventory.services import issue_stock, receive_stock
 from apps.purchasing.models import PurchaseOrder, PurchaseOrderItem, Supplier
 
@@ -90,6 +90,30 @@ class StockApiTests(TestCase):
         detail = self.client.get(f"/api/v1/stock/documents/{response.data['id']}/")
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(len(detail.data["transactions"]), 1)
+
+    def test_serial_receipt_endpoint_accepts_serials_and_creates_in_stock_row(self):
+        self.product.tracks_serial = 1
+        self.product.save(update_fields=["tracks_serial", "updated_at"])
+        self.authenticate(self.admin)
+        response = self.client.post(
+            "/api/v1/stock/receipts/",
+            {
+                "po": self.receipt_po.id,
+                "request_key": "stock-api-serial-receipt",
+                "lines": [{
+                    "po_item": self.receipt_item.id,
+                    "quantity": 1,
+                    "serials": ["  api-serial-1  "],
+                }],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        serial = ProductSerial.objects.get(product=self.product)
+        self.assertEqual(serial.serial_number, "API-SERIAL-1")
+        self.assertEqual(serial.status, ProductSerial.Status.IN_STOCK)
+        self.assertIsNone(serial.out_txn)
 
     def test_receipt_endpoint_replays_same_request_key(self):
         self.authenticate(self.admin)

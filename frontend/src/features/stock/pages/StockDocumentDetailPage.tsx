@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { useStockDocument } from '../hooks'
 import type { StockTransaction } from '../types'
+import { EmptyState, ErrorState, LoadingState } from '@/components/QueryState'
 
 function formatDateTime(value: string): string {
   const date = new Date(value)
@@ -16,33 +17,30 @@ export function StockDocumentDetailPage() {
 
   if (!validId) {
     return (
-      <section role="alert" className="text-sm text-red-700">
-        Document not found.
-      </section>
+      <section><ErrorState message="Document not found." /></section>
     )
   }
 
   if (document.isLoading) {
     return (
-      <section role="status" className="text-sm text-slate-600">
-        Loading document...
-      </section>
+      <section><LoadingState label="Loading document..." /></section>
     )
   }
 
   if (document.error) {
     return (
-      <section role="alert" className="text-sm text-red-700">
-        Document could not be loaded.
+      <section>
+        <ErrorState
+          message="Document could not be loaded."
+          onRetry={() => void document.refetch()}
+        />
       </section>
     )
   }
 
   if (!document.data) {
     return (
-      <section role="alert" className="text-sm text-red-700">
-        Document not found.
-      </section>
+      <section><EmptyState message="Document not found." /></section>
     )
   }
 

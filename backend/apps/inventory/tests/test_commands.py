@@ -9,7 +9,7 @@ from django.db import connection
 
 from apps.accounts.models import User
 from apps.catalog.models import Category, Product
-from apps.inventory.models import StockDocument, StockTransaction
+from apps.inventory.models import ProductSerial, StockDocument, StockTransaction
 from apps.inventory.services import verify_stock_cache
 from apps.purchasing.models import PurchaseOrder, PurchaseOrderItem, Supplier
 
@@ -127,6 +127,65 @@ class VerifyStockCommandTests(TestCase):
         output = StringIO()
         call_command("verify_stock", stdout=output)
         self.assertIn("no mismatches found", output.getvalue())
+
+    def test_serial_count_mismatch_is_detected(self):
+        self.product.tracks_serial = 1
+        self.product.quantity_on_hand = 1
+        self.product.save(update_fields=["tracks_serial", "quantity_on_hand", "updated_at"])
+
+        mismatches = verify_stock_cache(repair=False)
+
+        self.assertEqual(len(mismatches), 1)
+        self.assertEqual(mismatches[0]["id"], self.product.id)
+        self.assertEqual(mismatches[0]["cached"], 1)
+        self.assertEqual(mismatches[0]["ledger"], 0)
+        self.assertEqual(mismatches[0]["serial_count"], 0)
+
+    def test_serial_count_mismatch_is_not_repaired_by_serial_mutation(self):
+        purchase_order = PurchaseOrder.objects.create(
+            supplier=self.supplier,
+            created_by=self.admin,
+            status=PurchaseOrder.Status.RECEIVED,
+        )
+        po_item = PurchaseOrderItem.objects.create(
+            po=purchase_order,
+            product=self.product,
+            quantity_ordered=1,
+            quantity_received=1,
+            unit_cost="10.00",
+        )
+        document = StockDocument.objects.create(
+            doc_type=StockDocument.DocumentType.RECEIPT,
+            po=purchase_order,
+            request_key=str(uuid.uuid4()),
+            created_by=self.admin,
+        )
+        txn = StockTransaction.objects.create(
+            doc=document,
+            product=self.product,
+            quantity_change=1,
+            balance_after=1,
+            unit_cost="10.00",
+            po_item=po_item,
+        )
+        self.product.tracks_serial = 1
+        self.product.quantity_on_hand = 1
+        self.product.save(update_fields=["tracks_serial", "quantity_on_hand", "updated_at"])
+        serial = ProductSerial.objects.create(
+            product=self.product,
+            serial_number="VERIFY-SERIAL-1",
+            status=ProductSerial.Status.OUT,
+            in_txn=txn,
+            out_txn=txn,
+        )
+
+        mismatches = verify_stock_cache(repair=True)
+
+        self.assertEqual(len(mismatches), 1)
+        self.assertFalse(mismatches[0]["repaired"])
+        self.assertEqual(mismatches[0]["serial_count"], 0)
+        serial.refresh_from_db()
+        self.assertEqual(serial.status, ProductSerial.Status.OUT)
 
     def test_product_with_no_ledger_rows_repairs_to_zero(self):
         self.product.quantity_on_hand = 7

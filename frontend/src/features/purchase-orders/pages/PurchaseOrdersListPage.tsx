@@ -88,7 +88,7 @@ export function PurchaseOrdersListPage() {
         {role === 'admin' && (
           <Link
             to="/purchase-orders/new"
-            className="h-10 rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            className="h-11 rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
           >
             New purchase order
           </Link>
@@ -101,7 +101,7 @@ export function PurchaseOrdersListPage() {
           <select
             value={status ?? ''}
             onChange={(event) => updateParam('status', event.currentTarget.value)}
-            className="h-10 min-w-44 rounded-md border border-slate-300 bg-white px-3 text-sm"
+            className="h-11 min-w-44 rounded-md border border-slate-300 bg-white px-3 text-sm"
           >
             <option value="">All statuses</option>
             {statuses.map((statusValue) => (
@@ -120,7 +120,7 @@ export function PurchaseOrdersListPage() {
             onChange={(event) =>
               updateParam('supplier', event.currentTarget.value)
             }
-            className="h-10 min-w-36 rounded-md border border-slate-300 bg-white px-3 text-sm"
+            className="h-11 min-w-36 rounded-md border border-slate-300 bg-white px-3 text-sm"
             placeholder="All suppliers"
           />
         </label>
@@ -142,6 +142,7 @@ export function PurchaseOrdersListPage() {
         }
         onSortChange={() => undefined}
         isLoading={purchaseOrders.isLoading}
+        onRetry={() => void purchaseOrders.refetch()}
         error={
           purchaseOrders.error
             ? 'Purchase orders could not be loaded.'

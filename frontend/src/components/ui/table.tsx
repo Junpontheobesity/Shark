@@ -55,7 +55,7 @@ export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
 export function TableHead({ className, ...props }: ComponentProps<'th'>) {
   return (
     <th
-      className={cn('h-10 px-3 text-left align-middle text-xs font-medium text-slate-600', className)}
+      className={cn('h-11 px-3 text-left align-middle text-xs font-medium text-slate-600', className)}
       {...props}
     />
   )

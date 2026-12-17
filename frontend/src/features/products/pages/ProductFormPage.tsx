@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { ErrorState, LoadingState } from '@/components/QueryState'
 import {
   InputField,
   NumberField,
@@ -45,6 +46,7 @@ export function ProductFormPage() {
       unit_cost: '',
       selling_price: '',
       reorder_level: 0,
+      tracks_serial: false,
       is_active: true,
     },
   })
@@ -59,6 +61,7 @@ export function ProductFormPage() {
       unit_cost: product.data.unit_cost,
       selling_price: product.data.selling_price,
       reorder_level: product.data.reorder_level,
+      tracks_serial: product.data.tracks_serial === 1,
       is_active: product.data.is_active,
     })
   }, [form, isEdit, product.data])
@@ -79,6 +82,7 @@ export function ProductFormPage() {
       unit_cost: values.unit_cost,
       selling_price: values.selling_price,
       reorder_level: values.reorder_level,
+      tracks_serial: values.tracks_serial ? 1 : 0,
       is_active: values.is_active,
     }
 
@@ -108,8 +112,19 @@ export function ProductFormPage() {
 
   if (isEdit && product.isLoading) {
     return (
-      <section role="status" className="text-sm text-slate-600">
-        Loading product...
+      <section>
+        <LoadingState label="Loading product..." />
+      </section>
+    )
+  }
+
+  if (isEdit && product.error) {
+    return (
+      <section>
+        <ErrorState
+          message="The product could not be loaded."
+          onRetry={() => void product.refetch()}
+        />
       </section>
     )
   }
@@ -177,6 +192,17 @@ export function ProductFormPage() {
           <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-slate-700">
             <input
               type="checkbox"
+              checked={form.watch('tracks_serial')}
+              onChange={(event) =>
+                form.setValue('tracks_serial', event.currentTarget.checked)
+              }
+              disabled={createProduct.isPending || updateProduct.isPending}
+            />
+            Track serial numbers
+          </label>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-slate-700">
+            <input
+              type="checkbox"
               checked={form.watch('is_active')}
               onChange={(event) =>
                 form.setValue('is_active', event.currentTarget.checked)
@@ -190,14 +216,14 @@ export function ProductFormPage() {
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="h-10 rounded-md border border-slate-300 px-4 text-sm text-slate-700 hover:bg-slate-100"
+            className="h-11 rounded-md border border-slate-300 px-4 text-sm text-slate-700 hover:bg-slate-100"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={createProduct.isPending || updateProduct.isPending}
-            className="h-10 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            className="h-11 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
           >
             {isEdit ? 'Save changes' : 'Create product'}
           </button>

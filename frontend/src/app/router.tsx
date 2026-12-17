@@ -16,6 +16,7 @@ import { PurchaseOrderReceivePage } from '@/features/purchase-orders/pages/Purch
 import { IssueStockPage } from '@/features/stock/pages/IssueStockPage'
 import { StockHistoryPage } from '@/features/stock/pages/StockHistoryPage'
 import { StockDocumentDetailPage } from '@/features/stock/pages/StockDocumentDetailPage'
+import { ReportsPage } from '@/features/reports/pages/ReportsPage'
 import { AdminRoute, ProtectedRoute, RootRedirect } from './routeGuards'
 
 export const appRoutes: RouteObject[] = [
@@ -109,6 +110,10 @@ export const appRoutes: RouteObject[] = [
           {
             path: '/stock/documents/:id',
             element: <StockDocumentDetailPage />,
+          },
+          {
+            path: '/reports',
+            element: <ReportsPage />,
           },
           {
             path: '/users',

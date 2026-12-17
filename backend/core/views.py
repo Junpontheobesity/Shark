@@ -1,6 +1,7 @@
 import logging
 
 from django.db import connection
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -19,6 +20,17 @@ class HealthSerializer(serializers.Serializer):
 class HealthView(APIView):
     permission_classes = (IsActiveUser,)
     serializer_class = HealthSerializer
+
+    @extend_schema(
+        summary="Check API and database health",
+        description="Permissions: authenticated active user.",
+        responses={
+            200: HealthSerializer,
+            401: OpenApiResponse(description="not_authenticated."),
+            403: OpenApiResponse(description="permission_denied."),
+            500: OpenApiResponse(description="unexpected_error."),
+        },
+    )
 
     def get(self, request):
         try:

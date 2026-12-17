@@ -85,7 +85,7 @@ export function SuppliersPage() {
           <button
             type="button"
             onClick={openCreate}
-            className="h-10 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800"
+            className="h-11 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800"
           >
             New
           </button>
@@ -102,6 +102,7 @@ export function SuppliersPage() {
         onPageChange={() => undefined}
         onSortChange={() => undefined}
         isLoading={suppliers.isLoading}
+        onRetry={() => void suppliers.refetch()}
         error={suppliers.error ? 'Suppliers could not be loaded.' : undefined}
         emptyMessage="No suppliers found."
       />

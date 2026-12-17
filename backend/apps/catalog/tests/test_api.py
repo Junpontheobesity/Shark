@@ -5,6 +5,11 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import User
 from apps.catalog.models import Category, Product
+from apps.inventory.models import (
+    ProductSerial,
+    StockDocument,
+    StockTransaction,
+)
 
 
 class CatalogApiTests(TestCase):
@@ -177,6 +182,26 @@ class CatalogApiTests(TestCase):
         self.assertEqual(product_response.status_code, 201)
         self.assertEqual(product_response.data["sku"], "CAM-001")
         self.assertEqual(product_response.data["quantity_on_hand"], 0)
+        self.assertEqual(product_response.data["tracks_serial"], 0)
+
+        update_response = self.client.patch(
+            f"/api/v1/products/{product_response.data['id']}/",
+            {"tracks_serial": 1},
+            format="json",
+        )
+        self.assertEqual(update_response.status_code, 200)
+        self.assertEqual(update_response.data["tracks_serial"], 1)
+
+    def test_tracks_serial_rejects_values_outside_zero_and_one(self):
+        self.authenticate(self.admin)
+
+        response = self.client.patch(
+            f"/api/v1/products/{self.normal_product.id}/",
+            {"tracks_serial": 2},
+            format="json",
+        )
+
+        self.assert_error(response, 400, "validation_error")
 
     def test_admin_can_deactivate_product_without_deleting_row(self):
         self.authenticate(self.admin)
@@ -292,3 +317,62 @@ class CatalogApiTests(TestCase):
 
         self.assertIn(category_response.status_code, (404, 405))
         self.assertIn(product_response.status_code, (404, 405))
+
+    def test_product_serials_endpoint_returns_rows_to_admin_and_storekeeper(self):
+        self.normal_product.tracks_serial = 1
+        self.normal_product.save(update_fields=["tracks_serial", "updated_at"])
+        document = StockDocument.objects.create(
+            doc_number="SER-ENDPOINT-001",
+            doc_type=StockDocument.DocumentType.ISSUE,
+            reason_code=StockDocument.ReasonCode.INTERNAL_USE,
+            request_key="serial-endpoint-request",
+            created_by=self.admin,
+        )
+        transaction = StockTransaction.objects.create(
+            doc=document,
+            product=self.normal_product,
+            quantity_change=2,
+            balance_after=2,
+            unit_cost="300.00",
+        )
+        ProductSerial.objects.create(
+            product=self.normal_product,
+            serial_number="SER-B",
+            status=ProductSerial.Status.IN_STOCK,
+            in_txn=transaction,
+        )
+        ProductSerial.objects.create(
+            product=self.normal_product,
+            serial_number="SER-A",
+            status=ProductSerial.Status.IN_STOCK,
+            in_txn=transaction,
+        )
+
+        for user in (self.admin, self.keeper):
+            self.authenticate(user)
+            response = self.client.get(
+                f"/api/v1/products/{self.normal_product.id}/serials/"
+            )
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                [row["serial_number"] for row in response.data],
+                ["SER-A", "SER-B"],
+            )
+            self.assertEqual(response.data[0]["status"], "IN_STOCK")
+            self.assertEqual(response.data[0]["in_txn"], transaction.id)
+            self.assertIsNone(response.data[0]["out_txn"])
+
+    def test_product_serials_endpoint_returns_empty_list_and_not_found(self):
+        self.authenticate(self.keeper)
+
+        empty_response = self.client.get(
+            f"/api/v1/products/{self.normal_product.id}/serials/"
+        )
+        missing_response = self.client.get(
+            "/api/v1/products/99999999/serials/"
+        )
+
+        self.assertEqual(empty_response.status_code, 200)
+        self.assertEqual(empty_response.data, [])
+        self.assertEqual(missing_response.status_code, 404)

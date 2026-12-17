@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { ErrorState, LoadingState, EmptyState } from '@/components/QueryState'
 import { StatusBadge } from '@/components/StatusBadge'
 import { ApiError } from '@/types/auth'
 import { useAuth } from '@/features/auth/useAuth'
@@ -57,16 +58,17 @@ export function PurchaseOrderDetailPage() {
 
   if (purchaseOrder.isLoading) {
     return (
-      <section role="status" className="text-sm text-slate-600">
-        Loading purchase order...
-      </section>
+      <section><LoadingState label="Loading purchase order..." /></section>
     )
   }
 
   if (purchaseOrder.error || !purchaseOrder.data) {
     return (
-      <section role="alert" className="text-sm text-red-700">
-        The purchase order could not be loaded.
+      <section>
+        <ErrorState
+          message="The purchase order could not be loaded."
+          onRetry={() => void purchaseOrder.refetch()}
+        />
       </section>
     )
   }
@@ -91,7 +93,7 @@ export function PurchaseOrderDetailPage() {
             po.status === 'PARTIALLY_RECEIVED') && (
             <Link
               to={`/purchase-orders/${po.id}/receive`}
-              className="h-10 rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+              className="h-11 rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
             >
               Receive
             </Link>
@@ -101,7 +103,7 @@ export function PurchaseOrderDetailPage() {
             {isDraft && (
               <Link
                 to={`/purchase-orders/${po.id}/edit`}
-                className="h-10 rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                className="h-11 rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
               >
                 Edit purchase order
               </Link>
@@ -111,7 +113,7 @@ export function PurchaseOrderDetailPage() {
                 type="button"
                 onClick={() => setMarkDialogOpen(true)}
                 disabled={pending}
-                className="h-10 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                className="h-11 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
               >
                 Mark ordered
               </button>
@@ -122,7 +124,7 @@ export function PurchaseOrderDetailPage() {
                 aria-label="Cancel purchase order"
                 onClick={() => setCancelDialogOpen(true)}
                 disabled={pending}
-                className="h-10 rounded-md border border-red-300 px-4 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                className="h-11 rounded-md border border-red-300 px-4 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -196,17 +198,14 @@ export function PurchaseOrderDetailPage() {
           Receipts
         </h2>
         {receipts.isLoading ? (
-          <p role="status" className="px-4 py-4 text-sm text-slate-600">
-            Loading receipts...
-          </p>
+          <LoadingState label="Loading receipts..." />
         ) : receipts.error ? (
-          <p role="alert" className="px-4 py-4 text-sm text-red-700">
-            Receipts could not be loaded.
-          </p>
+          <ErrorState
+            message="Receipts could not be loaded."
+            onRetry={() => void receipts.refetch()}
+          />
         ) : !receipts.data || receipts.data.results.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-slate-600">
-            No receipts recorded.
-          </p>
+          <EmptyState message="No receipts recorded." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">

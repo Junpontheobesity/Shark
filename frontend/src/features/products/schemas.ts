@@ -27,6 +27,7 @@ export const productSchema = z.object({
     .number()
     .int()
     .nonnegative('Reorder level must be non-negative'),
+  tracks_serial: z.boolean(),
   is_active: z.boolean(),
 })
 

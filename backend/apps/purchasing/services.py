@@ -28,13 +28,13 @@ def create_po(
             {"expected_date": ["Expected date cannot be before order date."]}
         )
 
-    supplier = (
+    suppliers = list(
         Supplier.objects.select_for_update()
         .filter(id=supplier_id, is_active=True)
-        .first()
     )
-    if supplier is None:
+    if not suppliers:
         raise ValidationError({"supplier": ["Active supplier not found."]})
+    supplier = suppliers[0]
 
     product_ids = []
     for line in lines:

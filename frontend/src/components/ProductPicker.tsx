@@ -15,6 +15,7 @@ import {
 import type { Product } from '@/types/product'
 
 interface ProductPickerProps {
+  id?: string
   products: Product[]
   value: Product | null
   search: string
@@ -24,9 +25,11 @@ interface ProductPickerProps {
   error?: Error | null
   placeholder?: string
   disabled?: boolean
+  ariaLabel?: string
 }
 
 export function ProductPicker({
+  id,
   products,
   value,
   search,
@@ -36,6 +39,7 @@ export function ProductPicker({
   error = null,
   placeholder = 'Select a product',
   disabled = false,
+  ariaLabel = 'Select product',
 }: ProductPickerProps) {
   const [open, setOpen] = useState(false)
 
@@ -44,9 +48,10 @@ export function ProductPicker({
       <PopoverTrigger asChild>
         <Button
           type="button"
+          id={id}
           variant="outline"
           role="combobox"
-          aria-label="Select product"
+          aria-label={ariaLabel}
           aria-haspopup="listbox"
           aria-expanded={open}
           disabled={disabled}
