@@ -13,6 +13,7 @@ from .serializers import (
     IssueRequestSerializer,
     ReceiptRequestSerializer,
     StockDocumentDetailSerializer,
+    StockDocumentFilterSerializer,
     StockDocumentHeaderSerializer,
     StockTransactionFilterSerializer,
     StockTransactionSerializer,
@@ -77,6 +78,12 @@ class StockDocumentListView(generics.ListAPIView):
     serializer_class = StockDocumentHeaderSerializer
 
     def get_queryset(self):
+        filter_serializer = StockDocumentFilterSerializer(
+            data=self.request.query_params
+        )
+        filter_serializer.is_valid(raise_exception=True)
+        filters = filter_serializer.validated_data
+
         queryset = (
             StockDocument.objects.select_related("po", "created_by")
             .order_by("-created_at", "-id")
@@ -93,6 +100,20 @@ class StockDocumentListView(generics.ListAPIView):
                 queryset = queryset.filter(doc_type=doc_type)
             else:
                 queryset = queryset.none()
+        if "type" in filters:
+            queryset = queryset.filter(doc_type=filters["type"])
+        if "product" in filters:
+            queryset = queryset.filter(
+                transactions__product=filters["product"]
+            ).distinct()
+        if "date_from" in filters:
+            queryset = queryset.filter(
+                created_at__date__gte=filters["date_from"]
+            )
+        if "date_to" in filters:
+            queryset = queryset.filter(
+                created_at__date__lte=filters["date_to"]
+            )
         return queryset
 
 

@@ -116,6 +116,28 @@ class StockTransactionFilterSerializer(serializers.Serializer):
         return attrs
 
 
+class StockDocumentFilterSerializer(serializers.Serializer):
+    product = serializers.PrimaryKeyRelatedField(
+        queryset=Product.objects.all(),
+        required=False,
+    )
+    type = serializers.ChoiceField(
+        choices=StockDocument.DocumentType.choices,
+        required=False,
+    )
+    date_from = serializers.DateField(required=False)
+    date_to = serializers.DateField(required=False)
+
+    def validate(self, attrs):
+        date_from = attrs.get("date_from")
+        date_to = attrs.get("date_to")
+        if date_from is not None and date_to is not None and date_from > date_to:
+            raise serializers.ValidationError(
+                {"date_to": ["Must be on or after date_from."]}
+            )
+        return attrs
+
+
 class StockTransactionSerializer(serializers.ModelSerializer):
     doc_type = serializers.CharField(source="doc.doc_type", read_only=True)
 

@@ -220,6 +220,72 @@ class StockApiTests(TestCase):
         self.assertEqual(detail_response.data["id"], self.seed_document.id)
         self.assertEqual(len(detail_response.data["transactions"]), 1)
 
+    def test_document_list_filters_by_product_type_and_inclusive_dates(self):
+        self.authenticate(self.admin)
+        issue_stock(
+            actor=self.admin,
+            request_key="stock-api-document-filter-issue",
+            reason_code=StockDocument.ReasonCode.INTERNAL_USE,
+            lines=[{"product": self.product, "quantity": 1}],
+        )
+        created_date = self.seed_document.created_at.date().isoformat()
+
+        receipt_response = self.client.get(
+            "/api/v1/stock/documents/",
+            {
+                "product": self.product.id,
+                "type": "RECEIPT",
+                "date_from": created_date,
+                "date_to": created_date,
+            },
+        )
+        issue_response = self.client.get(
+            "/api/v1/stock/documents/",
+            {"product": self.product.id, "type": "ISSUE"},
+        )
+
+        self.assertEqual(receipt_response.status_code, 200)
+        self.assertTrue(
+            all(
+                document["doc_type"] == "RECEIPT"
+                for document in receipt_response.data["results"]
+            )
+        )
+        self.assertTrue(
+            any(
+                document["id"] == self.seed_document.id
+                for document in receipt_response.data["results"]
+            )
+        )
+        self.assertEqual(issue_response.status_code, 200)
+        self.assertTrue(
+            all(
+                document["doc_type"] == "ISSUE"
+                for document in issue_response.data["results"]
+            )
+        )
+
+    def test_document_list_filter_rejects_invalid_values_and_reversed_range(self):
+        self.authenticate(self.admin)
+
+        invalid_responses = (
+            self.client.get(
+                "/api/v1/stock/documents/",
+                {"product": "not-an-id"},
+            ),
+            self.client.get(
+                "/api/v1/stock/documents/",
+                {"type": "UNKNOWN"},
+            ),
+            self.client.get(
+                "/api/v1/stock/documents/",
+                {"date_from": "2026-02-02", "date_to": "2026-02-01"},
+            ),
+        )
+
+        for response in invalid_responses:
+            self.assert_error(response, 400, "validation_error")
+
     def test_transactions_endpoint_filters_by_product_type_dates_and_user(self):
         self.authenticate(self.admin)
         other_po, other_item = self.create_po(self.other_product, 5)
