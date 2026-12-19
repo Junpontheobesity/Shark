@@ -126,7 +126,8 @@ describe('DashboardPage', () => {
     })
     renderPage('admin')
 
-    expect(screen.getByRole('status', { name: 'Loading summary' })).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'Loading summary' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('status')).toHaveLength(4)
     expect(screen.getByRole('button', { name: '30 days' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Receive stock' })).toBeInTheDocument()
   })

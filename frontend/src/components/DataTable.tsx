@@ -9,6 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { SkeletonLines } from '@/components/ui/xevrion-loader-set'
 
 export interface DataTableColumn<T> {
   id: string
@@ -114,8 +115,20 @@ export function DataTable<T>({
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={Math.max(columns.length, 1)} role="status" aria-busy="true">
-                  <div className="animate-pulse py-4 text-slate-600">Loading results...</div>
+                <TableCell
+                  colSpan={Math.max(columns.length, 1)}
+                  className="py-6"
+                  role="status"
+                  aria-label="Loading results"
+                  aria-busy="true"
+                >
+                  <SkeletonLines
+                    label="Loading results"
+                    title="Loading results"
+                    detail=""
+                    className="mx-auto w-32"
+                    decorative
+                  />
                 </TableCell>
               </TableRow>
             ) : failed ? (

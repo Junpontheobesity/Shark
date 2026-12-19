@@ -11,6 +11,7 @@ import { useRequestKey } from '@/features/stock/useRequestKey'
 import { usePurchaseOrder } from '../hooks'
 import { createReceiveSchema } from '../schemas'
 import type { PurchaseOrderLine, PurchaseOrderStatus } from '../types'
+import { Spinner } from '@/components/ui/xevrion-loader-set'
 
 interface ReceiveLineFormValue {
   quantity: string
@@ -252,9 +253,16 @@ function ReceiveForm({
         <button
           type="submit"
           disabled={receivePending || submitting}
-          className="h-11 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          aria-busy={receivePending || submitting || undefined}
+          aria-label={receivePending || submitting ? 'Receiving stock...' : 'Receive stock'}
+          className="h-11 w-44 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
         >
-          {receivePending || submitting ? 'Receiving stock...' : 'Receive stock'}
+          {receivePending || submitting ? (
+            <span className="inline-flex items-center gap-2" role="status" aria-label="Receiving stock...">
+              <Spinner decorative className="size-4 text-white" />
+              <span>Receiving stock...</span>
+            </span>
+          ) : 'Receive stock'}
         </button>
       </form>
     </section>

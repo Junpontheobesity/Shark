@@ -13,18 +13,18 @@ interface BadgeProps extends ComponentProps<'span'> {
 }
 
 const variants: Record<BadgeVariant, string> = {
-  default: 'border-transparent bg-slate-200 text-slate-800',
-  success: 'border-transparent bg-emerald-100 text-emerald-800',
-  warning: 'border-transparent bg-amber-100 text-amber-900',
-  destructive: 'border-transparent bg-red-100 text-red-800',
-  outline: 'border-slate-300 text-slate-700',
+  default: 'border-transparent bg-slate-200 text-foreground',
+  success: 'border-transparent bg-emerald-100 text-success',
+  warning: 'border-transparent bg-amber-100 text-warning',
+  destructive: 'border-transparent bg-red-100 text-destructive',
+  outline: 'border-border-strong bg-surface text-secondary',
 }
 
 export function Badge({ className, variant = 'default', ...props }: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium',
+        'inline-flex min-h-5 items-center rounded-md border px-2 py-0.5 text-xs font-medium leading-4',
         variants[variant],
         className,
       )}

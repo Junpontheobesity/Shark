@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { CatalogImageField } from './CatalogImageField'
@@ -56,5 +57,60 @@ describe('CatalogImageField', () => {
 
     expect(onChange).not.toHaveBeenCalled()
     expect(screen.getByText('Choose a JPEG, PNG, or WebP image.')).toBeTruthy()
+  })
+
+  it('uses a selected local image instead of an existing preview', () => {
+    const createObjectUrlDescriptor =
+      Object.getOwnPropertyDescriptor(URL, 'createObjectURL')
+    const revokeObjectUrlDescriptor =
+      Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL')
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: vi.fn(() => 'blob:selected-image'),
+    })
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: vi.fn(),
+    })
+    const image = new File([new Uint8Array([137, 80, 78, 71])], 'selected.png', {
+      type: 'image/png',
+    })
+
+    function Harness() {
+      const [value, setValue] = useState<File | null>(null)
+      return (
+        <CatalogImageField
+          existingName="existing.png"
+          value={value}
+          clearImage={false}
+          onChange={setValue}
+          onClear={vi.fn()}
+        />
+      )
+    }
+
+    render(
+      <Harness />,
+    )
+
+    fireEvent.change(screen.getByLabelText('Catalog image'), {
+      target: { files: [image] },
+    })
+
+    expect(screen.getByRole('img', { name: 'selected.png' })).toHaveAttribute(
+      'src',
+      'blob:selected-image',
+    )
+
+    if (createObjectUrlDescriptor) {
+      Object.defineProperty(URL, 'createObjectURL', createObjectUrlDescriptor)
+    } else {
+      delete (URL as { createObjectURL?: unknown }).createObjectURL
+    }
+    if (revokeObjectUrlDescriptor) {
+      Object.defineProperty(URL, 'revokeObjectURL', revokeObjectUrlDescriptor)
+    } else {
+      delete (URL as { revokeObjectURL?: unknown }).revokeObjectURL
+    }
   })
 })

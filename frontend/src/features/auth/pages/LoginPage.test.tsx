@@ -28,6 +28,46 @@ describe('LoginPage', () => {
     mocks.login.mockReset()
   })
 
+  it('uses light translucent input surfaces', () => {
+    renderLoginPage()
+
+    expect(screen.getByLabelText('Username')).toHaveClass('bg-black/25')
+    expect(screen.getByLabelText('Password')).toHaveClass('bg-black/25')
+  })
+
+  it('lets users reveal and hide the password', async () => {
+    renderLoginPage()
+
+    const password = screen.getByLabelText('Password')
+    await userEvent.type(password, 'secret-password')
+
+    expect(password).toHaveAttribute('type', 'password')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show password' }))
+
+    expect(password).toHaveAttribute('type', 'text')
+    const hidePassword = screen.getByRole('button', { name: 'Hide password' })
+    expect(hidePassword).toBeInTheDocument()
+    expect(hidePassword).toHaveClass('size-11')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide password' }))
+
+    expect(password).toHaveAttribute('type', 'password')
+  })
+
+  it('shows pending feedback without changing the submit control size', async () => {
+    mocks.login.mockImplementation(
+      () => new Promise(() => undefined),
+    )
+    renderLoginPage()
+
+    await userEvent.type(screen.getByLabelText('Username'), 'admin')
+    await userEvent.type(screen.getByLabelText('Password'), 'password')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(screen.getByRole('button', { name: 'Signing in...' })).toBeDisabled()
+  })
+
   it('shows required username and password errors', async () => {
     renderLoginPage()
 

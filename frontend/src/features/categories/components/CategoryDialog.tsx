@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { ApiError } from '@/types/auth'
 import type { Category } from '@/types/category'
@@ -14,6 +14,7 @@ import { InputField, TextareaField } from '@/components/FormField'
 import { useCreateCategory, useUpdateCategory } from '../hooks'
 import { categorySchema, type CategoryFormValues } from '../schemas'
 import { CatalogImageField } from '@/components/CatalogImageField'
+import { Spinner } from '@/components/ui/xevrion-loader-set'
 
 interface CategoryDialogProps {
   open: boolean
@@ -33,6 +34,8 @@ export function CategoryDialog({
     resolver: zodResolver(categorySchema),
     defaultValues: { name: '', description: '', image: null, clear_image: false },
   })
+  const image = useWatch({ control: form.control, name: 'image' })
+  const clearImage = useWatch({ control: form.control, name: 'clear_image' })
 
   useEffect(() => {
     if (open) {
@@ -113,8 +116,8 @@ export function CategoryDialog({
           <CatalogImageField
             existingUrl={category?.image_url}
             existingName={category?.image_name}
-            value={form.watch('image') ?? null}
-            clearImage={form.watch('clear_image') ?? false}
+            value={image ?? null}
+            clearImage={clearImage ?? false}
             onChange={(image) => form.setValue('image', image)}
             onClear={(clear) => form.setValue('clear_image', clear)}
             disabled={pending}
@@ -130,9 +133,16 @@ export function CategoryDialog({
             <button
               type="submit"
               disabled={pending}
-              className="h-11 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              aria-busy={pending || undefined}
+              aria-label={pending ? (isEdit ? 'Saving changes...' : 'Creating category...') : (isEdit ? 'Save changes' : 'Create category')}
+              className="h-11 w-40 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
-              {isEdit ? 'Save changes' : 'Create category'}
+              {pending ? (
+                <span className="inline-flex items-center gap-2" role="status" aria-label={isEdit ? 'Saving changes...' : 'Creating category...'}>
+                  <Spinner decorative className="size-4 text-white" />
+                  <span>{isEdit ? 'Saving changes...' : 'Creating category...'}</span>
+                </span>
+              ) : (isEdit ? 'Save changes' : 'Create category')}
             </button>
           </div>
         </form>

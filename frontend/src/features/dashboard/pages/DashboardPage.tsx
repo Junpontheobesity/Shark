@@ -28,17 +28,6 @@ export function DashboardPage() {
     <section className="space-y-6">
       <h1 className="text-2xl font-semibold">Dashboard</h1>
 
-      {summary.isLoading && (
-        <div
-          role="status"
-          aria-label="Loading summary"
-          aria-busy="true"
-          className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600"
-        >
-          Loading dashboard summary...
-        </div>
-      )}
-
       {summary.isError && (
         <div
           role="alert"

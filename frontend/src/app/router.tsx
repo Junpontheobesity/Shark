@@ -1,23 +1,26 @@
 import { type RouteObject } from 'react-router-dom'
-import { LoginPage } from '@/features/auth/pages/LoginPage'
-import { DashboardPage } from '@/features/dashboard/pages/DashboardPage'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { AppLayout } from '@/layouts/AppLayout'
-import { UsersPage } from '@/features/users/pages/UsersPage'
-import { ProductsListPage } from '@/features/products/pages/ProductsListPage'
-import { ProductDetailPage } from '@/features/products/pages/ProductDetailPage'
-import { ProductFormPage } from '@/features/products/pages/ProductFormPage'
-import { CategoriesPage } from '@/features/categories/pages/CategoriesPage'
-import { SuppliersPage } from '@/features/suppliers/pages/SuppliersPage'
-import { PurchaseOrdersListPage } from '@/features/purchase-orders/pages/PurchaseOrdersListPage'
-import { PurchaseOrderDetailPage } from '@/features/purchase-orders/pages/PurchaseOrderDetailPage'
-import { PurchaseOrderFormPage } from '@/features/purchase-orders/pages/PurchaseOrderFormPage'
-import { PurchaseOrderReceivePage } from '@/features/purchase-orders/pages/PurchaseOrderReceivePage'
-import { IssueStockPage } from '@/features/stock/pages/IssueStockPage'
-import { StockHistoryPage } from '@/features/stock/pages/StockHistoryPage'
-import { StockDocumentDetailPage } from '@/features/stock/pages/StockDocumentDetailPage'
-import { ReportsPage } from '@/features/reports/pages/ReportsPage'
+import { LazyRoute } from '@/components/LazyRoute'
 import { AdminRoute, ProtectedRoute, RootRedirect } from './routeGuards'
+import {
+  CategoriesPage,
+  DashboardPage,
+  IssueStockPage,
+  LoginPage,
+  ProductDetailPage,
+  ProductFormPage,
+  ProductsListPage,
+  PurchaseOrderDetailPage,
+  PurchaseOrderFormPage,
+  PurchaseOrderReceivePage,
+  PurchaseOrdersListPage,
+  ReportsPage,
+  StockDocumentDetailPage,
+  StockHistoryPage,
+  SuppliersPage,
+  UsersPage,
+} from './lazyRoutes'
 
 export const appRoutes: RouteObject[] = [
   {
@@ -25,7 +28,7 @@ export const appRoutes: RouteObject[] = [
     children: [
       {
         path: '/login',
-        element: <LoginPage />,
+        element: <LazyRoute component={LoginPage} />,
       },
     ],
   },
@@ -37,21 +40,21 @@ export const appRoutes: RouteObject[] = [
         children: [
           {
             path: '/dashboard',
-            element: <DashboardPage />,
+            element: <LazyRoute component={DashboardPage} />,
           },
           {
             path: '/products',
-            element: <ProductsListPage />,
+            element: <LazyRoute component={ProductsListPage} />,
           },
           {
             path: '/products/:id',
-            element: <ProductDetailPage />,
+            element: <LazyRoute component={ProductDetailPage} />,
           },
           {
             path: '/products/new',
             element: (
               <AdminRoute>
-                <ProductFormPage />
+                <LazyRoute component={ProductFormPage} />
               </AdminRoute>
             ),
           },
@@ -59,27 +62,27 @@ export const appRoutes: RouteObject[] = [
             path: '/products/:id/edit',
             element: (
               <AdminRoute>
-                <ProductFormPage />
+                <LazyRoute component={ProductFormPage} />
               </AdminRoute>
             ),
           },
           {
             path: '/categories',
-            element: <CategoriesPage />,
+            element: <LazyRoute component={CategoriesPage} />,
           },
           {
             path: '/suppliers',
-            element: <SuppliersPage />,
+            element: <LazyRoute component={SuppliersPage} />,
           },
           {
             path: '/purchase-orders',
-            element: <PurchaseOrdersListPage />,
+            element: <LazyRoute component={PurchaseOrdersListPage} />,
           },
           {
             path: '/purchase-orders/new',
             element: (
               <AdminRoute>
-                <PurchaseOrderFormPage />
+                <LazyRoute component={PurchaseOrderFormPage} />
               </AdminRoute>
             ),
           },
@@ -87,39 +90,39 @@ export const appRoutes: RouteObject[] = [
             path: '/purchase-orders/:id/edit',
             element: (
               <AdminRoute>
-                <PurchaseOrderFormPage />
+                <LazyRoute component={PurchaseOrderFormPage} />
               </AdminRoute>
             ),
           },
           {
             path: '/purchase-orders/:id/receive',
-            element: <PurchaseOrderReceivePage />,
+            element: <LazyRoute component={PurchaseOrderReceivePage} />,
           },
           {
             path: '/purchase-orders/:id',
-            element: <PurchaseOrderDetailPage />,
+            element: <LazyRoute component={PurchaseOrderDetailPage} />,
           },
           {
             path: '/stock/issue',
-            element: <IssueStockPage />,
+            element: <LazyRoute component={IssueStockPage} />,
           },
           {
             path: '/stock/history',
-            element: <StockHistoryPage />,
+            element: <LazyRoute component={StockHistoryPage} />,
           },
           {
             path: '/stock/documents/:id',
-            element: <StockDocumentDetailPage />,
+            element: <LazyRoute component={StockDocumentDetailPage} />,
           },
           {
             path: '/reports',
-            element: <ReportsPage />,
+            element: <LazyRoute component={ReportsPage} />,
           },
           {
             path: '/users',
             element: (
               <AdminRoute>
-                <UsersPage />
+                <LazyRoute component={UsersPage} />
               </AdminRoute>
             ),
           },

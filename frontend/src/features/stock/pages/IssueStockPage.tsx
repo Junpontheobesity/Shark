@@ -11,6 +11,7 @@ import { mapStockApiError } from '../errorMapper'
 import { useIssueStock } from '../hooks'
 import { issueStockSchema } from '../schemas'
 import { useRequestKey } from '../useRequestKey'
+import { Spinner } from '@/components/ui/xevrion-loader-set'
 
 interface IssueReasonFormValues {
   reason_code: string
@@ -196,9 +197,16 @@ export function IssueStockPage() {
         <button
           type="submit"
           disabled={issue.isPending || submitting}
-          className="h-11 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          aria-busy={issue.isPending || submitting || undefined}
+          aria-label={issue.isPending || submitting ? 'Issuing stock...' : 'Issue stock'}
+          className="h-11 w-36 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
         >
-          {issue.isPending || submitting ? 'Issuing stock...' : 'Issue stock'}
+          {issue.isPending || submitting ? (
+            <span className="inline-flex items-center gap-2" role="status" aria-label="Issuing stock...">
+              <Spinner decorative className="size-4 text-white" />
+              <span>Issuing stock...</span>
+            </span>
+          ) : 'Issue stock'}
         </button>
       </form>
     </section>

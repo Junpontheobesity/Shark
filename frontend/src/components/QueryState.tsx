@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { SkeletonLines } from '@/components/ui/xevrion-loader-set'
 
 interface LoadingStateProps {
   label: string
@@ -9,10 +10,17 @@ export function LoadingState({ label }: LoadingStateProps) {
   return (
     <div
       role="status"
+      aria-label={label}
       aria-busy="true"
-      className="rounded-md border border-slate-200 bg-white px-4 py-6 text-sm text-slate-600"
+      className="rounded-md border border-border bg-surface px-4 py-6 text-sm text-secondary"
     >
-      {label}
+      <SkeletonLines
+        label={label}
+        title={label}
+        detail=""
+        className="w-full max-w-80"
+        decorative
+      />
     </div>
   )
 }
@@ -33,7 +41,7 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-4 text-sm text-red-800"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/20 bg-red-50 px-4 py-4 text-sm text-destructive"
     >
       <span>{message}</span>
       {onRetry && (
@@ -53,8 +61,11 @@ interface EmptyStateProps {
 
 export function EmptyState({ message, action }: EmptyStateProps) {
   return (
-    <div role="status" className="py-10 text-center text-sm text-slate-600">
-      <p>{message}</p>
+    <div
+      role="status"
+      className="rounded-md border border-dashed border-border bg-surface px-4 py-10 text-center text-sm text-secondary"
+    >
+      <p className="font-medium text-foreground">{message}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
   )

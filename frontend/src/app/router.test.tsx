@@ -65,23 +65,23 @@ describe('app routes', () => {
     mocks.auth.isInitializing = false
   })
 
-  it('renders the login placeholder at /login', () => {
+  it('renders the login placeholder at /login', async () => {
     const router = createMemoryRouter(appRoutes, { initialEntries: ['/login'] })
 
     render(<RouterProvider router={router} />)
 
-    expect(screen.getByRole('heading', { name: 'Login' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
   })
 
-  it('redirects unauthenticated users away from /dashboard', () => {
+  it('redirects unauthenticated users away from /dashboard', async () => {
     const router = createMemoryRouter(appRoutes, { initialEntries: ['/dashboard'] })
 
     render(<RouterProvider router={router} />)
 
-    expect(screen.getByRole('heading', { name: 'Login' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
   })
 
-  it('renders /dashboard for an authenticated storekeeper', () => {
+  it('renders /dashboard for an authenticated storekeeper', async () => {
     mocks.auth.user = { role: 'storekeeper' }
     mocks.auth.role = 'storekeeper'
     mocks.auth.isAuthenticated = true
@@ -89,10 +89,10 @@ describe('app routes', () => {
 
     render(<RouterProvider router={router} />)
 
-    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
   })
 
-  it('renders /reports for both authenticated roles', () => {
+  it('renders /reports for both authenticated roles', async () => {
     for (const role of ['admin', 'storekeeper'] as const) {
       mocks.auth.user = { role }
       mocks.auth.role = role
@@ -100,7 +100,7 @@ describe('app routes', () => {
       const router = createMemoryRouter(appRoutes, { initialEntries: ['/reports'] })
       const view = render(<RouterProvider router={router} />)
 
-      expect(screen.getByRole('heading', { name: 'Reports' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'Reports' })).toBeInTheDocument()
       view.unmount()
     }
   })
@@ -116,7 +116,7 @@ describe('app routes', () => {
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
   })
 
-  it('renders /users for an admin', () => {
+  it('renders /users for an admin', async () => {
     mocks.auth.user = { role: 'admin' }
     mocks.auth.role = 'admin'
     mocks.auth.isAuthenticated = true
@@ -124,7 +124,7 @@ describe('app routes', () => {
 
     render(<RouterProvider router={router} />)
 
-    expect(screen.getByRole('heading', { name: 'Users' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Users' })).toBeInTheDocument()
   })
 
   it('redirects a storekeeper away from product create and edit routes', () => {

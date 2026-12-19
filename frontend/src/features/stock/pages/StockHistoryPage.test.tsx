@@ -100,6 +100,8 @@ describe('StockHistoryPage', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByRole('status')).toHaveTextContent('Loading results...')
+    expect(
+      screen.getByRole('status', { name: 'Loading results' }),
+    ).toBeInTheDocument()
   })
 })

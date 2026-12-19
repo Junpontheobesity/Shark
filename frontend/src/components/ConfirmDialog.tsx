@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Spinner } from '@/components/ui/xevrion-loader-set'
 
 interface ConfirmDialogProps {
   open: boolean
@@ -48,8 +49,22 @@ export function ConfirmDialog({
             variant={destructive ? 'destructive' : 'default'}
             onClick={onConfirm}
             disabled={confirmDisabled}
+            aria-busy={confirmDisabled || undefined}
+            aria-label={confirmDisabled ? `${confirmLabel} in progress` : undefined}
+            className="w-full sm:w-44"
           >
-            {confirmLabel}
+            {confirmDisabled ? (
+              <span
+                role="status"
+                aria-label={`${confirmLabel} in progress`}
+                className="inline-flex items-center gap-2"
+              >
+                <Spinner decorative className="size-4 text-white" />
+                <span>{confirmLabel}</span>
+              </span>
+            ) : (
+              confirmLabel
+            )}
           </Button>
         </div>
       </DialogContent>

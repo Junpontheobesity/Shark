@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { ApiError } from '@/types/auth'
 import type { Supplier } from '@/types/supplier'
@@ -14,6 +14,7 @@ import { InputField, TextareaField } from '@/components/FormField'
 import { useCreateSupplier, useUpdateSupplier } from '../hooks'
 import { supplierSchema, type SupplierFormValues } from '../schemas'
 import { CatalogImageField } from '@/components/CatalogImageField'
+import { Spinner } from '@/components/ui/xevrion-loader-set'
 
 interface SupplierDialogProps {
   open: boolean
@@ -42,6 +43,9 @@ export function SupplierDialog({
       clear_image: false,
     },
   })
+  const image = useWatch({ control: form.control, name: 'image' })
+  const clearImage = useWatch({ control: form.control, name: 'clear_image' })
+  const isActive = useWatch({ control: form.control, name: 'is_active' })
 
   useEffect(() => {
     if (open) {
@@ -161,8 +165,8 @@ export function SupplierDialog({
           <CatalogImageField
             existingUrl={supplier?.image_url}
             existingName={supplier?.image_name}
-            value={form.watch('image') ?? null}
-            clearImage={form.watch('clear_image') ?? false}
+            value={image ?? null}
+            clearImage={clearImage ?? false}
             onChange={(image) => form.setValue('image', image)}
             onClear={(clear) => form.setValue('clear_image', clear)}
             disabled={pending}
@@ -170,7 +174,7 @@ export function SupplierDialog({
           <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
             <input
               type="checkbox"
-              checked={form.watch('is_active')}
+              checked={isActive ?? true}
               onChange={(event) =>
                 form.setValue('is_active', event.currentTarget.checked)
               }
@@ -189,9 +193,16 @@ export function SupplierDialog({
             <button
               type="submit"
               disabled={pending}
-              className="h-11 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              aria-busy={pending || undefined}
+              aria-label={pending ? (isEdit ? 'Saving changes...' : 'Creating supplier...') : (isEdit ? 'Save changes' : 'Create supplier')}
+              className="h-11 w-40 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
-              {isEdit ? 'Save changes' : 'Create supplier'}
+              {pending ? (
+                <span className="inline-flex items-center gap-2" role="status" aria-label={isEdit ? 'Saving changes...' : 'Creating supplier...'}>
+                  <Spinner decorative className="size-4 text-white" />
+                  <span>{isEdit ? 'Saving changes...' : 'Creating supplier...'}</span>
+                </span>
+              ) : (isEdit ? 'Save changes' : 'Create supplier')}
             </button>
           </div>
         </form>

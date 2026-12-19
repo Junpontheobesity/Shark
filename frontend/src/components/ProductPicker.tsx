@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { PulseDots } from '@/components/ui/xevrion-loader-set'
 import {
   Command,
   CommandEmpty,
@@ -78,8 +79,17 @@ export function ProductPicker({
           />
           <CommandList id="product-picker-listbox" role="listbox">
             {isLoading && (
-              <div role="status" className="px-3 py-6 text-center text-sm text-slate-600">
-                Searching products...
+              <div
+                role="status"
+                aria-label="Searching products..."
+                className="flex items-center justify-center gap-3 px-3 py-6 text-sm text-slate-600"
+              >
+                <PulseDots
+                  label="Searching products..."
+                  className="text-slate-950"
+                  decorative
+                />
+                <span>Searching products...</span>
               </div>
             )}
             {error && (

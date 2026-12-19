@@ -1,3 +1,5 @@
+import { SkeletonLines } from '@/components/ui/xevrion-loader-set'
+
 interface KpiCardProps {
   title: string
   value?: string
@@ -21,8 +23,16 @@ export function KpiCard({
           role="status"
           aria-busy="true"
           aria-label={`Loading ${title}`}
-          className="mt-3 h-11 animate-pulse rounded bg-slate-100"
-        />
+          className="mt-3 h-11"
+        >
+          <SkeletonLines
+            label={`Loading ${title}`}
+            title={`Loading ${title}`}
+            detail=""
+            className="w-full"
+            decorative
+          />
+        </div>
       ) : (
         <p className="mt-2 text-2xl font-semibold text-slate-950">
           {isError ? 'Unavailable' : value ?? '—'}

@@ -26,13 +26,18 @@ export function CatalogImageField({
   onClear,
   disabled = false,
 }: CatalogImageFieldProps) {
-  const [existingPreviewUrl, setExistingPreviewUrl] = useState<string | null>(null)
-  const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null)
+  const [existingPreview, setExistingPreview] = useState<{
+    existingUrl: string
+    url: string
+  } | null>(null)
+  const [localPreview, setLocalPreview] = useState<{
+    file: File
+    url: string
+  } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!existingUrl || clearImage || value) {
-      setExistingPreviewUrl(null)
       return
     }
 
@@ -44,11 +49,9 @@ export function CatalogImageField({
       .then((response) => {
         if (!active) return
         objectUrl = URL.createObjectURL(response.data)
-        setExistingPreviewUrl(objectUrl)
+        setExistingPreview({ existingUrl, url: objectUrl })
       })
-      .catch(() => {
-        if (active) setExistingPreviewUrl(null)
-      })
+      .catch(() => undefined)
 
     return () => {
       active = false
@@ -57,16 +60,10 @@ export function CatalogImageField({
   }, [clearImage, existingUrl, value])
 
   useEffect(() => {
-    if (!value) {
-      setLocalPreviewUrl(null)
-      return
+    return () => {
+      if (localPreview) URL.revokeObjectURL(localPreview.url)
     }
-
-    if (typeof URL.createObjectURL !== 'function') return
-    const objectUrl = URL.createObjectURL(value)
-    setLocalPreviewUrl(objectUrl)
-    return () => URL.revokeObjectURL(objectUrl)
-  }, [value])
+  }, [localPreview])
 
   function handleFileChange(file: File | null) {
     setError(null)
@@ -82,16 +79,37 @@ export function CatalogImageField({
       setError('Image must be 5 MB or smaller.')
       return
     }
+    if (typeof URL.createObjectURL === 'function') {
+      try {
+        setLocalPreview({
+          file,
+          url: URL.createObjectURL(file),
+        })
+      } catch {
+        setLocalPreview(null)
+      }
+    } else {
+      setLocalPreview(null)
+    }
     onChange(file)
     onClear(false)
   }
 
   function removeImage() {
+    setLocalPreview(null)
     onChange(null)
     onClear(true)
   }
 
-  const previewUrl = localPreviewUrl ?? (!clearImage ? existingPreviewUrl : null)
+  const localPreviewUrl =
+    localPreview?.file === value ? localPreview.url : null
+  const existingPreviewUrl =
+    existingPreview &&
+    existingPreview.existingUrl === existingUrl
+      ? existingPreview.url
+      : null
+  const previewUrl =
+    localPreviewUrl ?? (!clearImage ? existingPreviewUrl : null)
 
   return (
     <div className="space-y-2">

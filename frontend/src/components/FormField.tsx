@@ -22,6 +22,7 @@ interface BaseFieldProps<T extends FieldValues> {
   label: string
   description?: string
   disabled?: boolean
+  required?: boolean
 }
 
 interface FieldShellProps {
@@ -29,6 +30,7 @@ interface FieldShellProps {
   label: string
   description?: string
   error?: string
+  required?: boolean
   children: ReactNode
 }
 
@@ -37,6 +39,7 @@ function FieldShell({
   label,
   description,
   error,
+  required,
   children,
 }: FieldShellProps) {
   const descriptionId = description ? `${id}-description` : undefined
@@ -44,20 +47,40 @@ function FieldShell({
 
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className="text-foreground">
+        {label}
+        {required && (
+          <>
+            <span aria-hidden="true" className="ml-1 text-destructive">*</span>
+            <span className="sr-only"> (required)</span>
+          </>
+        )}
+      </Label>
       {children}
       {description && (
-        <p id={descriptionId} className="text-xs text-slate-600">
+        <p id={descriptionId} className="text-xs text-secondary">
           {description}
         </p>
       )}
       {error && (
-        <p id={errorId} role="alert" className="text-sm text-red-700">
+        <p id={errorId} role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
     </div>
   )
+}
+
+function getDescribedByIds(
+  id: string,
+  description?: string,
+  error?: string,
+): string | undefined {
+  const ids = [
+    description ? `${id}-description` : null,
+    error ? `${id}-error` : null,
+  ].filter((value): value is string => value !== null)
+  return ids.length > 0 ? ids.join(' ') : undefined
 }
 
 type InputFieldProps<T extends FieldValues> = BaseFieldProps<T> &
@@ -72,6 +95,7 @@ export function InputField<T extends FieldValues>({
   label,
   description,
   disabled,
+  required,
   ...inputProps
 }: InputFieldProps<T>) {
   const id = `${String(name)}-${useId()}`
@@ -85,6 +109,7 @@ export function InputField<T extends FieldValues>({
           label={label}
           description={description}
           error={fieldState.error?.message}
+          required={required}
         >
           <Input
             {...inputProps}
@@ -92,10 +117,14 @@ export function InputField<T extends FieldValues>({
             id={id}
             value={field.value == null ? '' : String(field.value)}
             disabled={disabled}
+            required={required}
+            aria-required={required || undefined}
             aria-invalid={Boolean(fieldState.error)}
-            aria-describedby={
-              fieldState.error ? `${id}-error` : description ? `${id}-description` : undefined
-            }
+            aria-describedby={getDescribedByIds(
+              id,
+              description,
+              fieldState.error?.message,
+            )}
           />
         </FieldShell>
       )}
@@ -114,6 +143,7 @@ export function SelectField<T extends FieldValues>({
   label,
   description,
   disabled,
+  required,
   options,
   placeholder = 'Select an option',
 }: SelectFieldProps<T>) {
@@ -128,6 +158,7 @@ export function SelectField<T extends FieldValues>({
           label={label}
           description={description}
           error={fieldState.error?.message}
+          required={required}
         >
           <Select
             value={field.value == null ? undefined : String(field.value)}
@@ -136,10 +167,13 @@ export function SelectField<T extends FieldValues>({
           >
             <SelectTrigger
               id={id}
+              aria-required={required || undefined}
               aria-invalid={Boolean(fieldState.error)}
-              aria-describedby={
-                fieldState.error ? `${id}-error` : description ? `${id}-description` : undefined
-              }
+              aria-describedby={getDescribedByIds(
+                id,
+                description,
+                fieldState.error?.message,
+              )}
             >
               <SelectValue placeholder={placeholder} />
             </SelectTrigger>
@@ -170,6 +204,7 @@ export function NumberField<T extends FieldValues>({
   label,
   description,
   disabled,
+  required,
   min,
   max,
   step = 1,
@@ -186,6 +221,7 @@ export function NumberField<T extends FieldValues>({
           label={label}
           description={description}
           error={fieldState.error?.message}
+          required={required}
         >
           <Input
             id={id}
@@ -206,10 +242,14 @@ export function NumberField<T extends FieldValues>({
               )
             }
             disabled={disabled}
+            required={required}
+            aria-required={required || undefined}
             aria-invalid={Boolean(fieldState.error)}
-            aria-describedby={
-              fieldState.error ? `${id}-error` : description ? `${id}-description` : undefined
-            }
+            aria-describedby={getDescribedByIds(
+              id,
+              description,
+              fieldState.error?.message,
+            )}
           />
         </FieldShell>
       )}
@@ -228,6 +268,7 @@ export function TextareaField<T extends FieldValues>({
   label,
   description,
   disabled,
+  required,
   rows = 4,
   placeholder,
 }: TextareaFieldProps<T>) {
@@ -242,6 +283,7 @@ export function TextareaField<T extends FieldValues>({
           label={label}
           description={description}
           error={fieldState.error?.message}
+          required={required}
         >
           <Textarea
             {...field}
@@ -250,10 +292,14 @@ export function TextareaField<T extends FieldValues>({
             rows={rows}
             placeholder={placeholder}
             disabled={disabled}
+            required={required}
+            aria-required={required || undefined}
             aria-invalid={Boolean(fieldState.error)}
-            aria-describedby={
-              fieldState.error ? `${id}-error` : description ? `${id}-description` : undefined
-            }
+            aria-describedby={getDescribedByIds(
+              id,
+              description,
+              fieldState.error?.message,
+            )}
           />
         </FieldShell>
       )}

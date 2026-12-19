@@ -115,7 +115,9 @@ describe('ProductPicker', () => {
 
     await user.click(screen.getByRole('combobox', { name: 'Select product' }))
 
-    expect(screen.getByRole('status')).toHaveTextContent('Searching products')
+    expect(
+      screen.getByRole('status', { name: 'Searching products...' }),
+    ).toBeInTheDocument()
     expect(screen.queryByText('No products found.')).not.toBeInTheDocument()
   })
 

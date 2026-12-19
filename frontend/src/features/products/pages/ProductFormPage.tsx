@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ErrorState, LoadingState } from '@/components/QueryState'
@@ -18,6 +18,7 @@ import {
   useUpdateProduct,
 } from '../hooks'
 import { productSchema, type ProductFormValues } from '../schemas'
+import { Spinner } from '@/components/ui/xevrion-loader-set'
 import { CatalogImageField } from '@/components/CatalogImageField'
 
 export function ProductFormPage() {
@@ -53,6 +54,10 @@ export function ProductFormPage() {
       clear_image: false,
     },
   })
+  const image = useWatch({ control: form.control, name: 'image' })
+  const clearImage = useWatch({ control: form.control, name: 'clear_image' })
+  const tracksSerial = useWatch({ control: form.control, name: 'tracks_serial' })
+  const isActive = useWatch({ control: form.control, name: 'is_active' })
 
   useEffect(() => {
     if (!isEdit || !product.data) return
@@ -189,8 +194,8 @@ export function ProductFormPage() {
         <CatalogImageField
           existingUrl={product.data?.image_url}
           existingName={product.data?.image_name}
-          value={form.watch('image') ?? null}
-          clearImage={form.watch('clear_image') ?? false}
+          value={image ?? null}
+          clearImage={clearImage ?? false}
           onChange={(image) => form.setValue('image', image)}
           onClear={(clear) => form.setValue('clear_image', clear)}
           disabled={createProduct.isPending || updateProduct.isPending}
@@ -220,7 +225,7 @@ export function ProductFormPage() {
           <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-slate-700">
             <input
               type="checkbox"
-              checked={form.watch('tracks_serial')}
+              checked={tracksSerial ?? false}
               onChange={(event) =>
                 form.setValue('tracks_serial', event.currentTarget.checked)
               }
@@ -231,7 +236,7 @@ export function ProductFormPage() {
           <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-slate-700">
             <input
               type="checkbox"
-              checked={form.watch('is_active')}
+              checked={isActive ?? true}
               onChange={(event) =>
                 form.setValue('is_active', event.currentTarget.checked)
               }
@@ -251,9 +256,16 @@ export function ProductFormPage() {
           <button
             type="submit"
             disabled={createProduct.isPending || updateProduct.isPending}
-            className="h-11 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            aria-busy={createProduct.isPending || updateProduct.isPending || undefined}
+            aria-label={(createProduct.isPending || updateProduct.isPending) ? (isEdit ? 'Saving changes...' : 'Creating product...') : (isEdit ? 'Save changes' : 'Create product')}
+            className="h-11 w-40 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
           >
-            {isEdit ? 'Save changes' : 'Create product'}
+            {(createProduct.isPending || updateProduct.isPending) ? (
+              <span className="inline-flex items-center gap-2" role="status" aria-label={isEdit ? 'Saving changes...' : 'Creating product...'}>
+                <Spinner decorative className="size-4 text-white" />
+                <span>{isEdit ? 'Saving changes...' : 'Creating product...'}</span>
+              </span>
+            ) : (isEdit ? 'Save changes' : 'Create product')}
           </button>
         </div>
       </form>

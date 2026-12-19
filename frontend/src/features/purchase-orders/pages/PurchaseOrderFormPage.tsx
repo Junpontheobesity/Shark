@@ -17,6 +17,7 @@ import {
   purchaseOrderSchema,
   type PurchaseOrderFormValues,
 } from '../schemas'
+import { Spinner } from '@/components/ui/xevrion-loader-set'
 
 export function PurchaseOrderFormPage() {
   const { id } = useParams()
@@ -294,9 +295,16 @@ export function PurchaseOrderFormPage() {
           <button
             type="submit"
             disabled={pending}
-            className="h-11 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            aria-busy={pending || undefined}
+            aria-label={pending ? (isEdit ? 'Saving changes...' : 'Creating purchase order...') : (isEdit ? 'Save changes' : 'Create purchase order')}
+            className="h-11 w-44 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
           >
-            {isEdit ? 'Save changes' : 'Create purchase order'}
+            {pending ? (
+              <span className="inline-flex items-center gap-2" role="status" aria-label={isEdit ? 'Saving changes...' : 'Creating purchase order...'}>
+                <Spinner decorative className="size-4 text-white" />
+                <span>{isEdit ? 'Saving changes...' : 'Creating purchase order...'}</span>
+              </span>
+            ) : (isEdit ? 'Save changes' : 'Create purchase order')}
           </button>
         </div>
       </form>

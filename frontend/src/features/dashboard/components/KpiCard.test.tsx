@@ -22,10 +22,10 @@ describe('KpiCard', () => {
   it('renders an accessible loading state', () => {
     render(<KpiCard title="Losses" isLoading />)
 
-    expect(screen.getByRole('status')).toHaveAttribute(
-      'aria-busy',
-      'true',
-    )
+    expect(
+      screen.getByRole('status', { name: 'Loading Losses' }),
+    ).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getAllByText('Loading Losses').length).toBeGreaterThan(0)
   })
 
   it('renders unavailable instead of fake business data', () => {
