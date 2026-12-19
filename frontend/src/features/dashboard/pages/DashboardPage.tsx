@@ -1,116 +1,126 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ErrorState } from '@/components/QueryState'
 import { useAuth } from '@/features/auth/useAuth'
 import { Button } from '@/components/ui/button'
+import {
+  LowStockTable,
+  OpenPurchaseOrdersTable,
+  RecentActivityTable,
+} from '../components/DashboardTables'
+import { DashboardWidget } from '../components/DashboardWidget'
+import { InventoryValueByCategoryChart } from '../components/InventoryValueByCategoryChart'
 import { KpiCard } from '../components/KpiCard'
-import { useDashboardSummary } from '../hooks'
+import { StockMovementChart } from '../components/StockMovementChart'
+import {
+  useDashboardLowStock,
+  useDashboardMovement,
+  useDashboardOpenPurchaseOrders,
+  useDashboardRecentActivity,
+  useDashboardSummary,
+  useDashboardValueByCategory,
+} from '../hooks'
+import { formatMoney } from '../formatters'
 import type { DashboardPeriod } from '../types'
 
 const periods: DashboardPeriod[] = [7, 30, 90]
 
-function money(value: string): string {
-  return `$${value}`
-}
-
 export function DashboardPage() {
   const [period, setPeriod] = useState<DashboardPeriod>(30)
   const { role } = useAuth()
-  const summary = useDashboardSummary(period)
-
-  const outOfStock =
-    summary.data?.alert_counts.out_of_stock ??
-    summary.data?.out_of_stock_count ??
-    0
-  const overduePurchaseOrders =
-    summary.data?.alert_counts.overdue_purchase_orders ?? 0
+  const summary = useDashboardSummary(30)
+  const movement = useDashboardMovement(period)
+  const valueByCategory = useDashboardValueByCategory()
+  const lowStock = useDashboardLowStock()
+  const openPurchaseOrders = useDashboardOpenPurchaseOrders()
+  const recentActivity = useDashboardRecentActivity()
 
   return (
-    <section className="space-y-6">
-      <h1 className="text-2xl font-semibold">Dashboard</h1>
+    <section className="space-y-5">
+      <header>
+        <h1 className="text-2xl font-semibold text-slate-950">Dashboard</h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Inventory health and warehouse activity at a glance.
+        </p>
+      </header>
 
       {summary.isError && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-        >
-          <span>Dashboard summary unavailable</span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void summary.refetch()}
-          >
-            Retry
-          </Button>
-        </div>
+        <ErrorState
+          message="Dashboard summary unavailable."
+          onRetry={() => void summary.refetch()}
+          retryLabel="Retry summary"
+        />
       )}
 
-      {!summary.isLoading &&
-        !summary.isError &&
-        (outOfStock > 0 || overduePurchaseOrders > 0) && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm">
-            {outOfStock > 0 && (
-              <Link
-                to="/products?low_stock=true"
-                className="font-medium text-amber-900 underline underline-offset-2"
-              >
-                {outOfStock}{' '}
-                {outOfStock === 1
-                  ? 'out-of-stock product'
-                  : 'out-of-stock products'}
-              </Link>
-            )}
-            {outOfStock > 0 && overduePurchaseOrders > 0 && (
-              <span aria-hidden="true" className="text-amber-700">
-                /
-              </span>
-            )}
-            {overduePurchaseOrders > 0 && (
-              <Link
-                to="/purchase-orders"
-                className="font-medium text-amber-900 underline underline-offset-2"
-              >
-                {overduePurchaseOrders}{' '}
-                {overduePurchaseOrders === 1
-                  ? 'overdue purchase order'
-                  : 'overdue purchase orders'}
-              </Link>
-            )}
+      {summary.data &&
+        summary.data.alert_counts.overdue_purchase_orders > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+            <span className="font-medium">Needs attention</span>
+            <span aria-hidden="true" className="text-amber-700">
+              ·
+            </span>
+            <Link
+              to="/purchase-orders"
+              className="font-medium underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
+            >
+              {summary.data.alert_counts.overdue_purchase_orders}{' '}
+              {summary.data.alert_counts.overdue_purchase_orders === 1
+                ? 'overdue purchase order'
+                : 'overdue purchase orders'}
+            </Link>
           </div>
         )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        role="group"
+        aria-label="Inventory key performance indicators"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+      >
         <KpiCard
-          title="Stock Value"
+          title="Inventory cost value"
           value={
             summary.data
-              ? money(summary.data.stock_value.cost)
+              ? formatMoney(summary.data.stock_value.cost)
               : undefined
           }
           subValue={
             summary.data
-              ? `Retail value: ${money(summary.data.stock_value.retail)}`
+              ? `Retail value: ${formatMoney(summary.data.stock_value.retail)}`
               : undefined
           }
           isLoading={summary.isLoading}
           isError={summary.isError}
         />
         <KpiCard
-          title="Low / Out of Stock"
+          title="Low-stock products"
           value={
             summary.data
               ? String(summary.data.low_stock_count)
               : undefined
           }
-          subValue={
+          isLoading={summary.isLoading}
+          isError={summary.isError}
+        />
+        <KpiCard
+          title="Out-of-stock products"
+          value={
             summary.data
-              ? `${summary.data.out_of_stock_count} out of stock`
+              ? String(summary.data.out_of_stock_count)
               : undefined
+          }
+          footer={
+            <Link
+              to="/products?low_stock=true"
+              className="font-medium text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              View products
+            </Link>
           }
           isLoading={summary.isLoading}
           isError={summary.isError}
         />
         <KpiCard
-          title="Open Purchase Orders"
+          title="Open purchase orders"
           value={
             summary.data
               ? String(summary.data.open_purchase_orders.count)
@@ -118,47 +128,110 @@ export function DashboardPage() {
           }
           subValue={
             summary.data
-              ? `${money(summary.data.open_purchase_orders.outstanding_value)} outstanding`
+              ? `${formatMoney(summary.data.open_purchase_orders.outstanding_value)} outstanding`
               : undefined
           }
-          isLoading={summary.isLoading}
-          isError={summary.isError}
-        />
-        <KpiCard
-          title="Losses"
-          value={
-            summary.data
-              ? money(summary.data.losses.amount)
-              : undefined
-          }
-          subValue={`Last ${period} days`}
           isLoading={summary.isLoading}
           isError={summary.isError}
         />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          aria-label="Dashboard period"
-          className="inline-flex rounded-md border border-slate-300 bg-white p-1"
-        >
-          {periods.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={period === option}
-              onClick={() => setPeriod(option)}
-              className={`rounded px-3 py-1.5 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950 ${
-                period === option
-                  ? 'bg-slate-950 text-white'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
+      <div className="grid gap-4 xl:grid-cols-2">
+        <DashboardWidget
+          title="Stock movement"
+          isLoading={movement.isLoading}
+          isError={movement.isError}
+          isEmpty={movement.data?.buckets.length === 0}
+          emptyMessage="No stock movement has been recorded for this period."
+          onRetry={() => void movement.refetch()}
+          errorMessage="Stock movement could not be loaded."
+          action={
+            <div
+              role="group"
+              aria-label="Stock movement period"
+              className="inline-flex rounded-md border border-slate-300 bg-white p-1"
             >
-              {option} days
-            </button>
-          ))}
-        </div>
+              {periods.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={period === option}
+                  onClick={() => setPeriod(option)}
+                  className={`min-h-11 rounded px-2.5 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                    period === option
+                      ? 'bg-primary text-white'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {option} days
+                </button>
+              ))}
+            </div>
+          }
+        >
+          {movement.data && (
+            <StockMovementChart movement={movement.data} />
+          )}
+        </DashboardWidget>
+
+        <DashboardWidget
+          title="Inventory value by category"
+          isLoading={valueByCategory.isLoading}
+          isError={valueByCategory.isError}
+          onRetry={() => void valueByCategory.refetch()}
+          errorMessage="Category inventory values could not be loaded."
+          isEmpty={valueByCategory.data?.length === 0}
+          emptyMessage="No inventory value by category."
+        >
+          {valueByCategory.data && (
+            <InventoryValueByCategoryChart
+              categories={valueByCategory.data}
+            />
+          )}
+        </DashboardWidget>
       </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <DashboardWidget
+          title="Low-stock products"
+          isLoading={lowStock.isLoading}
+          isError={lowStock.isError}
+          onRetry={() => void lowStock.refetch()}
+          errorMessage="Low-stock products could not be loaded."
+          isEmpty={lowStock.data?.length === 0}
+          emptyMessage="No products are currently low on stock."
+        >
+          {lowStock.data && <LowStockTable rows={lowStock.data} />}
+        </DashboardWidget>
+
+        <DashboardWidget
+          title="Open purchase orders"
+          isLoading={openPurchaseOrders.isLoading}
+          isError={openPurchaseOrders.isError}
+          onRetry={() => void openPurchaseOrders.refetch()}
+          errorMessage="Open purchase orders could not be loaded."
+          isEmpty={openPurchaseOrders.data?.length === 0}
+          emptyMessage="There are no open purchase orders."
+        >
+          {openPurchaseOrders.data && (
+            <OpenPurchaseOrdersTable rows={openPurchaseOrders.data} />
+          )}
+        </DashboardWidget>
+      </div>
+
+      <DashboardWidget
+        title="Recent inventory activity"
+        isLoading={recentActivity.isLoading}
+        isError={recentActivity.isError}
+        onRetry={() => void recentActivity.refetch()}
+        errorMessage="Recent inventory activity could not be loaded."
+        isEmpty={recentActivity.data?.length === 0}
+        emptyMessage="No inventory activity has been recorded."
+      >
+        {recentActivity.data && (
+          <RecentActivityTable rows={recentActivity.data} />
+        )}
+      </DashboardWidget>
 
       <div>
         <h2 className="mb-3 text-sm font-semibold text-slate-700">
@@ -167,13 +240,13 @@ export function DashboardPage() {
         <div className="flex flex-wrap gap-2">
           <Link
             to="/purchase-orders"
-            className="inline-flex h-11 items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100"
+            className="inline-flex h-11 items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             Receive stock
           </Link>
           <Link
             to="/stock/issue"
-            className="inline-flex h-11 items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100"
+            className="inline-flex h-11 items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             Issue stock
           </Link>
@@ -181,7 +254,7 @@ export function DashboardPage() {
             <>
               <Link
                 to="/purchase-orders/new"
-                className="inline-flex h-11 items-center justify-center rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 New Purchase Order
               </Link>
@@ -190,7 +263,7 @@ export function DashboardPage() {
               </Button>
               <Link
                 to="/products/new"
-                className="inline-flex h-11 items-center justify-center rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Add Product
               </Link>

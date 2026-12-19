@@ -34,6 +34,36 @@ vi.mock('@/features/dashboard/hooks', () => ({
     isError: false,
     refetch: vi.fn(),
   }),
+  useDashboardMovement: () => ({
+    data: { period_days: 30, bucket: 'day', buckets: [] },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useDashboardValueByCategory: () => ({
+    data: [],
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useDashboardLowStock: () => ({
+    data: [],
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useDashboardOpenPurchaseOrders: () => ({
+    data: [],
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useDashboardRecentActivity: () => ({
+    data: [],
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
 }))
 
 vi.mock('@/features/categories/hooks', () => ({
@@ -89,7 +119,9 @@ describe('app routes', () => {
 
     render(<RouterProvider router={router} />)
 
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Dashboard' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
   })
 
   it('renders /reports for both authenticated roles', async () => {

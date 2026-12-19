@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,11 @@ import { DashboardPage } from './DashboardPage'
 const mocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
   useDashboardSummary: vi.fn(),
+  useDashboardMovement: vi.fn(),
+  useDashboardValueByCategory: vi.fn(),
+  useDashboardLowStock: vi.fn(),
+  useDashboardOpenPurchaseOrders: vi.fn(),
+  useDashboardRecentActivity: vi.fn(),
 }))
 
 vi.mock('@/features/auth/useAuth', () => ({
@@ -15,6 +20,11 @@ vi.mock('@/features/auth/useAuth', () => ({
 
 vi.mock('@/features/dashboard/hooks', () => ({
   useDashboardSummary: mocks.useDashboardSummary,
+  useDashboardMovement: mocks.useDashboardMovement,
+  useDashboardValueByCategory: mocks.useDashboardValueByCategory,
+  useDashboardLowStock: mocks.useDashboardLowStock,
+  useDashboardOpenPurchaseOrders: mocks.useDashboardOpenPurchaseOrders,
+  useDashboardRecentActivity: mocks.useDashboardRecentActivity,
 }))
 
 const summary = {
@@ -30,11 +40,94 @@ const summary = {
   },
 }
 
-function renderPage(role: 'admin' | 'storekeeper') {
+const movement = {
+  period_days: 30,
+  bucket: 'day',
+  buckets: [
+    { date: '2026-01-05', units_in: 12, units_out: 5 },
+    { date: '2026-01-06', units_in: 3, units_out: 0 },
+  ],
+}
+
+const categoryValues = [
+  { category_id: 1, category_name: 'Phones', value: '1150.00' },
+  { category_id: 2, category_name: 'Accessories', value: '200.00' },
+]
+
+const lowStockRows = [
+  {
+    product_id: 4,
+    sku: 'PHONE-001',
+    name: 'Example Phone',
+    quantity_on_hand: 2,
+    reorder_level: 5,
+    shortfall: 3,
+    on_order: 6,
+  },
+]
+
+const openPurchaseOrders = [
+  {
+    id: 8,
+    po_number: 'PO-000008',
+    status: 'PARTIALLY_RECEIVED',
+    supplier_name: 'Example Supplier',
+    expected_date: '2026-01-10',
+    is_overdue: true,
+    outstanding_quantity: 12,
+    outstanding_value: '240.00',
+  },
+]
+
+const recentActivity = [
+  {
+    id: 20,
+    doc_number: 'RCV-000020',
+    doc_type: 'RECEIPT',
+    reason_code: null,
+    units: 10,
+    created_by: 'admin',
+    created_at: '2026-01-10T08:30:00Z',
+  },
+]
+
+function queryResult(data: unknown, overrides = {}) {
+  return {
+    data,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+    ...overrides,
+  }
+}
+
+function renderPage(
+  role: 'admin' | 'storekeeper',
+  queryOverrides: Record<string, unknown> = {},
+) {
   mocks.useAuth.mockReturnValue({
     role,
     user: { username: 'test', full_name: 'Test User' },
   })
+  mocks.useDashboardSummary.mockReturnValue(
+    queryOverrides.summary ?? queryResult(summary),
+  )
+  mocks.useDashboardMovement.mockReturnValue(
+    queryOverrides.movement ?? queryResult(movement),
+  )
+  mocks.useDashboardValueByCategory.mockReturnValue(
+    queryOverrides.categoryValues ?? queryResult(categoryValues),
+  )
+  mocks.useDashboardLowStock.mockReturnValue(
+    queryOverrides.lowStock ?? queryResult(lowStockRows),
+  )
+  mocks.useDashboardOpenPurchaseOrders.mockReturnValue(
+    queryOverrides.openPurchaseOrders ?? queryResult(openPurchaseOrders),
+  )
+  mocks.useDashboardRecentActivity.mockReturnValue(
+    queryOverrides.recentActivity ?? queryResult(recentActivity),
+  )
+
   return render(
     <MemoryRouter>
       <DashboardPage />
@@ -45,33 +138,51 @@ function renderPage(role: 'admin' | 'storekeeper') {
 describe('DashboardPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.useDashboardSummary.mockReturnValue({
-      data: summary,
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    })
   })
 
-  it('renders the 30-day summary, alerts, and admin actions', () => {
+  it('renders real inventory KPIs, alert links, and admin actions', () => {
     renderPage('admin')
 
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('group', {
+        name: 'Inventory key performance indicators',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Inventory health and warehouse activity at a glance.'),
+    ).toBeInTheDocument()
     expect(screen.getByText('$1250.00')).toBeInTheDocument()
     expect(screen.getByText('Retail value: $1800.00')).toBeInTheDocument()
-    expect(screen.getByText('4')).toBeInTheDocument()
-    expect(screen.getByText('2 out of stock')).toBeInTheDocument()
-    expect(screen.getByText('3')).toBeInTheDocument()
+    expect(
+      within(
+        screen.getAllByRole('heading', { name: 'Low-stock products' })[0]
+          .closest('article')!,
+      ).getByText('4'),
+    ).toBeInTheDocument()
+    expect(
+      within(
+        screen.getByRole('heading', { name: 'Out-of-stock products' })
+          .closest('article')!,
+      ).getByText('2'),
+    ).toBeInTheDocument()
+    expect(
+      within(
+        screen.getAllByRole('heading', { name: 'Open purchase orders' })[0]
+          .closest('article')!,
+      ).getByText('3'),
+    ).toBeInTheDocument()
     expect(screen.getByText('$640.00 outstanding')).toBeInTheDocument()
-    expect(screen.getByText('$75.00')).toBeInTheDocument()
-    expect(screen.getByText('Last 30 days')).toBeInTheDocument()
 
     expect(
-      screen.getByRole('link', { name: '2 out-of-stock products' }),
+      screen.getByRole('link', { name: 'View products' }),
     ).toHaveAttribute('href', '/products?low_stock=true')
     expect(
       screen.getByRole('link', { name: '1 overdue purchase order' }),
     ).toHaveAttribute('href', '/purchase-orders')
+    expect(
+      screen.queryByRole('link', { name: /out-of-stock products/i }),
+    ).not.toBeInTheDocument()
 
     expect(screen.getByRole('link', { name: 'Receive stock' })).toHaveAttribute(
       'href',
@@ -92,6 +203,66 @@ describe('DashboardPage', () => {
     )
   })
 
+  it('renders chart series, table details, and recent activity from API data', () => {
+    renderPage('admin')
+
+    expect(
+      screen.getByRole('img', {
+        name: /stock movement for the last 30 days/i,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('group', { name: 'Stock movement period' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Units received')).toBeInTheDocument()
+    expect(screen.getByText('Units issued')).toBeInTheDocument()
+    expect(screen.getByText('Phones')).toBeInTheDocument()
+    expect(screen.getByText('$1150.00')).toBeInTheDocument()
+
+    const lowStockTable = screen.getByRole('table', {
+      name: 'Low-stock products',
+    })
+    expect(within(lowStockTable).getByText('PHONE-001')).toBeInTheDocument()
+    expect(within(lowStockTable).getByText('Example Phone')).toHaveAttribute(
+      'href',
+      '/products/4',
+    )
+    expect(within(lowStockTable).getByText('Example Phone')).toHaveClass(
+      'focus-visible:outline-2',
+    )
+    expect(within(lowStockTable).getByText('3')).toBeInTheDocument()
+    expect(within(lowStockTable).getByText('6')).toBeInTheDocument()
+
+    const purchaseOrderTable = screen.getByRole('table', {
+      name: 'Open purchase orders',
+    })
+    expect(
+      within(purchaseOrderTable).getByText('PO-000008'),
+    ).toHaveAttribute('href', '/purchase-orders/8')
+    expect(
+      within(purchaseOrderTable).getByText('Example Supplier'),
+    ).toBeInTheDocument()
+    expect(
+      within(purchaseOrderTable).getByText('Partially Received'),
+    ).toBeInTheDocument()
+    expect(within(purchaseOrderTable).getByText('Overdue')).toBeInTheDocument()
+    expect(
+      within(purchaseOrderTable).getByText('Jan 10, 2026'),
+    ).toBeInTheDocument()
+    expect(
+      within(purchaseOrderTable).getByText('$240.00'),
+    ).toBeInTheDocument()
+
+    const activityTable = screen.getByRole('table', {
+      name: 'Recent inventory activity',
+    })
+    expect(
+      within(activityTable).getByText('RCV-000020'),
+    ).toHaveAttribute('href', '/stock/documents/20')
+    expect(within(activityTable).getByText('admin')).toBeInTheDocument()
+    expect(within(activityTable).getByText('10')).toBeInTheDocument()
+  })
+
   it('shows only shared actions to storekeepers', () => {
     renderPage('storekeeper')
 
@@ -105,55 +276,106 @@ describe('DashboardPage', () => {
   it('updates the selected period and exposes aria-pressed', async () => {
     const user = userEvent.setup()
     renderPage('admin')
+    mocks.useDashboardMovement.mockImplementation((selectedPeriod: number) =>
+      queryResult(
+        selectedPeriod === 90
+          ? {
+              ...movement,
+              period_days: 90,
+              buckets: [
+                { week_start: '2026-01-05', units_in: 12, units_out: 5 },
+              ],
+            }
+          : movement,
+      ),
+    )
 
     await user.click(screen.getByRole('button', { name: '90 days' }))
 
+    expect(mocks.useDashboardSummary).toHaveBeenLastCalledWith(30)
+    expect(mocks.useDashboardMovement).toHaveBeenLastCalledWith(90)
     expect(
-      mocks.useDashboardSummary,
-    ).toHaveBeenLastCalledWith(90)
+      screen.getByRole('img', {
+        name: /stock movement for the last 90 days/i,
+      }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '90 days' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
   })
 
-  it('keeps controls visible while summary is loading', () => {
-    mocks.useDashboardSummary.mockReturnValue({
-      data: undefined,
-      isLoading: true,
-      isError: false,
-      refetch: vi.fn(),
+  it('keeps dashboard content and actions visible while summary data loads', () => {
+    renderPage('admin', {
+      summary: queryResult(undefined, { isLoading: true }),
     })
-    renderPage('admin')
 
-    expect(screen.queryByRole('status', { name: 'Loading summary' })).not.toBeInTheDocument()
-    expect(screen.getAllByRole('status')).toHaveLength(4)
+    expect(
+      screen.getByRole('status', { name: 'Loading Inventory cost value' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Receive stock' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: '30 days' }),
+    ).toBeInTheDocument()
+  })
+
+  it('marks unavailable summary values and retries the summary request on error', async () => {
+    const user = userEvent.setup()
+    const summaryRetry = vi.fn()
+    renderPage('admin', {
+      summary: queryResult(undefined, {
+        isError: true,
+        refetch: summaryRetry,
+      }),
+    })
+
+    expect(
+      screen.getByText('Dashboard summary unavailable.'),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText('Unavailable')).toHaveLength(4)
+    await user.click(screen.getByRole('button', { name: 'Retry summary' }))
+    expect(summaryRetry).toHaveBeenCalledOnce()
+  })
+
+  it('keeps summary actions and other widgets available when one widget fails', async () => {
+    const movementRetry = vi.fn()
+    const user = userEvent.setup()
+    renderPage('admin', {
+      movement: {
+        ...queryResult(undefined, {
+          isError: true,
+          refetch: movementRetry,
+        }),
+      },
+    })
+
+    expect(
+      screen.getByText('Stock movement could not be loaded.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Example Phone')).toBeInTheDocument()
+    expect(screen.getByText('Inventory health and warehouse activity at a glance.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '30 days' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Receive stock' })).toBeInTheDocument()
-  })
 
-  it('shows a retry state and unavailable cards on error', async () => {
-    const refetch = vi.fn()
-    mocks.useDashboardSummary.mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      isError: true,
-      refetch,
-    })
-    const user = userEvent.setup()
-    renderPage('admin')
-
-    expect(screen.getByText('Dashboard summary unavailable')).toBeInTheDocument()
-    expect(screen.getAllByText('Unavailable')).toHaveLength(4)
     await user.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(refetch).toHaveBeenCalledOnce()
+    expect(movementRetry).toHaveBeenCalledOnce()
   })
 
-  it('does not render charts, tables, or recent activity', () => {
-    const { container } = renderPage('admin')
+  it('shows an empty state for an empty widget without inventing chart data', () => {
+    renderPage('admin', {
+      categoryValues: queryResult([]),
+      movement: queryResult({ ...movement, buckets: [] }),
+    })
 
-    expect(container.querySelector('table')).not.toBeInTheDocument()
-    expect(container.querySelector('canvas')).not.toBeInTheDocument()
-    expect(screen.queryByText(/Recent activity/i)).not.toBeInTheDocument()
+    expect(
+      screen.getByText('No inventory value by category.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'No stock movement has been recorded for this period.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Revenue')).not.toBeInTheDocument()
+    expect(screen.queryByText('Profit')).not.toBeInTheDocument()
   })
 })
