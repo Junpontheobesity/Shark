@@ -52,15 +52,15 @@ function renderSidebar({
 
 describe('DesktopSidebar', () => {
   beforeEach(() => {
-    document.documentElement.style.fontSize = '12.8px'
+    document.documentElement.style.fontSize = '12px'
     setReducedMotion(false)
   })
 
-  it('renders the expanded sidebar at 179.2px with route labels', () => {
+  it('renders the expanded sidebar at 168px with route labels', () => {
     renderSidebar({ pathname: '/dashboard' })
 
     const aside = screen.getByRole('complementary', { name: 'Desktop navigation' })
-    expect(aside).toHaveStyle({ width: '179.2px' })
+    expect(aside).toHaveStyle({ width: '168px' })
     const dashboard = screen.getByRole('link', { name: 'Dashboard' })
     expect(dashboard).toBeInTheDocument()
     expect(dashboard.querySelector('svg')).toHaveClass('size-4.5')
@@ -88,7 +88,7 @@ describe('DesktopSidebar', () => {
 
     const sidebar = screen.getByRole('complementary', { name: 'Desktop navigation' })
     expect(sidebar).toHaveStyle({
-      width: '64px',
+      width: '60px',
     })
     expect(sidebar).toHaveClass('fixed', 'inset-y-0')
     expect(sidebar).not.toHaveClass('h-dvh')

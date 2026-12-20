@@ -48,7 +48,7 @@ vi.mock('@/features/dashboard/hooks', () => ({
 
 describe('AppLayout', () => {
   beforeEach(() => {
-    document.documentElement.style.fontSize = '12.8px'
+    document.documentElement.style.fontSize = '12px'
     setDesktop(true)
     window.localStorage.removeItem(DESKTOP_SIDEBAR_COLLAPSED_KEY)
     mocks.auth.role = 'admin'
@@ -202,9 +202,9 @@ describe('AppLayout', () => {
     render(<RouterProvider router={router} />)
 
     const aside = screen.getByRole('complementary', { name: 'Desktop navigation' })
-    expect(aside).toHaveStyle({ width: '179.2px' })
+    expect(aside).toHaveStyle({ width: '168px' })
     expect(screen.getByTestId('app-layout-content')).toHaveStyle({
-      marginLeft: '179.2px',
+      marginLeft: '168px',
     })
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument()
     const toggle = screen.getByRole('button', { name: 'toggle sidebar' })
@@ -231,10 +231,10 @@ describe('AppLayout', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('complementary', { name: 'Desktop navigation' })).toHaveStyle({
-        width: '64px',
+        width: '60px',
       })
       expect(screen.getByTestId('app-layout-content')).toHaveStyle({
-        marginLeft: '64px',
+        marginLeft: '60px',
       })
     })
     expect(screen.getByRole('button', { name: 'toggle sidebar' })).toHaveAttribute(
@@ -260,7 +260,7 @@ describe('AppLayout', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('complementary', { name: 'Desktop navigation' })).toHaveStyle({
-        width: '64px',
+        width: '60px',
       })
     })
     expect(screen.getByRole('button', { name: 'toggle sidebar' })).toHaveAttribute(
