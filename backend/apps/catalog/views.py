@@ -99,6 +99,14 @@ class ProductViewSet(viewsets.ModelViewSet):
                 quantity_on_hand__gt=0,
                 quantity_on_hand__lte=F("reorder_level"),
             )
+        if (
+            self.request.query_params.get("out_of_stock", "").lower()
+            == "true"
+        ):
+            queryset = queryset.filter(
+                is_active=True,
+                quantity_on_hand=0,
+            )
         return queryset
 
     @extend_schema(
@@ -120,6 +128,12 @@ class ProductViewSet(viewsets.ModelViewSet):
             OpenApiParameter(
                 name="low_stock",
                 description="Set to true for active products below or at reorder level.",
+                required=False,
+                type=bool,
+            ),
+            OpenApiParameter(
+                name="out_of_stock",
+                description="Set to true for active products with zero on hand.",
                 required=False,
                 type=bool,
             ),

@@ -46,9 +46,9 @@ export function StockDocumentDetailPage() {
 
   const columns: readonly DataTableColumn<StockTransaction>[] = [
     { id: 'product', header: 'Product', cell: (row) => `Product #${row.product}` },
-    { id: 'quantity', header: 'Quantity change', cell: (row) => String(row.quantity_change) },
-    { id: 'balance', header: 'Balance after', cell: (row) => String(row.balance_after) },
-    { id: 'cost', header: 'Unit cost', cell: (row) => row.unit_cost },
+    { id: 'quantity', header: 'Quantity change', align: 'right', cell: (row) => String(row.quantity_change) },
+    { id: 'balance', header: 'Balance after', align: 'right', cell: (row) => String(row.balance_after) },
+    { id: 'cost', header: 'Unit cost', align: 'right', cell: (row) => row.unit_cost },
     { id: 'po_item', header: 'PO item', cell: (row) => row.po_item ? `#${row.po_item}` : '-' },
   ]
 

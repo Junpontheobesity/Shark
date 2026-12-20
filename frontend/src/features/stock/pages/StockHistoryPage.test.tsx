@@ -92,6 +92,27 @@ describe('StockHistoryPage', () => {
     expect(screen.getByText('ISS-00020')).toBeInTheDocument()
   })
 
+  it('matches the Products filter layout and control spacing', () => {
+    render(
+      <MemoryRouter initialEntries={['/stock/history']}>
+        <StockHistoryPage />
+      </MemoryRouter>,
+    )
+
+    const productControl = screen.getByRole('combobox', {
+      name: 'Product',
+    })
+    const filterBar = productControl.parentElement?.parentElement
+
+    expect(filterBar).toHaveClass('gap-3', 'sm:items-end')
+    expect(filterBar).not.toHaveClass('gap-2')
+    expect(
+      screen.getByText('Product', { selector: 'label' }),
+    ).toHaveClass('leading-none')
+    expect(productControl).toHaveClass('h-11')
+    expect(screen.getByLabelText('From')).toHaveClass('mt-1', 'h-11')
+  })
+
   it('renders a loading state for the ledger', () => {
     mocks.stockTransactions.isLoading = true
     render(

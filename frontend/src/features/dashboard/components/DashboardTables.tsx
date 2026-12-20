@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { PackageX, TriangleAlert } from 'lucide-react'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -15,6 +16,7 @@ import {
   formatDashboardDateTime,
   formatMoney,
 } from '../formatters'
+import type { AuthRole } from '@/types/auth'
 import type {
   DashboardLowStockProduct,
   DashboardOpenPurchaseOrder,
@@ -45,27 +47,40 @@ function humanizeCode(value: string | null): string {
     : '—'
 }
 
-export function LowStockTable({
+export function NeedsReorderTable({
   rows,
 }: {
   rows: readonly DashboardLowStockProduct[]
+  role: AuthRole | null
 }) {
+  const sortedRows = [...rows].sort((left, right) => {
+    const leftOutOfStock = left.quantity_on_hand === 0
+    const rightOutOfStock = right.quantity_on_hand === 0
+    if (leftOutOfStock !== rightOutOfStock) {
+      return leftOutOfStock ? -1 : 1
+    }
+    return (
+      right.shortfall - left.shortfall ||
+      left.sku.localeCompare(right.sku)
+    )
+  })
+
   return (
-    <TableFrame label="Low-stock products">
+    <TableFrame label="Needs reorder">
       <TableHeader>
         <TableRow>
-          <TableHead>SKU</TableHead>
           <TableHead>Product</TableHead>
           <TableHead className="text-right">On hand</TableHead>
           <TableHead className="text-right">Reorder level</TableHead>
           <TableHead className="text-right">Shortfall</TableHead>
           <TableHead className="text-right">On order</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead>Action</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map((product) => (
+        {sortedRows.map((product) => (
           <TableRow key={product.product_id}>
-            <TableCell className="font-mono text-xs">{product.sku}</TableCell>
             <TableCell>
               <Link
                 to={`/products/${product.product_id}`}
@@ -73,6 +88,9 @@ export function LowStockTable({
               >
                 {product.name}
               </Link>
+              <span className="block font-mono text-xs text-slate-500">
+                {product.sku}
+              </span>
             </TableCell>
             <TableCell className="text-right tabular-nums">
               {product.quantity_on_hand}
@@ -83,8 +101,47 @@ export function LowStockTable({
             <TableCell className="text-right tabular-nums">
               {product.shortfall}
             </TableCell>
-            <TableCell className="text-right tabular-nums">
-              {product.on_order}
+            <TableCell
+              className={`text-right tabular-nums ${
+                product.on_order === 0
+                  ? 'font-semibold text-destructive'
+                  : ''
+              }`}
+            >
+              {product.on_order === 0 ? (
+                <span className="inline-flex flex-col items-end gap-1">
+                  <span>0</span>
+                  <span className="text-xs font-medium text-destructive">
+                    not ordered
+                  </span>
+                </span>
+              ) : (
+                product.on_order
+              )}
+            </TableCell>
+            <TableCell>
+              {product.quantity_on_hand === 0 ? (
+                <Badge variant="destructive">
+                  <PackageX className="mr-1 size-3" aria-hidden="true" />
+                  out of stock
+                </Badge>
+              ) : (
+                <Badge variant="warning">
+                  <TriangleAlert
+                    className="mr-1 size-3"
+                    aria-hidden="true"
+                  />
+                  low
+                </Badge>
+              )}
+            </TableCell>
+            <TableCell>
+              <Link
+                to={`/products/${product.product_id}`}
+                className="font-medium text-slate-900 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                View
+              </Link>
             </TableCell>
           </TableRow>
         ))}

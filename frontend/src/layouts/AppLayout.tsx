@@ -1,14 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
+  Bell,
   ChevronRight,
   LogOut,
-  Menu,
+  PanelLeft,
+  Search,
+  UserRound,
   X,
 } from 'lucide-react'
 import { useAuth } from '@/features/auth/useAuth'
+import {
+  useDashboardOpenPurchaseOrders,
+  useDashboardSummary,
+} from '@/features/dashboard/hooks'
 import { Spinner } from '@/components/ui/xevrion-loader-set'
 import { RouteTransition } from '@/components/RouteTransition'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   getNavigationGroups,
   getNavigationItems,
@@ -17,8 +25,29 @@ import {
 import type { AuthRole } from '@/types/auth'
 import { motion, useReducedMotion } from 'motion/react'
 import { DesktopSidebar } from './DesktopSidebar'
+import { DESKTOP_SIDEBAR_WIDTHS } from './sidebarSizing'
 
 export const DESKTOP_SIDEBAR_COLLAPSED_KEY = 'shark.desktop-sidebar.collapsed'
+
+function getDaysOverdue(expectedDate: string | null): number | null {
+  if (!expectedDate) return null
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(expectedDate)
+  if (!match) return null
+
+  const expected = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
+  )
+  const today = new Date()
+  const todayUtc = Date.UTC(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  )
+  const days = Math.floor((todayUtc - expected.getTime()) / 86_400_000)
+
+  return days > 0 ? days : null
+}
 
 function readDesktopSidebarCollapsed(): boolean {
   try {
@@ -47,7 +76,7 @@ function NavigationLinks({
 
         return (
           <div key={group.id}>
-            <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-300">
+            <p className="mb-1.5 px-3 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-slate-300">
               {group.label}
             </p>
             <div className="space-y-1">
@@ -93,11 +122,12 @@ function NavigationLinks({
 export function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
+  const [globalSearch, setGlobalSearch] = useState('')
   const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(
     readDesktopSidebarCollapsed,
   )
   const [isDesktop, setIsDesktop] = useState(() =>
-    window.matchMedia('(min-width: 768px)').matches,
+    window.matchMedia('(min-width: 48rem)').matches,
   )
   const reduceMotion = useReducedMotion()
   const navigate = useNavigate()
@@ -105,6 +135,21 @@ export function AppLayout() {
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const { user, role, logout } = useAuth()
   const navigation = getNavigationItems(role)
+  const summary = useDashboardSummary(30)
+  const openPurchaseOrders = useDashboardOpenPurchaseOrders()
+  const overduePurchaseOrder = openPurchaseOrders.data?.find(
+    (purchaseOrder) => purchaseOrder.is_overdue,
+  )
+  const overdueDays = getDaysOverdue(
+    overduePurchaseOrder?.expected_date ?? null,
+  )
+
+  function submitGlobalSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const search = globalSearch.trim()
+    if (!search) return
+    navigate(`/products?search=${encodeURIComponent(search)}`)
+  }
 
   async function handleLogout() {
     if (loggingOut) return
@@ -118,7 +163,7 @@ export function AppLayout() {
   }
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia('(min-width: 768px)')
+    const mediaQuery = window.matchMedia('(min-width: 48rem)')
     function updateDesktop(value: MediaQueryListEvent | MediaQueryList) {
       setIsDesktop(value.matches)
     }
@@ -195,9 +240,6 @@ export function AppLayout() {
         user={user}
         collapsed={desktopSidebarCollapsed}
         isLoggingOut={loggingOut}
-        onToggle={() =>
-          setDesktopSidebarCollapsed((collapsed) => !collapsed)
-        }
         onLogout={() => void handleLogout()}
       />
 
@@ -207,8 +249,8 @@ export function AppLayout() {
         animate={{
           marginLeft: isDesktop
             ? desktopSidebarCollapsed
-              ? 64
-              : 240
+              ? DESKTOP_SIDEBAR_WIDTHS.collapsed
+              : DESKTOP_SIDEBAR_WIDTHS.expanded
             : 0,
         }}
         transition={
@@ -218,52 +260,163 @@ export function AppLayout() {
         }
         className="min-h-svh"
       >
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-surface px-4">
-          <button
-            type="button"
-            ref={menuButtonRef}
-            aria-label="Open navigation"
-            className="inline-flex h-11 items-center gap-2 rounded-md border border-border-strong px-3 text-sm font-medium text-secondary hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
-            onClick={() => setDrawerOpen(true)}
-          >
-            <Menu aria-hidden="true" className="size-4" />
-            <span>Menu</span>
-          </button>
-          <div className="flex items-center gap-2 md:hidden">
-            <div className="flex size-7 items-center justify-center rounded-md bg-primary text-xs font-bold text-white">
-              S
-            </div>
-            <span className="text-sm font-semibold">SHARK</span>
-          </div>
-          <div className="flex items-center gap-2 md:hidden">
-            {user && (
-              <span className="hidden text-right text-xs text-slate-600 sm:block">
-                <span className="block font-medium text-foreground">
-                  {user.full_name || user.username}
-                </span>
-                <span className="capitalize">{role}</span>
-              </span>
-            )}
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-surface px-3">
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => void handleLogout()}
-              disabled={loggingOut}
-              aria-busy={loggingOut || undefined}
-              aria-label={loggingOut ? 'Logging out...' : 'Log out'}
-              className="inline-flex h-11 w-28 items-center justify-center gap-2 rounded-md border border-border-strong px-3 text-sm font-medium text-secondary hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
+              ref={menuButtonRef}
+              aria-label="toggle sidebar"
+              aria-expanded={isDesktop ? !desktopSidebarCollapsed : drawerOpen}
+              className="inline-flex size-8 items-center justify-center rounded-md text-secondary hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              onClick={() => {
+                if (isDesktop) {
+                  setDesktopSidebarCollapsed((collapsed) => !collapsed)
+                } else {
+                  setDrawerOpen(true)
+                }
+              }}
             >
-              {loggingOut ? (
-                <span className="inline-flex items-center gap-2" role="status" aria-label="Logging out...">
-                  <Spinner decorative className="size-4 text-primary" />
-                  <span>Logging out...</span>
-                </span>
-              ) : (
-                <>
-                  <LogOut aria-hidden="true" className="size-4" />
-                  <span>Log out</span>
-                </>
-              )}
+              <PanelLeft aria-hidden="true" className="size-4" />
             </button>
+            <div className="flex items-center gap-2 md:hidden">
+              <div className="flex size-7 items-center justify-center rounded-md bg-primary text-xs font-bold text-white">
+                S
+              </div>
+              <span className="text-sm font-semibold">SHARK</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <form
+              role="search"
+              aria-label="Global search"
+              onSubmit={submitGlobalSearch}
+              className="hidden md:flex"
+            >
+              <label htmlFor="global-search" className="sr-only">
+                Global search
+              </label>
+              <div className="relative">
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500"
+                />
+                <input
+                  id="global-search"
+                  type="search"
+                  aria-label="Global search"
+                  value={globalSearch}
+                  onChange={(event) =>
+                    setGlobalSearch(event.currentTarget.value)
+                  }
+                  placeholder="Search products"
+                  className="h-10 w-64 rounded-md border border-border-strong bg-white pl-9 pr-3 text-sm text-foreground outline-none placeholder:text-slate-500 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/10"
+                />
+              </div>
+            </form>
+
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Notifications"
+                  className="inline-flex size-10 items-center justify-center rounded-md text-secondary hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <Bell aria-hidden="true" className="size-4" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" sideOffset={8} className="w-72 p-3">
+                <p className="text-sm font-semibold text-slate-950">
+                  Inventory alerts
+                </p>
+                {summary.isLoading ? (
+                  <p className="mt-2 text-sm text-slate-600">
+                    Loading alerts...
+                  </p>
+                ) : summary.isError ? (
+                  <p className="mt-2 text-sm text-red-700">
+                    Alerts unavailable.
+                  </p>
+                ) : summary.data ? (
+                  <div className="mt-2 space-y-2 text-sm">
+                    <Link
+                      to="/products?out_of_stock=true"
+                      className="block font-medium text-slate-900 underline-offset-2 hover:underline"
+                    >
+                      {summary.data.out_of_stock_count} out of stock
+                    </Link>
+                    <Link
+                      to="/products?low_stock=true"
+                      className="block font-medium text-slate-900 underline-offset-2 hover:underline"
+                    >
+                      {summary.data.low_stock_count} low stock
+                    </Link>
+                    <Link
+                      to="/purchase-orders"
+                      className="block font-medium text-slate-900 underline-offset-2 hover:underline"
+                    >
+                      {summary.data.alert_counts.overdue_purchase_orders}{' '}
+                      overdue PO
+                      {summary.data.alert_counts.overdue_purchase_orders === 1
+                        ? ''
+                        : 's'}
+                    </Link>
+                    {overduePurchaseOrder && overdueDays && (
+                      <p className="text-xs text-slate-600">
+                        {overduePurchaseOrder.po_number} {overdueDays} days
+                        overdue
+                      </p>
+                    )}
+                  </div>
+                ) : null}
+              </PopoverContent>
+            </Popover>
+
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Open top bar account menu"
+                  className="inline-flex h-10 items-center gap-2 rounded-md px-2 text-secondary hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <UserRound aria-hidden="true" className="size-4" />
+                  <span className="hidden text-sm font-medium text-slate-700 sm:inline">
+                    {user?.username}
+                  </span>
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" sideOffset={8} className="w-56 p-2">
+                {user && (
+                  <div className="px-2 py-2">
+                    <p className="text-sm font-semibold text-foreground">
+                      {user.full_name || user.username}
+                    </p>
+                    <p className="mt-0.5 text-xs capitalize text-secondary">
+                      {role}
+                    </p>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  disabled={loggingOut}
+                  aria-label={loggingOut ? 'Logging out...' : 'Log out'}
+                  aria-busy={loggingOut || undefined}
+                  className="flex h-11 w-full items-center gap-2 rounded-md px-2 text-sm font-medium text-secondary outline-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {loggingOut ? (
+                    <>
+                      <Spinner decorative className="size-4" />
+                      <span>Logging out...</span>
+                    </>
+                  ) : (
+                    <>
+                      <LogOut aria-hidden="true" className="size-4" />
+                      <span>Log out</span>
+                    </>
+                  )}
+                </button>
+              </PopoverContent>
+            </Popover>
           </div>
         </header>
 

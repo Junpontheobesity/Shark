@@ -59,14 +59,16 @@ export function ProductDetailPage() {
     {
       id: 'quantity',
       header: 'Quantity change',
+      align: 'right',
       cell: (row) => String(row.quantity_change),
     },
     {
       id: 'balance',
       header: 'Balance after',
+      align: 'right',
       cell: (row) => String(row.balance_after),
     },
-    { id: 'cost', header: 'Unit cost', cell: (row) => row.unit_cost },
+    { id: 'cost', header: 'Unit cost', align: 'right', cell: (row) => row.unit_cost },
     {
       id: 'created',
       header: 'Created',

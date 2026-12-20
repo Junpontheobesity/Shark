@@ -50,6 +50,7 @@ For every implementation request:
 2. Read the skills explicitly mentioned by the user.
 3. Read clearly needed supporting skills from the installed skills (section 3).
 4. Read the approved SHARK design docs relevant to the task (business rules, database design, backend and frontend architecture, API docs). They live in `docs/`. If the request conflicts with an approved doc, flag it instead of silently deviating.
+   - Before frontend implementation work, read `docs/FRONTEND-IMPLEMENTATION-PLAN.md` and `docs/IMPLEMENTATION-PROGRESS.md`; follow the next checkpoint and its review gate, record a checkpoint as active once its start is approved, and mark it complete only after review and approval.
 5. Inspect relevant code.
 6. Ask a focused question only if the task has meaningful ambiguity.
 7. Create a detailed prompt file in `prompts/`.

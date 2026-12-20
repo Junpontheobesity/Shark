@@ -24,41 +24,47 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [isInitializing, setIsInitializing] = useState(true)
   const mounted = useRef(true)
+  const restorePromise = useRef<Promise<AuthUser | null> | null>(null)
 
   useEffect(() => {
     mounted.current = true
     let cancelled = false
 
-    async function restoreSession() {
+    function getRestorePromise(): Promise<AuthUser | null> {
+      if (restorePromise.current) {
+        return restorePromise.current
+      }
+
+      restorePromise.current = restoreSession()
+      return restorePromise.current
+    }
+
+    async function restoreSession(): Promise<AuthUser | null> {
       const refreshToken = getRefreshToken()
       if (!refreshToken) {
         clearTokens()
-        if (!cancelled) {
-          setUser(null)
-          setIsInitializing(false)
-        }
-        return
+        return null
       }
 
-      try {
-        const refreshed = await refreshSession()
-        setAccessToken(refreshed.access)
-        setRefreshToken(refreshed.refresh)
-        const currentUser = await getCurrentUser()
-        if (!cancelled) {
-          setUser(currentUser)
-          setIsInitializing(false)
-        }
-      } catch {
-        clearTokens()
-        if (!cancelled) {
-          setUser(null)
-          setIsInitializing(false)
-        }
-      }
+      const refreshed = await refreshSession()
+      setAccessToken(refreshed.access)
+      setRefreshToken(refreshed.refresh)
+      return getCurrentUser()
     }
 
-    void restoreSession()
+    void getRestorePromise().then(
+      (currentUser) => {
+        if (cancelled) return
+        setUser(currentUser)
+        setIsInitializing(false)
+      },
+      () => {
+        if (cancelled) return
+        clearTokens()
+        setUser(null)
+        setIsInitializing(false)
+      },
+    )
 
     const handleForcedLogout = () => {
       clearTokens()

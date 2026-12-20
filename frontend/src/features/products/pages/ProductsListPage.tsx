@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { X } from 'lucide-react'
 import { toast } from 'sonner'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FilterBar } from '@/components/FilterBar'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { StatusBadge } from '@/components/StatusBadge'
 import { CatalogImage } from '@/components/CatalogImage'
+import { Badge } from '@/components/ui/badge'
 import { useUpdateProduct } from '@/features/products/hooks'
 import { useAuth } from '@/features/auth/useAuth'
 import { useCategories } from '@/features/categories/hooks'
@@ -80,6 +82,7 @@ export function ProductsListPage() {
   const categoryValue = searchParams.get('category')
   const category = categoryValue ? Number(categoryValue) : undefined
   const lowStock = parseBoolean(searchParams.get('low_stock'))
+  const outOfStock = parseBoolean(searchParams.get('out_of_stock'))
   const isActive = parseBoolean(searchParams.get('is_active'))
   const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1)
   const pageSize = 20
@@ -88,6 +91,7 @@ export function ProductsListPage() {
     search,
     category,
     low_stock: lowStock,
+    out_of_stock: outOfStock,
     is_active: isActive,
     page,
     page_size: pageSize,
@@ -136,16 +140,19 @@ export function ProductsListPage() {
     {
       id: 'selling_price',
       header: 'Selling Price',
+      align: 'right',
       cell: (product) => `$${product.selling_price}`,
     },
     {
       id: 'unit_cost',
       header: 'Unit Cost',
+      align: 'right',
       cell: (product) => `$${product.unit_cost}`,
     },
     {
       id: 'quantity_on_hand',
       header: 'On Hand',
+      align: 'right',
       sortable: false,
       cell: (product) => String(product.quantity_on_hand),
     },
@@ -186,11 +193,32 @@ export function ProductsListPage() {
     )
   }
 
+  function removeOutOfStockFilter() {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.delete('out_of_stock')
+        next.delete('page')
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  const pageTitle =
+    outOfStock === true
+      ? products.data
+        ? `${products.data.count} ${
+            products.data.count === 1 ? 'product' : 'products'
+          } out of stock`
+        : 'Products out of stock'
+      : 'Products'
+
   return (
     <section className="space-y-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Products</h1>
+          <h1 className="text-2xl font-semibold">{pageTitle}</h1>
           <p className="mt-1 text-sm text-slate-600">
             Catalog items and current stock levels
           </p>
@@ -204,6 +232,20 @@ export function ProductsListPage() {
           </Link>
         )}
       </div>
+
+      {outOfStock === true && (
+        <button
+          type="button"
+          aria-label="Remove out of stock filter"
+          onClick={removeOutOfStockFilter}
+          className="inline-flex w-fit rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <Badge variant="destructive" className="gap-1">
+            Out of stock
+            <X aria-hidden="true" className="size-3" />
+          </Badge>
+        </button>
+      )}
 
       <FilterBar
         filters={[
@@ -248,7 +290,11 @@ export function ProductsListPage() {
             ? 'Products could not be loaded.'
             : undefined
         }
-        emptyMessage="No products found."
+        emptyMessage={
+          outOfStock === true
+            ? 'Nothing is out of stock.'
+            : 'No products found.'
+        }
       />
     </section>
   )

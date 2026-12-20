@@ -1,7 +1,15 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   role: 'admin' as 'admin' | 'storekeeper',
@@ -71,6 +79,22 @@ vi.mock('@/features/categories/hooks', () => ({
 
 import { ProductsListPage } from './ProductsListPage'
 
+function LocationOutput() {
+  const location = useLocation()
+  return (
+    <output data-testid="location-search">{location.search}</output>
+  )
+}
+
+beforeAll(() => {
+  if (!Element.prototype.scrollIntoView) {
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      value: vi.fn(),
+      writable: true,
+    })
+  }
+})
+
 describe('ProductsListPage', () => {
   beforeEach(() => {
     mocks.role = 'admin'
@@ -84,6 +108,27 @@ describe('ProductsListPage', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    mocks.products.data.count = 1
+    mocks.products.data.results = [
+      {
+        id: 12,
+        sku: 'SPK-001',
+        name: 'Bluetooth Speaker',
+        category: 3,
+        category_name: 'Audio',
+        description: 'Portable speaker',
+        unit_cost: '25.00',
+        selling_price: '39.99',
+        reorder_level: 5,
+        quantity_on_hand: 3,
+        stock_status: 'LOW_STOCK',
+        tracks_serial: 0,
+        is_active: true,
+        image_url: null,
+        created_at: '2026-12-15T00:00:00Z',
+        updated_at: '2026-12-15T00:00:00Z',
+      },
+    ]
   })
 
   it('binds low_stock=true in the URL to the products query', () => {
@@ -94,6 +139,83 @@ describe('ProductsListPage', () => {
     )
 
     expect(mocks.productParams).toMatchObject({ low_stock: true })
+  })
+
+  it('binds out_of_stock=true and renders a removable active filter', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter
+        initialEntries={[
+          '/products?out_of_stock=true&search=laptop&category=3',
+        ]}
+      >
+        <ProductsListPage />
+        <LocationOutput />
+      </MemoryRouter>,
+    )
+
+    expect(mocks.productParams).toMatchObject({ out_of_stock: true })
+    expect(
+      screen.getByRole('button', { name: 'Remove out of stock filter' }),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Remove out of stock filter' }),
+    )
+
+    await waitFor(() => {
+      const locationSearch = screen.getByTestId('location-search').textContent
+      expect(locationSearch).toContain('search=laptop')
+      expect(locationSearch).toContain('category=3')
+      expect(locationSearch).not.toContain('out_of_stock')
+      expect(locationSearch).not.toContain('page=')
+    })
+  })
+
+  it('shows an out-of-stock count and empty state', () => {
+    mocks.products.data.count = 0
+    mocks.products.data.results = []
+
+    render(
+      <MemoryRouter initialEntries={['/products?out_of_stock=true']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    expect(
+      screen.getByRole('heading', { name: '0 products out of stock' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Nothing is out of stock.')).toBeInTheDocument()
+  })
+
+  it('resets pagination and preserves unrelated query parameters when filtering', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter
+        initialEntries={[
+          '/products?page=3&search=laptop&keep=original',
+        ]}
+      >
+        <ProductsListPage />
+        <LocationOutput />
+      </MemoryRouter>,
+    )
+
+    await user.click(screen.getByRole('combobox', { name: 'Stock' }))
+    await user.click(await screen.findByRole('option', { name: 'Low stock' }))
+
+    await waitFor(() => {
+      const locationSearch = screen.getByTestId('location-search').textContent
+      expect(locationSearch).toContain('low_stock=true')
+      expect(locationSearch).toContain('search=laptop')
+      expect(locationSearch).toContain('keep=original')
+      expect(locationSearch).not.toContain('page=')
+    })
+    expect(mocks.productParams).toMatchObject({
+      search: 'laptop',
+      low_stock: true,
+      page: 1,
+    })
   })
 
   it('renders products and an admin-only add action', () => {

@@ -1,6 +1,15 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useProducts } from '@/features/products/hooks'
 import {
   useStockDocuments,
@@ -95,9 +104,9 @@ export function StockHistoryPage() {
     },
     { id: 'type', header: 'Type', cell: (row) => row.doc_type },
     { id: 'product', header: 'Product', cell: (row) => productName(row.product) },
-    { id: 'quantity', header: 'Quantity', cell: (row) => String(row.quantity_change) },
-    { id: 'balance', header: 'Balance after', cell: (row) => String(row.balance_after) },
-    { id: 'cost', header: 'Unit cost', cell: (row) => row.unit_cost },
+    { id: 'quantity', header: 'Quantity', align: 'right', cell: (row) => String(row.quantity_change) },
+    { id: 'balance', header: 'Balance after', align: 'right', cell: (row) => String(row.balance_after) },
+    { id: 'cost', header: 'Unit cost', align: 'right', cell: (row) => row.unit_cost },
     { id: 'created', header: 'Created', cell: (row) => formatDateTime(row.created_at) },
   ]
 
@@ -122,53 +131,65 @@ export function StockHistoryPage() {
     <section className="space-y-5">
       <h1 className="text-2xl font-semibold">Stock history</h1>
 
-      <div className="flex flex-wrap gap-2">
-        <div className="min-w-44 space-y-1">
-          <label className="text-sm font-medium" htmlFor="history-product">Product</label>
-          <select
-            id="history-product"
-            aria-label="Product"
-            className="h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm"
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+        <div className="min-w-44">
+          <Label htmlFor="history-product">Product</Label>
+          <Select
             value={productId ? String(productId) : ''}
-            onChange={(event) => setFilter('product', event.currentTarget.value)}
+            onValueChange={(value) => setFilter('product', value)}
           >
-            <option value="">All products</option>
-            {productOptions.map((product) => (
-              <option key={product.id} value={product.id}>{product.name}</option>
-            ))}
-          </select>
+            <SelectTrigger
+              id="history-product"
+              aria-label="Product"
+              className="mt-1"
+            >
+              <SelectValue placeholder="All products" />
+            </SelectTrigger>
+            <SelectContent>
+              {productOptions.map((product) => (
+                <SelectItem key={product.id} value={String(product.id)}>
+                  {product.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        <div className="min-w-44 space-y-1">
-          <label className="text-sm font-medium" htmlFor="history-type">Type</label>
-          <select
-            id="history-type"
-            aria-label="Type"
-            className="h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm"
+        <div className="min-w-44">
+          <Label htmlFor="history-type">Type</Label>
+          <Select
             value={type ?? ''}
-            onChange={(event) => setFilter('type', event.currentTarget.value)}
+            onValueChange={(value) => setFilter('type', value)}
           >
-            <option value="">All types</option>
-            <option value="RECEIPT">Receipt</option>
-            <option value="ISSUE">Issue</option>
-            <option value="ADJUSTMENT">Adjustment</option>
-          </select>
+            <SelectTrigger
+              id="history-type"
+              aria-label="Type"
+              className="mt-1"
+            >
+              <SelectValue placeholder="All types" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="RECEIPT">Receipt</SelectItem>
+              <SelectItem value="ISSUE">Issue</SelectItem>
+              <SelectItem value="ADJUSTMENT">Adjustment</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
-        <div className="space-y-1">
-          <label className="text-sm font-medium" htmlFor="history-date-from">From</label>
-          <input
+        <div className="min-w-44">
+          <Label htmlFor="history-date-from">From</Label>
+          <Input
             id="history-date-from"
             type="date"
-            className="h-11 rounded-md border border-slate-300 bg-white px-3 text-sm"
+            className="mt-1"
             value={dateFrom ?? ''}
             onChange={(event) => setFilter('date_from', event.currentTarget.value)}
           />
         </div>
-        <div className="space-y-1">
-          <label className="text-sm font-medium" htmlFor="history-date-to">To</label>
-          <input
+        <div className="min-w-44">
+          <Label htmlFor="history-date-to">To</Label>
+          <Input
             id="history-date-to"
             type="date"
-            className="h-11 rounded-md border border-slate-300 bg-white px-3 text-sm"
+            className="mt-1"
             value={dateTo ?? ''}
             onChange={(event) => setFilter('date_to', event.currentTarget.value)}
           />

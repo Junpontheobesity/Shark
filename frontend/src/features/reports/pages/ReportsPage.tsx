@@ -82,21 +82,25 @@ export function ReportsPage() {
     {
       id: 'on_hand',
       header: 'On hand',
+      align: 'right',
       cell: (row) => String(row.quantity_on_hand),
     },
     {
       id: 'unit_cost',
       header: 'Unit cost',
+      align: 'right',
       cell: (row) => `$${row.unit_cost}`,
     },
     {
       id: 'stock_value',
       header: 'Stock value',
+      align: 'right',
       cell: (row) => `$${row.stock_value}`,
     },
     {
       id: 'reorder_level',
       header: 'Reorder level',
+      align: 'right',
       cell: (row) => String(row.reorder_level),
     },
   ]
@@ -112,21 +116,25 @@ export function ReportsPage() {
     {
       id: 'on_hand',
       header: 'On hand',
+      align: 'right',
       cell: (row) => String(row.quantity_on_hand),
     },
     {
       id: 'reorder_level',
       header: 'Reorder level',
+      align: 'right',
       cell: (row) => String(row.reorder_level),
     },
     {
       id: 'shortfall',
       header: 'Shortfall',
+      align: 'right',
       cell: (row) => String(row.shortfall),
     },
     {
       id: 'on_order',
       header: 'On order',
+      align: 'right',
       cell: (row) => String(row.on_order),
     },
   ]

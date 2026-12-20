@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import {
   Table,
   TableBody,
@@ -16,6 +17,7 @@ export interface DataTableColumn<T> {
   header: ReactNode
   sortLabel?: string
   sortable?: boolean
+  align?: 'left' | 'right'
   cell: (row: T) => ReactNode
 }
 
@@ -55,14 +57,25 @@ export function DataTable<T>({
   emptyMessage = 'No results found.',
   onRetry,
 }: DataTableProps<T>) {
-  const pageCount = Math.max(1, Math.ceil(total / Math.max(pageSize, 1)))
+  const safePageSize = Math.max(pageSize, 1)
+  const pageCount = Math.max(1, Math.ceil(total / safePageSize))
+  const visibleStart =
+    rows.length > 0 && page >= 1 ? (page - 1) * safePageSize + 1 : 0
+  const visibleEnd =
+    visibleStart > 0 ? Math.min(visibleStart + rows.length - 1, total) : 0
+  const resultSummary =
+    total === 0
+      ? 'Showing 0 results'
+      : visibleStart > 0
+        ? `Showing ${visibleStart}-${visibleEnd} of ${total} results`
+        : `Showing 0 of ${total} results`
   const busy = isLoading
   const failed =
     !isLoading && error !== undefined && error !== null && error !== false
 
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-md border border-slate-200 bg-white md:max-h-[70vh] md:overflow-auto">
         <Table aria-busy={busy} aria-label="Data results">
           <TableHeader>
             <TableRow>
@@ -76,12 +89,20 @@ export function DataTable<T>({
                 return (
                   <TableHead
                     key={column.id}
+                    className={cn(
+                      'md:sticky md:top-0 md:z-10 md:bg-white',
+                      column.align === 'right' && 'text-right',
+                    )}
                     aria-sort={column.sortable ? direction : undefined}
                   >
                     {column.sortable ? (
                       <button
                         type="button"
-                        className="inline-flex min-h-11 items-center gap-2 font-medium text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
+                        className={cn(
+                          'inline-flex min-h-[40px] items-center gap-2 font-medium text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950',
+                          column.align === 'right' &&
+                            'w-full justify-end text-right',
+                        )}
                         aria-label={`Sort by ${column.sortLabel ?? column.id}`}
                         onClick={() =>
                           onSortChange({
@@ -158,7 +179,14 @@ export function DataTable<T>({
               rows.map((row) => (
                 <TableRow key={getRowId(row)}>
                   {columns.map((column) => (
-                    <TableCell key={column.id}>{column.cell(row)}</TableCell>
+                    <TableCell
+                      key={column.id}
+                      className={cn(
+                        column.align === 'right' && 'text-right tabular-nums',
+                      )}
+                    >
+                      {column.cell(row)}
+                    </TableCell>
                   ))}
                 </TableRow>
               ))
@@ -166,10 +194,13 @@ export function DataTable<T>({
           </TableBody>
         </Table>
       </div>
-      <div className="flex items-center justify-between gap-3 text-sm text-slate-600">
-        <p>
-          Page {page} of {pageCount}
-        </p>
+      <div className="flex flex-col gap-3 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <p aria-live="polite">{resultSummary}</p>
+          <p>
+            Page {page} of {pageCount}
+          </p>
+        </div>
         <div className="flex items-center gap-2">
           <Button
             variant="outline"

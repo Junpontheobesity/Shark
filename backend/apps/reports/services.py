@@ -261,7 +261,6 @@ def get_dashboard_low_stock():
 
     products = Product.objects.filter(
         is_active=True,
-        quantity_on_hand__gt=0,
     ).filter(quantity_on_hand__lte=F("reorder_level"))
     result = []
     for product in products:

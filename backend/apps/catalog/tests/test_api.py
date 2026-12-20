@@ -287,6 +287,39 @@ class CatalogApiTests(TestCase):
         self.assertNotIn(self.inactive_low_product.id, ids)
         self.assertNotIn(self.out_product.id, ids)
 
+    def test_out_of_stock_filter_returns_only_active_zero_stock(self):
+        for user in (self.keeper, self.admin):
+            with self.subTest(role=user.role):
+                self.authenticate(user)
+                response = self.client.get(
+                    "/api/v1/products/",
+                    {"out_of_stock": "true"},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                ids = [
+                    item["id"] for item in response.data["results"]
+                ]
+                self.assertIn(self.out_product.id, ids)
+                self.assertNotIn(self.low_product.id, ids)
+                self.assertNotIn(self.normal_product.id, ids)
+                self.assertNotIn(self.inactive_low_product.id, ids)
+
+    def test_combined_low_and_out_of_stock_filters_return_empty(self):
+        self.authenticate(self.keeper)
+
+        response = self.client.get(
+            "/api/v1/products/",
+            {
+                "low_stock": "true",
+                "out_of_stock": "true",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 0)
+        self.assertEqual(response.data["results"], [])
+
     def test_product_list_includes_computed_stock_status(self):
         zero_reorder = Product.objects.create(
             sku="ZERO-REORDER",

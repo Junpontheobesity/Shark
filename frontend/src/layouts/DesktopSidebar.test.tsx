@@ -7,7 +7,7 @@ function setReducedMotion(matches: boolean) {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: (query: string) => ({
-      matches: query.includes('prefers-reduced-motion') ? matches : query.includes('min-width: 768px'),
+      matches: query.includes('prefers-reduced-motion') ? matches : query.includes('min-width: 48rem'),
       media: query,
       onchange: null,
       addListener: () => undefined,
@@ -28,7 +28,6 @@ function renderSidebar({
   role?: 'admin' | 'storekeeper'
   collapsed?: boolean
 } = {}) {
-  const onToggle = vi.fn()
   const onLogout = vi.fn()
   render(
     <MemoryRouter initialEntries={[pathname]}>
@@ -44,26 +43,31 @@ function renderSidebar({
         }}
         collapsed={collapsed}
         isLoggingOut={false}
-        onToggle={onToggle}
         onLogout={onLogout}
       />
     </MemoryRouter>,
   )
-  return { onToggle, onLogout }
+  return { onLogout }
 }
 
 describe('DesktopSidebar', () => {
   beforeEach(() => {
+    document.documentElement.style.fontSize = '12.8px'
     setReducedMotion(false)
   })
 
-  it('renders the expanded sidebar with 240px and route labels', () => {
+  it('renders the expanded sidebar at 179.2px with route labels', () => {
     renderSidebar({ pathname: '/dashboard' })
 
     const aside = screen.getByRole('complementary', { name: 'Desktop navigation' })
-    expect(aside).toHaveStyle({ width: '240px' })
-    expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toBeInTheDocument()
+    expect(aside).toHaveStyle({ width: '179.2px' })
+    const dashboard = screen.getByRole('link', { name: 'Dashboard' })
+    expect(dashboard).toBeInTheDocument()
+    expect(dashboard.querySelector('svg')).toHaveClass('size-4.5')
+    expect(aside).toHaveClass('overflow-visible')
+    expect(screen.queryByRole('button', { name: 'toggle sidebar' })).not.toBeInTheDocument()
+    expect(aside.firstElementChild).toHaveClass('justify-center')
+    expect(aside.firstElementChild?.firstElementChild).toHaveClass('justify-center')
     expect(screen.getByRole('navigation', { name: 'Primary' })).toHaveClass(
       '[scrollbar-width:none]',
     )
@@ -73,7 +77,7 @@ describe('DesktopSidebar', () => {
     renderSidebar({ pathname: '/dashboard' })
 
     const dashboard = screen.getByRole('link', { name: 'Dashboard' })
-    expect(dashboard).toHaveClass('h-9', 'gap-2', 'px-2', 'text-[13px]', 'leading-5')
+    expect(dashboard).toHaveClass('h-9', 'gap-2', 'px-2', 'text-[0.8125rem]', 'leading-5')
     expect(dashboard.querySelector('span.whitespace-nowrap')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Purchase orders' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Open account menu' })).toHaveClass('h-12')
@@ -82,11 +86,32 @@ describe('DesktopSidebar', () => {
   it('renders compact icons without route labels', () => {
     renderSidebar({ pathname: '/inventory', role: 'admin', collapsed: true })
 
-    expect(screen.getByRole('complementary', { name: 'Desktop navigation' })).toHaveStyle({
+    const sidebar = screen.getByRole('complementary', { name: 'Desktop navigation' })
+    expect(sidebar).toHaveStyle({
       width: '64px',
     })
-    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument()
+    expect(sidebar).toHaveClass('fixed', 'inset-y-0')
+    expect(sidebar).not.toHaveClass('h-dvh')
+    expect(screen.queryByRole('button', { name: 'toggle sidebar' })).not.toBeInTheDocument()
     expect(screen.queryByText('SHARK', { exact: true })).not.toBeInTheDocument()
+  })
+
+  it('keeps collapsed branding and active navigation contained and centered', () => {
+    renderSidebar({ pathname: '/dashboard', collapsed: true })
+
+    const sidebar = screen.getByRole('complementary', { name: 'Desktop navigation' })
+    const header = sidebar.firstElementChild
+    const navigation = screen.getByRole('navigation', { name: 'Navigation groups' })
+    const overview = screen.getByRole('button', { name: 'Overview' })
+    const activePill = overview.querySelector('span[aria-hidden="true"]')
+
+    expect(sidebar).toHaveClass('hidden', 'md:flex', 'overflow-visible')
+    expect(header).toHaveClass('justify-center')
+    expect(navigation).toHaveClass('flex-1', 'px-3')
+    expect(overview).toHaveClass('w-full', 'h-13', 'min-w-0')
+    expect(overview.querySelector('svg')).toHaveClass('size-4.5')
+    expect(activePill).toHaveClass('inset-0')
+    expect(sidebar.lastElementChild).toHaveClass('shrink-0')
   })
 
   it.each([
@@ -122,11 +147,8 @@ describe('DesktopSidebar', () => {
     expect(overview).toHaveFocus()
   })
 
-  it('calls toggle and logout actions', () => {
-    const { onToggle, onLogout } = renderSidebar({ pathname: '/dashboard' })
-
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
-    expect(onToggle).toHaveBeenCalledOnce()
+  it('calls the logout action', () => {
+    const { onLogout } = renderSidebar({ pathname: '/dashboard' })
 
     fireEvent.click(screen.getByRole('button', { name: 'Open account menu' }))
     fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
@@ -136,6 +158,6 @@ describe('DesktopSidebar', () => {
   it('renders immediately without movement under reduced motion', () => {
     setReducedMotion(true)
     renderSidebar({ pathname: '/dashboard' })
-    expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'Desktop navigation' })).toBeInTheDocument()
   })
 })

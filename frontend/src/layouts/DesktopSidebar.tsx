@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ChevronLeft, ChevronRight, LogOut, PanelLeftOpen, UserRound } from 'lucide-react'
+import { ChevronRight, LogOut, UserRound } from 'lucide-react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/xevrion-loader-set'
@@ -9,13 +9,15 @@ import {
   getNavigationGroups,
   getNavigationItems,
 } from './navigationConfig'
+import { DESKTOP_SIDEBAR_WIDTHS } from './sidebarSizing'
+
+const SIDEBAR_NAV_ICON_SIZE_CLASS = 'size-4.5'
 
 interface DesktopSidebarProps {
   role: AuthRole | null
   user: AuthUser | null
   collapsed: boolean
   isLoggingOut: boolean
-  onToggle: () => void
   onLogout: () => void
 }
 
@@ -24,7 +26,6 @@ export function DesktopSidebar({
   user,
   collapsed,
   isLoggingOut,
-  onToggle,
   onLogout,
 }: DesktopSidebarProps) {
   const { pathname } = useLocation()
@@ -41,17 +42,21 @@ export function DesktopSidebar({
     <motion.aside
       aria-label="Desktop navigation"
       initial={false}
-      animate={{ width: collapsed ? 64 : 240 }}
+      animate={{
+        width: collapsed
+          ? DESKTOP_SIDEBAR_WIDTHS.collapsed
+          : DESKTOP_SIDEBAR_WIDTHS.expanded,
+      }}
       transition={sidebarTransition}
       className="fixed inset-y-0 left-0 z-30 hidden flex-col overflow-visible border-r border-primary-hover bg-primary md:flex"
     >
-      <div
-        className={`flex h-16 shrink-0 items-center border-b border-white/10 px-3 ${
-          collapsed ? 'flex-col justify-center gap-2' : 'justify-between'
-        }`}
-      >
-        <div className="flex items-center gap-2">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-white text-sm font-bold text-primary">
+      <div className="flex h-12 shrink-0 items-center justify-center border-b border-white/10 px-3">
+        <div className="flex items-center justify-center gap-2">
+          <div
+            className={`flex shrink-0 items-center justify-center rounded-md bg-white font-bold text-primary ${
+              collapsed ? 'size-7 text-xs' : 'size-8 text-sm'
+            }`}
+          >
             S
           </div>
           <AnimatePresence initial={false}>
@@ -64,30 +69,15 @@ export function DesktopSidebar({
                 className="overflow-hidden whitespace-nowrap"
               >
                 <p className="text-sm font-semibold leading-none text-white">SHARK</p>
-                <p className="mt-1 text-[11px] leading-none text-slate-300">Inventory</p>
+                <p className="mt-1 text-[0.6875rem] leading-none text-slate-300">Inventory</p>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          aria-expanded={!collapsed}
-          className={`inline-flex size-9 shrink-0 items-center justify-center rounded-md text-slate-200 outline-none transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white ${
-            collapsed ? '' : ''
-          }`}
-        >
-          {collapsed ? (
-            <PanelLeftOpen aria-hidden="true" className="size-4" />
-          ) : (
-            <ChevronLeft aria-hidden="true" className="size-4" />
-          )}
-        </button>
       </div>
 
       {collapsed ? (
-        <nav aria-label="Navigation groups" className="flex flex-1 flex-col gap-1 px-2 pt-4">
+        <nav aria-label="Navigation groups" className="flex min-h-0 flex-1 flex-col gap-1 px-3 pt-4">
           {groups.map((group) => {
             const Icon = group.icon
             const firstItem = items.find((item) => item.group === group.id)
@@ -100,24 +90,22 @@ export function DesktopSidebar({
                 onClick={() => navigate(firstItem.to)}
                 aria-label={group.label}
                 aria-pressed={active}
-                className="group relative flex size-12 items-center justify-center rounded-md text-slate-200 outline-none transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white"
+                className="group relative flex h-13 w-full min-w-0 items-center justify-center rounded-md text-slate-200 outline-none transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white"
               >
                 {active && (
-                  <motion.span
-                    layoutId="desktop-sidebar-active"
+                  <span
                     aria-hidden="true"
-                    className="absolute inset-1.5 rounded-md bg-white"
-                    transition={sidebarTransition}
+                    className="absolute inset-0 rounded-md bg-white"
                   />
                 )}
                 <Icon
                   aria-hidden="true"
-                  className={`relative size-5 shrink-0 ${active ? 'text-primary' : 'text-slate-200'}`}
+                  className={`relative ${SIDEBAR_NAV_ICON_SIZE_CLASS} shrink-0 ${active ? 'text-primary' : 'text-slate-200'}`}
                   strokeWidth={active ? 2.25 : 2}
                 />
                 <span
                   role="tooltip"
-                  className="pointer-events-none absolute left-[calc(100%+8px)] top-1/2 z-50 -translate-x-1 -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-md transition duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100"
+                  className="pointer-events-none absolute left-[calc(100%+0.5rem)] top-1/2 z-50 -translate-x-1 -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-md transition duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100"
                 >
                   {group.label}
                 </span>
@@ -142,7 +130,7 @@ export function DesktopSidebar({
                     : ''
                 }
               >
-                <p className="mb-1 px-2 text-[10px] leading-[14px] font-semibold uppercase tracking-[0.08em] text-slate-300">
+                <p className="mb-1 px-2 text-[0.625rem] leading-[0.875rem] font-semibold uppercase tracking-[0.08em] text-slate-300">
                   {group.label}
                 </p>
                 <div className="space-y-0.5">
@@ -153,7 +141,7 @@ export function DesktopSidebar({
                         key={item.to}
                         to={item.to}
                         className={({ isActive }) =>
-                          `relative flex h-9 items-center gap-2 rounded-md px-2 text-[13px] leading-5 font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-white ${
+                          `relative flex h-9 items-center gap-2 rounded-md px-2 text-[0.8125rem] leading-5 font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-white ${
                             isActive
                               ? 'text-primary'
                               : 'text-slate-200 hover:bg-white/10 hover:text-white'
@@ -164,7 +152,7 @@ export function DesktopSidebar({
                           <>
                             {isActive && (
                               <motion.span
-                                layoutId="desktop-sidebar-active"
+                                layoutId="desktop-sidebar-active-expanded"
                                 aria-hidden="true"
                                 className="absolute inset-0 rounded-md bg-white"
                                 transition={sidebarTransition}
@@ -172,7 +160,7 @@ export function DesktopSidebar({
                             )}
                             <Icon
                               aria-hidden="true"
-                              className="relative size-4 shrink-0"
+                              className={`relative ${SIDEBAR_NAV_ICON_SIZE_CLASS} shrink-0`}
                               strokeWidth={isActive ? 2.25 : 2}
                             />
                             <span className="relative min-w-0 flex-1 whitespace-nowrap">{item.label}</span>
@@ -209,16 +197,16 @@ export function DesktopSidebar({
                   <UserRound aria-hidden="true" className="size-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] leading-4 font-medium text-white">
+                  <p className="truncate text-[0.8125rem] leading-4 font-medium text-white">
                     {user?.full_name || user?.username || 'Account'}
                   </p>
-                  <p className="mt-0.5 text-[11px] leading-4 capitalize text-slate-300">{role}</p>
+                  <p className="mt-0.5 text-[0.6875rem] leading-4 capitalize text-slate-300">{role}</p>
                 </div>
                 <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
               </button>
             )}
           </PopoverTrigger>
-          <PopoverContent side="right" align="end" sideOffset={8} className="w-56 p-2">
+          <PopoverContent side="right" align="end" sideOffset={7} className="w-56 p-2">
             {user && (
               <div className="px-2 py-2">
                 <p className="text-sm font-semibold text-foreground">

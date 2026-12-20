@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardPage } from './DashboardPage'
 
 const mocks = vi.hoisted(() => ({
@@ -64,6 +64,33 @@ const lowStockRows = [
     shortfall: 3,
     on_order: 6,
   },
+  {
+    product_id: 9,
+    sku: 'PHONE-000',
+    name: 'Out of Stock Phone',
+    quantity_on_hand: 0,
+    reorder_level: 5,
+    shortfall: 5,
+    on_order: 0,
+  },
+  {
+    product_id: 6,
+    sku: 'CABLE-001',
+    name: 'Low Stock Cable',
+    quantity_on_hand: 1,
+    reorder_level: 5,
+    shortfall: 4,
+    on_order: 0,
+  },
+  {
+    product_id: 7,
+    sku: 'AABLE-001',
+    name: 'Same Shortfall A',
+    quantity_on_hand: 1,
+    reorder_level: 5,
+    shortfall: 4,
+    on_order: 2,
+  },
 ]
 
 const openPurchaseOrders = [
@@ -72,7 +99,7 @@ const openPurchaseOrders = [
     po_number: 'PO-000008',
     status: 'PARTIALLY_RECEIVED',
     supplier_name: 'Example Supplier',
-    expected_date: '2026-01-10',
+    expected_date: '2026-01-04',
     is_overdue: true,
     outstanding_quantity: 12,
     outstanding_value: '240.00',
@@ -140,7 +167,13 @@ describe('DashboardPage', () => {
     vi.clearAllMocks()
   })
 
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('renders real inventory KPIs, alert links, and admin actions', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-10T12:00:00Z'))
     renderPage('admin')
 
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
@@ -152,37 +185,66 @@ describe('DashboardPage', () => {
     expect(
       screen.getByText('Inventory health and warehouse activity at a glance.'),
     ).toBeInTheDocument()
-    expect(screen.getByText('$1250.00')).toBeInTheDocument()
-    expect(screen.getByText('Retail value: $1800.00')).toBeInTheDocument()
+    const kpiGroup = screen.getByRole('group', {
+      name: 'Inventory key performance indicators',
+    })
+    const kpiLinks = within(kpiGroup).getAllByRole('link')
+    expect(kpiLinks).toHaveLength(4)
+    expect(kpiLinks[0]).toHaveTextContent('Out of stock')
+    expect(kpiLinks[1]).toHaveTextContent('Low stock')
+    expect(kpiLinks[2]).toHaveTextContent('Open purchase orders')
+    expect(kpiLinks[3]).toHaveTextContent('Inventory value')
+
+    const outOfStockCard = kpiLinks[0]
+    const lowStockCard = kpiLinks[1]
+    const openPurchaseOrdersCard = kpiLinks[2]
+    const inventoryValueCard = kpiLinks[3]
+
+    expect(outOfStockCard).toHaveAttribute(
+      'href',
+      '/products?out_of_stock=true',
+    )
+    expect(outOfStockCard.querySelector('article')).toHaveClass(
+      'border-destructive/40',
+    )
+    expect(outOfStockCard).toHaveTextContent('2')
+    expect(outOfStockCard).toHaveTextContent('needs reorder')
+
+    expect(lowStockCard).toHaveAttribute('href', '/products?low_stock=true')
+    expect(lowStockCard.querySelector('article')).toHaveClass(
+      'border-amber-200',
+    )
+    expect(lowStockCard).toHaveTextContent('4')
+    expect(lowStockCard).toHaveTextContent('at or below reorder level')
+
+    expect(openPurchaseOrdersCard).toHaveAttribute(
+      'href',
+      '/purchase-orders',
+    )
+    expect(openPurchaseOrdersCard).toHaveTextContent('3')
+    expect(openPurchaseOrdersCard).toHaveTextContent('$640.00 outstanding')
     expect(
-      within(
-        screen.getAllByRole('heading', { name: 'Low-stock products' })[0]
-          .closest('article')!,
-      ).getByText('4'),
+      within(openPurchaseOrdersCard).getByText('1 overdue'),
     ).toBeInTheDocument()
-    expect(
-      within(
-        screen.getByRole('heading', { name: 'Out-of-stock products' })
-          .closest('article')!,
-      ).getByText('2'),
-    ).toBeInTheDocument()
-    expect(
-      within(
-        screen.getAllByRole('heading', { name: 'Open purchase orders' })[0]
-          .closest('article')!,
-      ).getByText('3'),
-    ).toBeInTheDocument()
-    expect(screen.getByText('$640.00 outstanding')).toBeInTheDocument()
+
+    expect(inventoryValueCard).toHaveAttribute('href', '/products')
+    expect(inventoryValueCard).toHaveTextContent('$1,250')
+    expect(inventoryValueCard).toHaveTextContent('retail $1,800')
+    expect(inventoryValueCard).not.toHaveTextContent('$1,250.00')
+    expect(inventoryValueCard).not.toHaveTextContent('retail $1,800.00')
 
     expect(
-      screen.getByRole('link', { name: 'View products' }),
+      screen.getByRole('link', { name: '2 out of stock' }),
+    ).toHaveAttribute('href', '/products?out_of_stock=true')
+    expect(
+      screen.getByRole('link', { name: '4 low stock' }),
     ).toHaveAttribute('href', '/products?low_stock=true')
     expect(
-      screen.getByRole('link', { name: '1 overdue purchase order' }),
-    ).toHaveAttribute('href', '/purchase-orders')
-    expect(
-      screen.queryByRole('link', { name: /out-of-stock products/i }),
-    ).not.toBeInTheDocument()
+      screen.getByRole('link', {
+        name: 'PO-000008 6 days overdue',
+      }),
+    ).toHaveAttribute('href', '/purchase-orders/8')
+    expect(screen.queryByText('Needs attention')).not.toBeInTheDocument()
 
     expect(screen.getByRole('link', { name: 'Receive stock' })).toHaveAttribute(
       'href',
@@ -192,10 +254,9 @@ describe('DashboardPage', () => {
       'href',
       '/stock/issue',
     )
-    expect(screen.getByRole('link', { name: 'New Purchase Order' })).toHaveAttribute(
-      'href',
-      '/purchase-orders/new',
-    )
+    expect(
+      screen.getByRole('link', { name: 'New purchase order' }),
+    ).toHaveAttribute('href', '/purchase-orders/new')
     expect(screen.getByRole('button', { name: 'Adjust Stock' })).toBeDisabled()
     expect(screen.getByRole('link', { name: 'Add Product' })).toHaveAttribute(
       'href',
@@ -203,7 +264,7 @@ describe('DashboardPage', () => {
     )
   })
 
-  it('renders chart series, table details, and recent activity from API data', () => {
+  it('renders chart series, unified reorder details, and recent activity from API data', () => {
     renderPage('admin')
 
     expect(
@@ -219,19 +280,59 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Phones')).toBeInTheDocument()
     expect(screen.getByText('$1150.00')).toBeInTheDocument()
 
-    const lowStockTable = screen.getByRole('table', {
-      name: 'Low-stock products',
+    const reorderTable = screen.getByRole('table', {
+      name: 'Needs reorder',
     })
-    expect(within(lowStockTable).getByText('PHONE-001')).toBeInTheDocument()
-    expect(within(lowStockTable).getByText('Example Phone')).toHaveAttribute(
+    const reorderRows = within(reorderTable).getAllByRole('row').slice(1)
+    expect(reorderRows[0]).toHaveTextContent('PHONE-000')
+    expect(reorderRows[1]).toHaveTextContent('AABLE-001')
+    expect(reorderRows[2]).toHaveTextContent('CABLE-001')
+    expect(reorderRows[3]).toHaveTextContent('PHONE-001')
+
+    expect(within(reorderRows[0]).getByText('out of stock')).toHaveClass(
+      'text-destructive',
+    )
+    expect(within(reorderRows[1]).getByText('low')).toHaveClass(
+      'text-warning',
+    )
+    expect(within(reorderRows[0]).getAllByRole('cell')[4]).toHaveTextContent(
+      'not ordered',
+    )
+    expect(within(reorderRows[0]).getByRole('link', { name: 'View' }))
+      .toHaveAttribute('href', '/products/9')
+
+    expect(within(reorderTable).getByText('PHONE-001')).toBeInTheDocument()
+    expect(within(reorderTable).getByText('Example Phone')).toHaveAttribute(
       'href',
       '/products/4',
     )
-    expect(within(lowStockTable).getByText('Example Phone')).toHaveClass(
+    expect(within(reorderTable).getByText('Example Phone')).toHaveClass(
       'focus-visible:outline-2',
     )
-    expect(within(lowStockTable).getByText('3')).toBeInTheDocument()
-    expect(within(lowStockTable).getByText('6')).toBeInTheDocument()
+    expect(within(reorderTable).getByText('3')).toBeInTheDocument()
+    expect(within(reorderTable).getByText('6')).toBeInTheDocument()
+
+    expect(
+      screen.getByRole('link', { name: 'View all out of stock' }),
+    ).toHaveAttribute('href', '/products?out_of_stock=true')
+    expect(
+      screen.getByRole('link', { name: 'View all low stock' }),
+    ).toHaveAttribute('href', '/products?low_stock=true')
+
+    const kpiGroup = screen.getByRole('group', {
+      name: 'Inventory key performance indicators',
+    })
+    const layout = screen.getByTestId('needs-reorder-layout')
+    expect(kpiGroup.nextElementSibling).toBe(layout)
+    expect(layout).toHaveClass('grid-cols-1', 'xl:grid-cols-3')
+    expect(
+      screen.getByRole('heading', { name: 'Needs reorder' }).closest('section'),
+    ).toHaveClass('xl:col-span-2')
+    expect(
+      screen
+        .getAllByRole('heading', { name: 'Open purchase orders' })[1]
+        .closest('section'),
+    ).toHaveClass('xl:col-span-1')
 
     const purchaseOrderTable = screen.getByRole('table', {
       name: 'Open purchase orders',
@@ -247,7 +348,7 @@ describe('DashboardPage', () => {
     ).toBeInTheDocument()
     expect(within(purchaseOrderTable).getByText('Overdue')).toBeInTheDocument()
     expect(
-      within(purchaseOrderTable).getByText('Jan 10, 2026'),
+      within(purchaseOrderTable).getByText('Jan 4, 2026'),
     ).toBeInTheDocument()
     expect(
       within(purchaseOrderTable).getByText('$240.00'),
@@ -268,9 +369,73 @@ describe('DashboardPage', () => {
 
     expect(screen.getByRole('link', { name: 'Receive stock' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Issue stock' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'New Purchase Order' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'New purchase order' }),
+    ).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Adjust Stock' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Add Product' })).not.toBeInTheDocument()
+
+    const reorderTable = screen.getByRole('table', { name: 'Needs reorder' })
+    const outOfStockRow = within(reorderTable)
+      .getAllByRole('row')
+      .find((row) => row.textContent?.includes('PHONE-000'))
+    expect(outOfStockRow).toBeDefined()
+    expect(
+      within(outOfStockRow!).getByRole('link', { name: 'View' }),
+    ).toHaveAttribute('href', '/products/9')
+  })
+
+  it('shows a calm all-clear state when nothing needs attention', () => {
+    renderPage('admin', {
+      summary: queryResult({
+        ...summary,
+        low_stock_count: 0,
+        out_of_stock_count: 0,
+        alert_counts: {
+          out_of_stock: 0,
+          overdue_purchase_orders: 0,
+        },
+      }),
+      openPurchaseOrders: queryResult([]),
+    })
+
+    expect(
+      screen.getByText('All stocked, no overdue POs'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: '2 out of stock' }),
+    ).not.toBeInTheDocument()
+
+    const kpiGroup = screen.getByRole('group', {
+      name: 'Inventory key performance indicators',
+    })
+    const outOfStockCard = within(kpiGroup).getByRole('link', {
+      name: /Out of stock/,
+    })
+    const lowStockCard = within(kpiGroup).getByRole('link', {
+      name: /Low stock/,
+    })
+    const openPurchaseOrdersCard = within(kpiGroup).getByRole('link', {
+      name: /Open purchase orders/,
+    })
+
+    expect(outOfStockCard.querySelector('article')).toHaveClass(
+      'border-emerald-200',
+    )
+    expect(outOfStockCard).toHaveTextContent('All stocked')
+    expect(outOfStockCard.querySelector('article')).not.toHaveClass(
+      'border-destructive/40',
+    )
+    expect(lowStockCard.querySelector('article')).toHaveClass(
+      'border-emerald-200',
+    )
+    expect(lowStockCard).toHaveTextContent('All stocked')
+    expect(lowStockCard.querySelector('article')).not.toHaveClass(
+      'border-amber-200',
+    )
+    expect(
+      within(openPurchaseOrdersCard).queryByText(/overdue/),
+    ).not.toBeInTheDocument()
   })
 
   it('updates the selected period and exposes aria-pressed', async () => {
@@ -311,7 +476,7 @@ describe('DashboardPage', () => {
     })
 
     expect(
-      screen.getByRole('status', { name: 'Loading Inventory cost value' }),
+      screen.getByRole('status', { name: 'Loading Out of stock' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Receive stock' })).toBeInTheDocument()
     expect(
@@ -365,6 +530,7 @@ describe('DashboardPage', () => {
     renderPage('admin', {
       categoryValues: queryResult([]),
       movement: queryResult({ ...movement, buckets: [] }),
+      lowStock: queryResult([]),
     })
 
     expect(
@@ -375,7 +541,30 @@ describe('DashboardPage', () => {
         'No stock movement has been recorded for this period.',
       ),
     ).toBeInTheDocument()
+    const emptyState = screen
+      .getByText('Nothing needs reordering')
+      .closest('[role="status"]')
+    expect(emptyState).toBeDefined()
+    expect(emptyState!.querySelector('svg')).toBeInTheDocument()
+    expect(emptyState!.querySelector('svg')).toHaveClass('text-success')
     expect(screen.queryByText('Revenue')).not.toBeInTheDocument()
     expect(screen.queryByText('Profit')).not.toBeInTheDocument()
+  })
+
+  it('isolates and retries a needs-reorder error', async () => {
+    const user = userEvent.setup()
+    const lowStockRetry = vi.fn()
+    renderPage('admin', {
+      lowStock: queryResult(undefined, {
+        isError: true,
+        refetch: lowStockRetry,
+      }),
+    })
+
+    expect(
+      screen.getByText('Products needing reorder could not be loaded.'),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(lowStockRetry).toHaveBeenCalledOnce()
   })
 })

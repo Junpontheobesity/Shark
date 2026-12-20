@@ -39,10 +39,12 @@ export function FilterBar({
   const urlSearch = searchParams.get(searchKey) ?? ''
   const [search, setSearch] = useState(urlSearch)
   const previousUrlSearch = useRef(urlSearch)
+  const searchEdited = useRef(false)
 
   useEffect(() => {
     if (previousUrlSearch.current !== urlSearch) {
       previousUrlSearch.current = urlSearch
+      searchEdited.current = false
       setSearch(urlSearch)
     }
   }, [urlSearch])
@@ -53,11 +55,16 @@ export function FilterBar({
         (current) => {
           const next = new URLSearchParams(current)
           const value = search.trim()
+          const previousValue = next.get(searchKey) ?? ''
           if (value) {
             next.set(searchKey, value)
           } else {
             next.delete(searchKey)
           }
+          if (searchEdited.current && previousValue !== value) {
+            next.delete('page')
+          }
+          searchEdited.current = false
           return next
         },
         { replace: true },
@@ -76,6 +83,7 @@ export function FilterBar({
         } else {
           next.delete(key)
         }
+        next.delete('page')
         return next
       },
       { replace: true },
@@ -91,7 +99,10 @@ export function FilterBar({
           type="search"
           aria-label={searchLabel}
           value={search}
-          onChange={(event) => setSearch(event.currentTarget.value)}
+          onChange={(event) => {
+            searchEdited.current = true
+            setSearch(event.currentTarget.value)
+          }}
           className="mt-1"
         />
       </div>
@@ -102,7 +113,7 @@ export function FilterBar({
             <Label htmlFor={`filter-${filter.key}`}>{filter.label}</Label>
             <div className="mt-1 flex items-center gap-1">
               <Select
-                value={value || undefined}
+                value={value}
                 onValueChange={(nextValue) =>
                   updateFilter(filter.key, nextValue)
                 }

@@ -656,8 +656,8 @@ class DashboardWidgetApiTests(TestCase):
             category=self.phones,
             unit_cost="999.00",
             selling_price="1200.00",
-            reorder_level=0,
-            quantity_on_hand=100,
+            reorder_level=5,
+            quantity_on_hand=0,
             is_active=False,
         )
 
@@ -774,8 +774,36 @@ class DashboardWidgetApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
-            [(row["sku"], row["shortfall"], row["on_order"]) for row in response.data],
-            [("P2", 2, 4), ("P4", 2, 6)],
+            response.data,
+            [
+                {
+                    "product_id": self.p2.pk,
+                    "sku": "P2",
+                    "name": "Phone Two",
+                    "quantity_on_hand": 3,
+                    "reorder_level": 5,
+                    "shortfall": 2,
+                    "on_order": 4,
+                },
+                {
+                    "product_id": self.p3.pk,
+                    "sku": "P3",
+                    "name": "Speaker",
+                    "quantity_on_hand": 0,
+                    "reorder_level": 2,
+                    "shortfall": 2,
+                    "on_order": 0,
+                },
+                {
+                    "product_id": self.p4.pk,
+                    "sku": "P4",
+                    "name": "Cable",
+                    "quantity_on_hand": 8,
+                    "reorder_level": 10,
+                    "shortfall": 2,
+                    "on_order": 6,
+                },
+            ],
         )
 
     def test_open_purchase_orders_fixed_data(self):

@@ -26,6 +26,7 @@
 }
 
 :root {
+  font-size: 80%;
   font-family: var(--font-sans);
   color: var(--color-foreground);
   background: var(--color-background);

@@ -6,7 +6,7 @@ if (!window.matchMedia) {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: (query: string) => ({
-      matches: query.includes('min-width: 768px'),
+      matches: query.includes('min-width: 48rem'),
       media: query,
       onchange: null,
       addListener: () => undefined,

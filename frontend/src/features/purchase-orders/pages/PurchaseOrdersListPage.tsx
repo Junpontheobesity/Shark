@@ -77,6 +77,7 @@ export function PurchaseOrdersListPage() {
     {
       id: 'lines',
       header: 'Lines',
+      align: 'right',
       cell: (purchaseOrder) => String(purchaseOrder.lines.length),
     },
   ]
