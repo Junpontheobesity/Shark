@@ -854,6 +854,61 @@ class DashboardWidgetApiTests(TestCase):
                 self.assertEqual(response.data[0]["units"], 1)
                 self.assertEqual(response.data[0]["created_by"], "widget-admin")
 
+    def test_recent_activity_product_name_semantics(self):
+        single = StockDocument.objects.create(
+            doc_number="ACT-SINGLE",
+            doc_type=StockDocument.DocumentType.RECEIPT,
+            po=self.old_po,
+            request_key="widget-recent-single",
+            created_by=self.admin,
+        )
+        StockTransaction.objects.create(
+            doc=single,
+            product=self.p1,
+            quantity_change=1,
+            balance_after=11,
+            unit_cost="100.00",
+        )
+
+        multiple = StockDocument.objects.create(
+            doc_number="ACT-MULTIPLE",
+            doc_type=StockDocument.DocumentType.RECEIPT,
+            po=self.old_po,
+            request_key="widget-recent-multiple",
+            created_by=self.admin,
+        )
+        StockTransaction.objects.create(
+            doc=multiple,
+            product=self.p1,
+            quantity_change=1,
+            balance_after=12,
+            unit_cost="100.00",
+        )
+        StockTransaction.objects.create(
+            doc=multiple,
+            product=self.p2,
+            quantity_change=1,
+            balance_after=4,
+            unit_cost="50.00",
+        )
+
+        no_product = StockDocument.objects.create(
+            doc_number="ACT-NONE",
+            doc_type=StockDocument.DocumentType.ADJUSTMENT,
+            note="No product transaction",
+            request_key="widget-recent-none",
+            created_by=self.admin,
+        )
+
+        self.authenticate(self.admin)
+        response = self.client.get("/api/v1/dashboard/recent-activity")
+
+        self.assertEqual(response.status_code, 200)
+        rows = {row["doc_number"]: row for row in response.data}
+        self.assertEqual(rows[single.doc_number]["product_name"], "Phone One")
+        self.assertEqual(rows[multiple.doc_number]["product_name"], "2 products")
+        self.assertIsNone(rows[no_product.doc_number]["product_name"])
+
     def test_widget_endpoints_require_authentication(self):
         paths = (
             "/api/v1/dashboard/value-by-category",

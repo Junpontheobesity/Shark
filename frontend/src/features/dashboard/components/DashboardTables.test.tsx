@@ -1,9 +1,17 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
-import type { DashboardLowStockProduct } from '../types'
-import { NeedsReorderTable } from './DashboardTables'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type {
+  DashboardLowStockProduct,
+  DashboardOpenPurchaseOrder,
+  DashboardRecentActivity,
+} from '../types'
+import {
+  NeedsReorderTable,
+  OpenPurchaseOrdersTable,
+  RecentActivityTimeline,
+} from './DashboardTables'
 
 const rows = [
   {
@@ -180,5 +188,137 @@ describe('NeedsReorderTable', () => {
     expect(
       screen.queryByRole('button', { name: /show all/i }),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('OpenPurchaseOrdersTable', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const orderedRow: DashboardOpenPurchaseOrder = {
+    id: 8,
+    po_number: 'PO-000008',
+    status: 'ORDERED',
+    supplier_name: 'Example Supplier',
+    expected_date: '2026-01-04',
+    is_overdue: true,
+    outstanding_quantity: 12,
+    outstanding_value: '240.00',
+  }
+
+  function renderOpenPurchaseOrders(
+    rows: readonly DashboardOpenPurchaseOrder[] = [orderedRow],
+  ) {
+    return render(
+      <MemoryRouter>
+        <OpenPurchaseOrdersTable rows={rows} />
+      </MemoryRouter>,
+    )
+  }
+
+  it('shows date-only overdue days and a mono PO number', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-10T12:00:00Z'))
+    renderOpenPurchaseOrders()
+
+    const table = screen.getByRole('table', { name: 'Open purchase orders' })
+    expect(within(table).getByText('6 days overdue')).toHaveClass(
+      'text-destructive',
+    )
+    expect(within(table).getByText('PO-000008')).toHaveClass('font-mono')
+  })
+
+  it('uses the same receive action for admins and storekeepers', () => {
+    const { unmount } = renderOpenPurchaseOrders()
+    let table = screen.getByRole('table', { name: 'Open purchase orders' })
+    expect(within(table).getByRole('link', { name: 'Receive' }))
+      .toHaveAttribute('href', '/purchase-orders/8/receive')
+
+    unmount()
+    renderOpenPurchaseOrders()
+    table = screen.getByRole('table', { name: 'Open purchase orders' })
+    expect(within(table).getByRole('link', { name: 'Receive' }))
+      .toHaveAttribute('href', '/purchase-orders/8/receive')
+  })
+
+  it('uses view for a non-receivable status', () => {
+    renderOpenPurchaseOrders([
+      { ...orderedRow, status: 'RECEIVED' },
+    ])
+
+    const table = screen.getByRole('table', { name: 'Open purchase orders' })
+    expect(within(table).getByRole('link', { name: 'View' }))
+      .toHaveAttribute('href', '/purchase-orders/8')
+  })
+})
+
+describe('RecentActivityTimeline', () => {
+  const rows: readonly DashboardRecentActivity[] = [
+    {
+      id: 20,
+      doc_number: 'RCV-000020',
+      doc_type: 'RECEIPT',
+      reason_code: null,
+      product_name: 'Phone One',
+      units: 12,
+      created_by: 'admin',
+      created_at: '2026-01-10T08:30:00Z',
+    },
+    {
+      id: 21,
+      doc_number: 'ISS-000021',
+      doc_type: 'ISSUE',
+      reason_code: 'DAMAGED_LOST',
+      product_name: '2 products',
+      units: 4,
+      created_by: 'keeper',
+      created_at: '2026-01-10T07:30:00Z',
+    },
+    {
+      id: 22,
+      doc_number: 'ADJ-000022',
+      doc_type: 'ADJUSTMENT',
+      reason_code: null,
+      product_name: null,
+      units: 3,
+      created_by: 'admin',
+      created_at: '2026-01-10T06:30:00Z',
+    },
+  ]
+
+  function renderTimeline() {
+    return render(
+      <MemoryRouter>
+        <RecentActivityTimeline rows={rows} />
+      </MemoryRouter>,
+    )
+  }
+
+  it('shows product labels, direction signs, and reason labels', () => {
+    renderTimeline()
+
+    const timeline = screen.getByRole('list', {
+      name: 'Recent inventory activity',
+    })
+    expect(within(timeline).getByText('Phone One')).toBeInTheDocument()
+    expect(within(timeline).getByText('+12')).toHaveClass('text-success')
+    expect(within(timeline).getByText('-4')).toHaveClass('text-warning')
+    expect(within(timeline).getByText('Damaged / Lost')).toBeInTheDocument()
+  })
+
+  it('falls back to document number and keeps adjustments neutral', () => {
+    renderTimeline()
+
+    const timeline = screen.getByRole('list', {
+      name: 'Recent inventory activity',
+    })
+    expect(within(timeline).getAllByText('ADJ-000022')).toHaveLength(2)
+    expect(within(timeline).getByText('3')).not.toHaveClass(
+      'text-success',
+    )
+    expect(within(timeline).getByText('3')).not.toHaveClass(
+      'text-warning',
+    )
   })
 })

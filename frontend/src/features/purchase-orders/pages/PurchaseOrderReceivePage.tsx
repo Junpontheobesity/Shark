@@ -158,7 +158,7 @@ function ReceiveForm({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-semibold">Receive purchase order</h1>
-          <StatusBadge status={status} />
+          <StatusBadge status={status} showDot />
         </div>
         <Link
           to={`/purchase-orders/${poId}`}

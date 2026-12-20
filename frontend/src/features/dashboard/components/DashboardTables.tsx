@@ -15,6 +15,8 @@ import {
   formatDashboardDate,
   formatDashboardDateTime,
   formatMoney,
+  formatReasonCode,
+  getDaysOverdue,
 } from '../formatters'
 import type { AuthRole } from '@/types/auth'
 import type {
@@ -36,15 +38,6 @@ function TableFrame({ label, children }: DashboardTableProps) {
       </Table>
     </div>
   )
-}
-
-function humanizeCode(value: string | null): string {
-  return value
-    ? value
-        .toLowerCase()
-        .replaceAll('_', ' ')
-        .replace(/\b\w/g, (letter) => letter.toUpperCase())
-    : '—'
 }
 
 export function NeedsReorderTable({
@@ -178,28 +171,37 @@ export function OpenPurchaseOrdersTable({
           <TableHead>Expected</TableHead>
           <TableHead className="text-right">Outstanding units</TableHead>
           <TableHead className="text-right">Outstanding value</TableHead>
+          <TableHead>Action</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map((purchaseOrder) => (
+        {rows.map((purchaseOrder) => {
+          const daysOverdue = getDaysOverdue(purchaseOrder.expected_date)
+          const receivable =
+            purchaseOrder.status === 'ORDERED' ||
+            purchaseOrder.status === 'PARTIALLY_RECEIVED'
+
+          return (
           <TableRow key={purchaseOrder.id}>
             <TableCell>
               <Link
                 to={`/purchase-orders/${purchaseOrder.id}`}
-                className="font-medium text-slate-900 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="font-mono font-medium text-slate-900 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {purchaseOrder.po_number}
               </Link>
             </TableCell>
             <TableCell>{purchaseOrder.supplier_name}</TableCell>
             <TableCell>
-              <StatusBadge status={purchaseOrder.status} />
+              <StatusBadge status={purchaseOrder.status} showDot />
             </TableCell>
             <TableCell>
               <span className="flex items-center gap-2 whitespace-nowrap">
                 {formatDashboardDate(purchaseOrder.expected_date)}
-                {purchaseOrder.is_overdue && (
-                  <Badge variant="destructive">Overdue</Badge>
+                {purchaseOrder.is_overdue && daysOverdue !== null && (
+                  <span className="text-destructive">
+                    {daysOverdue} {daysOverdue === 1 ? 'day' : 'days'} overdue
+                  </span>
                 )}
               </span>
             </TableCell>
@@ -209,53 +211,90 @@ export function OpenPurchaseOrdersTable({
             <TableCell className="text-right tabular-nums">
               {formatMoney(purchaseOrder.outstanding_value)}
             </TableCell>
+            <TableCell>
+              <Link
+                to={
+                  receivable
+                    ? `/purchase-orders/${purchaseOrder.id}/receive`
+                    : `/purchase-orders/${purchaseOrder.id}`
+                }
+                className="inline-flex h-8 items-center rounded-md border border-slate-300 px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {receivable ? 'Receive' : 'View'}
+              </Link>
+            </TableCell>
           </TableRow>
-        ))}
+          )
+        })}
       </TableBody>
     </TableFrame>
   )
 }
 
-export function RecentActivityTable({
+export function RecentActivityTimeline({
   rows,
 }: {
   rows: readonly DashboardRecentActivity[]
 }) {
   return (
-    <TableFrame label="Recent inventory activity">
-      <TableHeader>
-        <TableRow>
-          <TableHead>Document</TableHead>
-          <TableHead>Type</TableHead>
-          <TableHead>Reason</TableHead>
-          <TableHead className="text-right">Units</TableHead>
-          <TableHead>User</TableHead>
-          <TableHead>Date</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((activity) => (
-          <TableRow key={activity.id}>
-            <TableCell>
-              <Link
-                to={`/stock/documents/${activity.id}`}
-                className="font-medium text-slate-900 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                {activity.doc_number}
-              </Link>
-            </TableCell>
-            <TableCell>{humanizeCode(activity.doc_type)}</TableCell>
-            <TableCell>{humanizeCode(activity.reason_code)}</TableCell>
-            <TableCell className="text-right tabular-nums">
-              {activity.units}
-            </TableCell>
-            <TableCell>{activity.created_by}</TableCell>
-            <TableCell className="whitespace-nowrap">
-              {formatDashboardDateTime(activity.created_at)}
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </TableFrame>
+    <ol
+      aria-label="Recent inventory activity"
+      className="divide-y divide-slate-200"
+    >
+      {rows.slice(0, 6).map((activity) => {
+        const isReceipt = activity.doc_type === 'RECEIPT'
+        const isIssue = activity.doc_type === 'ISSUE'
+        const directionClass = isReceipt
+          ? 'text-success'
+          : isIssue
+            ? 'text-warning'
+            : 'text-slate-500'
+        const dotClass = isReceipt
+          ? 'bg-success'
+          : isIssue
+            ? 'bg-warning'
+            : 'bg-slate-400'
+        const units = isReceipt
+          ? `+${activity.units}`
+          : isIssue
+            ? `-${activity.units}`
+            : String(activity.units)
+
+        return (
+          <li key={activity.id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
+            <span
+              aria-hidden="true"
+              className={`mt-1.5 size-2 shrink-0 rounded-full ${dotClass}`}
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-3">
+                <Link
+                  to={`/stock/documents/${activity.id}`}
+                  className="truncate font-medium text-slate-900 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {activity.product_name ?? activity.doc_number}
+                </Link>
+                <span className={`shrink-0 font-mono text-sm font-semibold ${directionClass}`}>
+                  {units}
+                </span>
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                <Link
+                  to={`/stock/documents/${activity.id}`}
+                  className="font-mono underline-offset-4 hover:underline"
+                >
+                  {activity.doc_number}
+                </Link>
+                <span>{formatReasonCode(activity.reason_code)}</span>
+                <span>{activity.created_by}</span>
+                <time dateTime={activity.created_at}>
+                  {formatDashboardDateTime(activity.created_at)}
+                </time>
+              </div>
+            </div>
+          </li>
+        )
+      })}
+    </ol>
   )
 }

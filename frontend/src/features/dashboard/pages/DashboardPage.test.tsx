@@ -112,6 +112,7 @@ const recentActivity = [
     doc_number: 'RCV-000020',
     doc_type: 'RECEIPT',
     reason_code: null,
+    product_name: 'Phone One',
     units: 10,
     created_by: 'admin',
     created_at: '2026-01-10T08:30:00Z',
@@ -265,6 +266,8 @@ describe('DashboardPage', () => {
   })
 
   it('renders chart series, unified reorder details, and recent activity from API data', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-10T12:00:00Z'))
     renderPage('admin')
 
     expect(
@@ -352,22 +355,27 @@ describe('DashboardPage', () => {
     expect(
       within(purchaseOrderTable).getByText('Partially Received'),
     ).toBeInTheDocument()
-    expect(within(purchaseOrderTable).getByText('Overdue')).toBeInTheDocument()
+    expect(
+      within(purchaseOrderTable).getByText('6 days overdue'),
+    ).toBeInTheDocument()
     expect(
       within(purchaseOrderTable).getByText('Jan 4, 2026'),
     ).toBeInTheDocument()
     expect(
       within(purchaseOrderTable).getByText('$240.00'),
     ).toBeInTheDocument()
+    expect(
+      within(purchaseOrderTable).getByRole('link', { name: 'Receive' }),
+    ).toHaveAttribute('href', '/purchase-orders/8/receive')
 
-    const activityTable = screen.getByRole('table', {
+    const activityList = screen.getByRole('list', {
       name: 'Recent inventory activity',
     })
     expect(
-      within(activityTable).getByText('RCV-000020'),
+      within(activityList).getByText('RCV-000020'),
     ).toHaveAttribute('href', '/stock/documents/20')
-    expect(within(activityTable).getByText('admin')).toBeInTheDocument()
-    expect(within(activityTable).getByText('10')).toBeInTheDocument()
+    expect(within(activityList).getByText('admin')).toBeInTheDocument()
+    expect(within(activityList).getByText('+10')).toBeInTheDocument()
   })
 
   it('shows only shared actions to storekeepers', () => {
@@ -389,6 +397,26 @@ describe('DashboardPage', () => {
     expect(
       within(outOfStockRow!).getByRole('link', { name: 'View' }),
     ).toHaveAttribute('href', '/products/9')
+
+    const purchaseOrderTable = screen.getByRole('table', {
+      name: 'Open purchase orders',
+    })
+    expect(
+      within(purchaseOrderTable).getByRole('link', { name: 'Receive' }),
+    ).toHaveAttribute('href', '/purchase-orders/8/receive')
+  })
+
+  it('links recent activity to stock history and renders its empty state', () => {
+    renderPage('admin', {
+      recentActivity: queryResult([]),
+    })
+
+    expect(
+      screen.getByRole('link', { name: 'View all' }),
+    ).toHaveAttribute('href', '/stock/history')
+    expect(
+      screen.getByText('No inventory activity has been recorded.'),
+    ).toBeInTheDocument()
   })
 
   it('shows a calm all-clear state when nothing needs attention', () => {

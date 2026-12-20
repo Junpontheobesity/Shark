@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge'
 import {
   NeedsReorderTable,
   OpenPurchaseOrdersTable,
-  RecentActivityTable,
+  RecentActivityTimeline,
 } from '../components/DashboardTables'
 import { DashboardWidget } from '../components/DashboardWidget'
 import {
@@ -31,7 +31,11 @@ import {
   useDashboardSummary,
   useDashboardValueByCategory,
 } from '../hooks'
-import { formatMoney, formatWholeDollar } from '../formatters'
+import {
+  formatMoney,
+  formatWholeDollar,
+  getDaysOverdue,
+} from '../formatters'
 import type { DashboardMovement, DashboardPeriod } from '../types'
 
 const periods: DashboardPeriod[] = [7, 30, 90]
@@ -40,26 +44,6 @@ function hasStockMovement(movement: DashboardMovement): boolean {
   return movement.buckets.some(
     (bucket) => bucket.units_in !== 0 || bucket.units_out !== 0,
   )
-}
-
-function getDaysOverdue(expectedDate: string | null): number | null {
-  if (!expectedDate) return null
-
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(expectedDate)
-  if (!match) return null
-
-  const expected = new Date(
-    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
-  )
-  const today = new Date()
-  const todayUtc = Date.UTC(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate(),
-  )
-  const days = Math.floor((todayUtc - expected.getTime()) / 86_400_000)
-
-  return days > 0 ? days : null
 }
 
 export function DashboardPage() {
@@ -405,9 +389,17 @@ export function DashboardPage() {
         errorMessage="Recent inventory activity could not be loaded."
         isEmpty={recentActivity.data?.length === 0}
         emptyMessage="No inventory activity has been recorded."
+        action={
+          <Link
+            to="/stock/history"
+            className="text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            View all
+          </Link>
+        }
       >
         {recentActivity.data && (
-          <RecentActivityTable rows={recentActivity.data} />
+          <RecentActivityTimeline rows={recentActivity.data} />
         )}
       </DashboardWidget>
 

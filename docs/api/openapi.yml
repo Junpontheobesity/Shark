@@ -325,8 +325,47 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: {}
+                type: array
+                items:
+                  type: object
+                  required:
+                  - id
+                  - doc_number
+                  - doc_type
+                  - reason_code
+                  - product_name
+                  - units
+                  - created_by
+                  - created_at
+                  properties:
+                    id:
+                      type: integer
+                    doc_number:
+                      type: string
+                    doc_type:
+                      type: string
+                      enum:
+                      - RECEIPT
+                      - ISSUE
+                      - ADJUSTMENT
+                    reason_code:
+                      type: string
+                      nullable: true
+                      enum:
+                      - SALE
+                      - DAMAGED_LOST
+                      - RETURN_TO_SUPPLIER
+                      - INTERNAL_USE
+                    product_name:
+                      type: string
+                      nullable: true
+                    units:
+                      type: integer
+                    created_by:
+                      type: string
+                    created_at:
+                      type: string
+                      format: date-time
           description: ''
         '401':
           description: not_authenticated.

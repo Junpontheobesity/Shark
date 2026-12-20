@@ -86,7 +86,7 @@ export function PurchaseOrderDetailPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-semibold">{po.po_number}</h1>
-          <StatusBadge status={po.status} />
+          <StatusBadge status={po.status} showDot />
         </div>
         <div className="flex flex-wrap gap-2">
           {(po.status === 'ORDERED' ||

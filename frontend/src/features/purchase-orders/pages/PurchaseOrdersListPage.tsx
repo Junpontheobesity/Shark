@@ -61,7 +61,7 @@ export function PurchaseOrdersListPage() {
       id: 'status',
       header: 'Status',
       cell: (purchaseOrder) => (
-        <StatusBadge status={purchaseOrder.status} />
+        <StatusBadge status={purchaseOrder.status} showDot />
       ),
     },
     {

@@ -64,6 +64,9 @@ export interface DashboardLowStockProduct {
 export type DashboardPurchaseOrderStatus =
   | 'ORDERED'
   | 'PARTIALLY_RECEIVED'
+  | 'RECEIVED'
+  | 'CANCELLED'
+  | 'DRAFT'
 
 export interface DashboardOpenPurchaseOrder {
   id: number
@@ -83,6 +86,7 @@ export interface DashboardRecentActivity {
   doc_number: string
   doc_type: DashboardDocumentType
   reason_code: string | null
+  product_name: string | null
   units: number
   created_by: string
   created_at: string

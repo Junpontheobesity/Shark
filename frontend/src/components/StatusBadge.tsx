@@ -6,6 +6,7 @@ const statusVariants: Record<string, BadgeVariant> = {
   RECEIVED: 'success',
   PARTIALLY_RECEIVED: 'warning',
   PENDING: 'warning',
+  ORDERED: 'default',
   CANCELLED: 'destructive',
   INACTIVE: 'destructive',
   IN_STOCK: 'success',
@@ -23,9 +24,10 @@ const statusLabels: Record<string, string> = {
 
 interface StatusBadgeProps {
   status: string
+  showDot?: boolean
 }
 
-export function StatusBadge({ status }: StatusBadgeProps) {
+export function StatusBadge({ status, showDot = false }: StatusBadgeProps) {
   const normalized = status.trim().toUpperCase()
   const label =
     statusLabels[normalized] ??
@@ -34,5 +36,15 @@ export function StatusBadge({ status }: StatusBadgeProps) {
       .replaceAll('_', ' ')
       .replace(/\b\w/g, (letter) => letter.toUpperCase())
 
-  return <Badge variant={statusVariants[normalized] ?? 'default'}>{label}</Badge>
+  return (
+    <Badge variant={statusVariants[normalized] ?? 'default'}>
+      {showDot && (
+        <span
+          aria-hidden="true"
+          className="mr-1 size-1.5 rounded-full bg-current"
+        />
+      )}
+      {label}
+    </Badge>
+  )
 }

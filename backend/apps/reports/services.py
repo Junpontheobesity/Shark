@@ -3,7 +3,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
-from django.db.models import Count, DecimalField, ExpressionWrapper, F, Q, Sum
+from django.db.models import Count, DecimalField, ExpressionWrapper, F, Min, Q, Sum
 from django.db.models.functions import Abs, Coalesce
 from django.utils import timezone
 
@@ -348,9 +348,17 @@ def get_dashboard_recent_activity():
     result = []
     documents = (
         StockDocument.objects.select_related("created_by")
+        .annotate(
+            product_count=Count(
+                "transactions__product",
+                distinct=True,
+            ),
+            product_name=Min("transactions__product__name"),
+        )
         .order_by("-created_at", "-id")[:10]
     )
     for document in documents:
+        product_name = document.product_name or None
         units = document.transactions.aggregate(
             units=Coalesce(
                 Sum(Abs("quantity_change")),
@@ -371,6 +379,11 @@ def get_dashboard_recent_activity():
                     document.reason_code
                     if document.doc_type == "ISSUE"
                     else None
+                ),
+                "product_name": (
+                    f"{document.product_count} products"
+                    if document.product_count > 1
+                    else product_name
                 ),
                 "units": units or 0,
                 "created_by": document.created_by.username,
