@@ -1,6 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
+import type { DashboardLowStockProduct } from '../types'
 import { NeedsReorderTable } from './DashboardTables'
 
 const rows = [
@@ -42,10 +44,13 @@ const rows = [
   },
 ] as const
 
-function renderTable(role: 'admin' | 'storekeeper') {
+function renderTable(
+  role: 'admin' | 'storekeeper',
+  tableRows: readonly DashboardLowStockProduct[] = rows,
+) {
   return render(
     <MemoryRouter>
-      <NeedsReorderTable rows={rows} role={role} />
+      <NeedsReorderTable rows={tableRows} role={role} />
     </MemoryRouter>,
   )
 }
@@ -131,5 +136,49 @@ describe('NeedsReorderTable', () => {
       .not.toBeInTheDocument()
     expect(within(table).getAllByRole('link', { name: 'View' })[0])
       .toHaveAttribute('href', '/products/2')
+  })
+
+  it('caps the dashboard view at 8 rows and expands in place', async () => {
+    const user = userEvent.setup()
+    const nineRows = Array.from({ length: 9 }, (_, index) => ({
+      ...rows[0],
+      product_id: index + 10,
+      sku: `SKU-${String(index).padStart(2, '0')}`,
+      name: `Product ${index}`,
+      quantity_on_hand: index === 0 ? 0 : 1,
+      shortfall: 9 - index,
+    }))
+
+    renderTable('admin', nineRows)
+
+    let tableRows = within(
+      screen.getByRole('table', { name: 'Needs reorder' }),
+    )
+      .getAllByRole('row')
+      .slice(1)
+    expect(tableRows).toHaveLength(8)
+    expect(tableRows[0]).toHaveTextContent('Product 0')
+    expect(tableRows[7]).toHaveTextContent('Product 7')
+
+    await user.click(screen.getByRole('button', { name: 'Show all 9' }))
+
+    tableRows = within(
+      screen.getByRole('table', { name: 'Needs reorder' }),
+    )
+      .getAllByRole('row')
+      .slice(1)
+    expect(tableRows).toHaveLength(9)
+    expect(tableRows[8]).toHaveTextContent('Product 8')
+    expect(
+      screen.queryByRole('button', { name: 'Show all 9' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('does not show a toggle for 8 or fewer rows', () => {
+    renderTable('admin')
+
+    expect(
+      screen.queryByRole('button', { name: /show all/i }),
+    ).not.toBeInTheDocument()
   })
 })

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Refine the dashboard stock movement chart and replace the inventory-value donut with the requested kiln-style category bar without changing APIs or dependencies.
+**Goal:** Refine the dashboard stock movement chart, replace the inventory-value donut with the requested kiln-style category bar, and add the approved Needs reorder 8-row cap without changing APIs or dependencies.
 
 **Architecture:** Keep the existing dashboard query hooks, `DashboardWidget` state wrapper, Recharts 3.11.3, and current response shapes. Make presentation-only helpers and components responsible for axis formatting, tooltip rows, category shares, stable color assignment, and empty-state detection.
 
@@ -17,6 +17,7 @@
 - Preserve the 7/30/90 selector and make it affect only the movement query.
 - Keep all returned movement buckets and category values visible; do not hide or truncate data.
 - Keep both dashboard roles on the same chart data.
+- Keep the Needs reorder table complete in the API and cap only the dashboard view at 8 rows.
 - No sales, revenue, profit, or stock-write behavior.
 - Preserve the existing dashboard layout: charts are below the Needs reorder/Open POs row.
 
@@ -31,6 +32,7 @@
 - Category colors are stable when row order changes and remain distinct across categories.
 - Empty movement detection uses all-zero buckets, not only an empty array.
 - Chart layout is 2/3 + 1/3 at xl and stacked below xl.
+- The Needs reorder cap uses the existing sort and expands in place without changing footer links.
 
 ---
 
@@ -199,7 +201,44 @@ Run the same focused dashboard test command.
 
 Expected: all dashboard page tests pass.
 
-### Task 5: Run full frontend and backend verification
+### Task 5: Cap the Needs reorder dashboard view
+
+**Files:**
+- Modify: `frontend/src/features/dashboard/components/DashboardTables.tsx`
+- Test: `frontend/src/features/dashboard/components/DashboardTables.test.tsx`
+
+- [ ] **Step 1: Add failing tests**
+
+Cover:
+- a 9-row array renders only the first 8 rows in existing sort order
+- a `Show all 9` toggle expands to all rows in place
+- the toggle label uses the array length
+- 8 or fewer rows render without a toggle
+
+- [ ] **Step 2: Run the focused test and verify RED**
+
+Run:
+
+`cd frontend && npm run test -- --run src/features/dashboard/components/DashboardTables.test.tsx`
+
+Expected: FAIL because the table currently renders every returned row and has no toggle.
+
+- [ ] **Step 3: Implement the dashboard-only cap**
+
+- Keep `NeedsReorderTable` responsible for the existing sort.
+- Render only the first 8 sorted rows initially.
+- Add an in-place `Show all N` toggle that expands to every row.
+- Use the array length for `N`; do not add a backend total or pagination.
+- Render no toggle for 8 or fewer rows.
+- Keep both existing footer links unchanged.
+
+- [ ] **Step 4: Run the focused test and verify GREEN**
+
+Run the same focused test command.
+
+Expected: all Needs reorder cap tests pass.
+
+### Task 6: Run full frontend and backend verification
 
 - [ ] **Step 1: Run the full frontend test suite**
 
@@ -256,3 +295,4 @@ For Step 4, keep the linear scale and grouped layout. This preserves exact value
 9. Confirm percentages are one decimal and sum to 100.0%.
 10. Confirm empty/error states and retry behavior remain isolated.
 11. Log in as Storekeeper and confirm the same chart data and controls; no admin-only chart action appears.
+12. Confirm the Needs reorder table shows 8 rows initially for 9+ rows, `Show all N` expands in place, and no toggle appears at 8 or fewer rows.

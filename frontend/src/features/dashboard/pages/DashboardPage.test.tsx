@@ -279,6 +279,12 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Units issued')).toBeInTheDocument()
     expect(screen.getByText('Phones')).toBeInTheDocument()
     expect(screen.getByText('$1150.00')).toBeInTheDocument()
+    expect(
+      screen
+        .getByRole('heading', { name: 'Stock movement' })
+        .closest('section')
+        ?.parentElement,
+    ).toHaveClass('xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')
 
     const reorderTable = screen.getByRole('table', {
       name: 'Needs reorder',
@@ -454,7 +460,6 @@ describe('DashboardPage', () => {
           : movement,
       ),
     )
-
     await user.click(screen.getByRole('button', { name: '90 days' }))
 
     expect(mocks.useDashboardSummary).toHaveBeenLastCalledWith(30)
@@ -468,6 +473,16 @@ describe('DashboardPage', () => {
       'aria-pressed',
       'true',
     )
+    expect(
+      mocks.useDashboardValueByCategory.mock.calls.every(
+        (call) => call.length === 0,
+      ),
+    ).toBe(true)
+    expect(
+      mocks.useDashboardLowStock.mock.calls.every(
+        (call) => call.length === 0,
+      ),
+    ).toBe(true)
   })
 
   it('keeps dashboard content and actions visible while summary data loads', () => {
@@ -526,20 +541,39 @@ describe('DashboardPage', () => {
     expect(movementRetry).toHaveBeenCalledOnce()
   })
 
-  it('shows an empty state for an empty widget without inventing chart data', () => {
+  it('shows dynamic movement and zero-total category empty states', async () => {
+    const user = userEvent.setup()
     renderPage('admin', {
-      categoryValues: queryResult([]),
-      movement: queryResult({ ...movement, buckets: [] }),
+      categoryValues: queryResult([
+        {
+          category_id: 1,
+          category_name: 'Phones',
+          value: '0.00',
+        },
+      ]),
       lowStock: queryResult([]),
     })
+    mocks.useDashboardMovement.mockImplementation((selectedPeriod: number) =>
+      queryResult(
+        selectedPeriod === 7
+          ? {
+              period_days: 7,
+              bucket: 'day',
+              buckets: [
+                { date: '2026-01-05', units_in: 0, units_out: 0 },
+              ],
+            }
+          : movement,
+      ),
+    )
+
+    await user.click(screen.getByRole('button', { name: '7 days' }))
 
     expect(
       screen.getByText('No inventory value by category.'),
     ).toBeInTheDocument()
     expect(
-      screen.getByText(
-        'No stock movement has been recorded for this period.',
-      ),
+      screen.getByText('No stock movement in the last 7 days.'),
     ).toBeInTheDocument()
     const emptyState = screen
       .getByText('Nothing needs reordering')
@@ -549,6 +583,23 @@ describe('DashboardPage', () => {
     expect(emptyState!.querySelector('svg')).toHaveClass('text-success')
     expect(screen.queryByText('Revenue')).not.toBeInTheDocument()
     expect(screen.queryByText('Profit')).not.toBeInTheDocument()
+  })
+
+  it('isolates and retries a category-value error', async () => {
+    const user = userEvent.setup()
+    const categoryRetry = vi.fn()
+    renderPage('admin', {
+      categoryValues: queryResult(undefined, {
+        isError: true,
+        refetch: categoryRetry,
+      }),
+    })
+
+    expect(
+      screen.getByText('Category inventory values could not be loaded.'),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(categoryRetry).toHaveBeenCalledOnce()
   })
 
   it('isolates and retries a needs-reorder error', async () => {

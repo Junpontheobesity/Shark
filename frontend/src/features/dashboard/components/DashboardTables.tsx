@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { PackageX, TriangleAlert } from 'lucide-react'
 import { StatusBadge } from '@/components/StatusBadge'
@@ -64,22 +64,25 @@ export function NeedsReorderTable({
       left.sku.localeCompare(right.sku)
     )
   })
+  const [showAll, setShowAll] = useState(false)
+  const visibleRows = showAll ? sortedRows : sortedRows.slice(0, 8)
 
   return (
-    <TableFrame label="Needs reorder">
-      <TableHeader>
-        <TableRow>
-          <TableHead>Product</TableHead>
-          <TableHead className="text-right">On hand</TableHead>
-          <TableHead className="text-right">Reorder level</TableHead>
-          <TableHead className="text-right">Shortfall</TableHead>
-          <TableHead className="text-right">On order</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead>Action</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {sortedRows.map((product) => (
+    <div>
+      <TableFrame label="Needs reorder">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Product</TableHead>
+            <TableHead className="text-right">On hand</TableHead>
+            <TableHead className="text-right">Reorder level</TableHead>
+            <TableHead className="text-right">Shortfall</TableHead>
+            <TableHead className="text-right">On order</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Action</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {visibleRows.map((product) => (
           <TableRow key={product.product_id}>
             <TableCell>
               <Link
@@ -144,9 +147,19 @@ export function NeedsReorderTable({
               </Link>
             </TableCell>
           </TableRow>
-        ))}
-      </TableBody>
-    </TableFrame>
+          ))}
+        </TableBody>
+      </TableFrame>
+      {!showAll && rows.length > 8 && (
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          className="mt-3 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Show all {rows.length}
+        </button>
+      )}
+    </div>
   )
 }
 

@@ -17,7 +17,10 @@ import {
   RecentActivityTable,
 } from '../components/DashboardTables'
 import { DashboardWidget } from '../components/DashboardWidget'
-import { InventoryValueByCategoryChart } from '../components/InventoryValueByCategoryChart'
+import {
+  getInventoryValueTotal,
+  InventoryValueByCategoryChart,
+} from '../components/InventoryValueByCategoryChart'
 import { KpiCard } from '../components/KpiCard'
 import { StockMovementChart } from '../components/StockMovementChart'
 import {
@@ -29,9 +32,15 @@ import {
   useDashboardValueByCategory,
 } from '../hooks'
 import { formatMoney, formatWholeDollar } from '../formatters'
-import type { DashboardPeriod } from '../types'
+import type { DashboardMovement, DashboardPeriod } from '../types'
 
 const periods: DashboardPeriod[] = [7, 30, 90]
+
+function hasStockMovement(movement: DashboardMovement): boolean {
+  return movement.buckets.some(
+    (bucket) => bucket.units_in !== 0 || bucket.units_out !== 0,
+  )
+}
 
 function getDaysOverdue(expectedDate: string | null): number | null {
   if (!expectedDate) return null
@@ -73,6 +82,12 @@ export function DashboardPage() {
   const singleOverdueDays = getDaysOverdue(
     singleOverduePurchaseOrder?.expected_date ?? null,
   )
+  const movementIsEmpty =
+    movement.data !== undefined && !hasStockMovement(movement.data)
+  const categoryValuesAreEmpty =
+    valueByCategory.data !== undefined &&
+    (valueByCategory.data.length === 0 ||
+      getInventoryValueTotal(valueByCategory.data) <= 0)
 
   return (
     <section className="space-y-5">
@@ -350,13 +365,13 @@ export function DashboardPage() {
         </DashboardWidget>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <DashboardWidget
           title="Stock movement"
           isLoading={movement.isLoading}
           isError={movement.isError}
-          isEmpty={movement.data?.buckets.length === 0}
-          emptyMessage="No stock movement has been recorded for this period."
+          isEmpty={movementIsEmpty}
+          emptyMessage={`No stock movement in the last ${period} days.`}
           onRetry={() => void movement.refetch()}
           errorMessage="Stock movement could not be loaded."
         >
@@ -371,7 +386,7 @@ export function DashboardPage() {
           isError={valueByCategory.isError}
           onRetry={() => void valueByCategory.refetch()}
           errorMessage="Category inventory values could not be loaded."
-          isEmpty={valueByCategory.data?.length === 0}
+          isEmpty={categoryValuesAreEmpty}
           emptyMessage="No inventory value by category."
         >
           {valueByCategory.data && (
