@@ -51,4 +51,13 @@ describe('DashboardWidget', () => {
     )
     expect(screen.queryByText('PO-000001')).not.toBeInTheDocument()
   })
+
+  it('forwards an empty-state icon', () => {
+    renderWidget({
+      isEmpty: true,
+      emptyIcon: <span data-testid="empty-icon">check</span>,
+    })
+
+    expect(screen.getByTestId('empty-icon')).toBeInTheDocument()
+  })
 })

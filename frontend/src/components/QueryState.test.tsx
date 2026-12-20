@@ -42,4 +42,15 @@ describe('LoadingState', () => {
       screen.getByRole('button', { name: 'Record receipt' }),
     ).toBeInTheDocument()
   })
+
+  it('renders an optional empty-state icon', () => {
+    render(
+      <EmptyState
+        message="Nothing needs reordering"
+        icon={<span data-testid="empty-icon">check</span>}
+      />,
+    )
+
+    expect(screen.getByTestId('empty-icon')).toBeInTheDocument()
+  })
 })

@@ -2,6 +2,20 @@ export function formatMoney(value: string): string {
   return `$${value}`
 }
 
+export function formatWholeDollar(value: string): string {
+  const amount = Number(value)
+  if (!Number.isFinite(amount)) {
+    return `$${value}`
+  }
+
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount)
+}
+
 export function formatDashboardDate(value: string | null): string {
   if (!value) {
     return 'Not set'
