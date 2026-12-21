@@ -59,18 +59,23 @@ class CatalogImageSerializerMixin(serializers.Serializer):
             validated_data["image_content_type"] = image.content_type
         return super().create(validated_data)
 
-    def update(self, instance, validated_data):
-        image = validated_data.pop("image", None)
-        clear_image = validated_data.pop("clear_image", False)
+    @staticmethod
+    def prepare_image_update(validated_data: dict) -> dict:
+        data = dict(validated_data)
+        image = data.pop("image", None)
+        clear_image = data.pop("clear_image", False)
         if clear_image:
-            validated_data["image"] = None
-            validated_data["image_name"] = None
-            validated_data["image_content_type"] = None
+            data["image"] = None
+            data["image_name"] = None
+            data["image_content_type"] = None
         elif isinstance(image, ValidatedCatalogImage):
-            validated_data["image"] = image.bytes
-            validated_data["image_name"] = image.name
-            validated_data["image_content_type"] = image.content_type
-        return super().update(instance, validated_data)
+            data["image"] = image.bytes
+            data["image_name"] = image.name
+            data["image_content_type"] = image.content_type
+        return data
+
+    def update(self, instance, validated_data):
+        return super().update(instance, self.prepare_image_update(validated_data))
 
 
 class CatalogImageViewMixin:

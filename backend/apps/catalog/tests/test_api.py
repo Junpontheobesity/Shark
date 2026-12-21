@@ -647,3 +647,53 @@ class CatalogApiTests(TestCase):
         self.assertEqual(empty_response.status_code, 200)
         self.assertEqual(empty_response.data, [])
         self.assertEqual(missing_response.status_code, 404)
+
+    def test_tracks_serial_can_change_only_before_stock_or_history_exists(self):
+        self.authenticate(self.admin)
+
+        fresh = Product.objects.create(
+            sku="FRESH-SER-001",
+            name="Fresh Serial Product",
+            category=self.phones,
+            unit_cost="100.00",
+            selling_price="150.00",
+            reorder_level=2,
+            quantity_on_hand=0,
+            tracks_serial=0,
+        )
+        allowed = self.client.patch(
+            f"/api/v1/products/{fresh.id}/",
+            {"tracks_serial": 1},
+            format="json",
+        )
+        self.assertEqual(allowed.status_code, 200)
+        self.assertEqual(allowed.data["tracks_serial"], 1)
+
+        blocked_on_hand = self.client.patch(
+            f"/api/v1/products/{self.normal_product.id}/",
+            {"tracks_serial": 1},
+            format="json",
+        )
+        self.assert_error(blocked_on_hand, 400, "validation_error")
+        self.assertIn("tracks_serial", blocked_on_hand.data["details"])
+
+        document = StockDocument.objects.create(
+            doc_type=StockDocument.DocumentType.ADJUSTMENT,
+            note="Historical transaction test",
+            request_key="tracks-serial-history-lock",
+            created_by=self.admin,
+        )
+        StockTransaction.objects.create(
+            doc=document,
+            product=self.out_product,
+            quantity_change=-1,
+            balance_after=0,
+            unit_cost="100.00",
+        )
+        blocked_history = self.client.patch(
+            f"/api/v1/products/{self.out_product.id}/",
+            {"tracks_serial": 1},
+            format="json",
+        )
+        self.assert_error(blocked_history, 400, "validation_error")
+        self.assertIn("tracks_serial", blocked_history.data["details"])

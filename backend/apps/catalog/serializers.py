@@ -3,6 +3,7 @@ from rest_framework import serializers
 from core.mixins import CatalogImageSerializerMixin, RejectUnknownFieldsMixin
 
 from .models import Category, Product
+from .services import update_product
 
 
 class CategorySerializer(
@@ -100,3 +101,9 @@ class ProductSerializer(
         if value not in (0, 1):
             raise serializers.ValidationError("Must be either 0 or 1.")
         return value
+
+    def update(self, instance, validated_data):
+        return update_product(
+            product=instance,
+            validated_data=self.prepare_image_update(validated_data),
+        )
