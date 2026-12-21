@@ -19,6 +19,7 @@ dist/
 *.sqlite3
 staticfiles/
 media/
+backend/backups/
 
 # Node dependencies and frontend build output
 node_modules/
