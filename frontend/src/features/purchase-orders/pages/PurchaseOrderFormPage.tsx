@@ -36,6 +36,7 @@ export function PurchaseOrderFormPage() {
   const products = productsQuery.data?.results ?? []
   const [lineItemsOverride, setLineItemsOverride] =
     useState<LineItemValue[] | null>(null)
+  const [showErrorSummary, setShowErrorSummary] = useState(false)
 
   const form = useForm<PurchaseOrderFormValues>({
     resolver: zodResolver(purchaseOrderSchema),
@@ -86,6 +87,13 @@ export function PurchaseOrderFormPage() {
     )
   }
 
+  function showAndFocusErrorSummary() {
+    setShowErrorSummary(true)
+    window.requestAnimationFrame(() =>
+      document.getElementById('purchase-order-error-summary')?.focus(),
+    )
+  }
+
   async function submit(values: PurchaseOrderFormValues) {
     const input = {
       supplier: Number(values.supplier),
@@ -107,19 +115,23 @@ export function PurchaseOrderFormPage() {
     } catch (error) {
       if (error instanceof ApiError) {
         let unmapped = false
+        let mapped = false
         for (const [field, messages] of Object.entries(error.details)) {
           if (field === 'supplier') {
             form.setError('supplier', {
               message: Array.isArray(messages) ? messages[0] : messages,
             })
+            mapped = true
           } else if (field === 'expected_date') {
             form.setError('expected_date', {
               message: Array.isArray(messages) ? messages[0] : messages,
             })
+            mapped = true
           } else {
             unmapped = true
           }
         }
+        if (mapped) showAndFocusErrorSummary()
         if (unmapped) toast.error(error.message)
       } else {
         toast.error(
@@ -163,7 +175,7 @@ export function PurchaseOrderFormPage() {
     purchaseOrder.data.status !== 'DRAFT'
   ) {
     return (
-      <section role="alert" className="text-sm text-red-700">
+      <section role="alert" className="rounded-lg border border-out-of-stock-border bg-out-of-stock-bg p-4 text-sm text-out-of-stock">
         Only DRAFT purchase orders can be edited.
       </section>
     )
@@ -196,76 +208,224 @@ export function PurchaseOrderFormPage() {
         }))
       : defaultLineItems
   const lineItems = lineItemsOverride ?? editLineItems
+  const supplierOptions = suppliers.data?.results ?? []
+  const supplierLoadFailed = Boolean(suppliers.error)
+  const noActiveSuppliers =
+    suppliers.data !== undefined &&
+    supplierOptions.length === 0 &&
+    !suppliers.isLoading &&
+    !supplierLoadFailed
+  const supplierError = form.formState.errors.supplier?.message
+  const expectedDateError = form.formState.errors.expected_date?.message
+  const supplierDescriptionIds = [
+    supplierError ? 'supplier-error' : undefined,
+    suppliers.isLoading ? 'supplier-loading' : undefined,
+    supplierLoadFailed ? 'supplier-load-error' : undefined,
+    noActiveSuppliers ? 'supplier-empty' : undefined,
+  ]
+    .filter((id): id is string => Boolean(id))
+    .join(' ')
+  const lineFieldErrors: Record<
+    number,
+    Partial<Record<'product' | 'quantity' | 'unitCost', string>>
+  > = {}
+  const errorSummaryItems: Array<{
+    id: string
+    label: string
+    message: string
+  }> = []
+
+  if (supplierError) {
+    errorSummaryItems.push({
+      id: 'supplier',
+      label: 'Supplier',
+      message: supplierError,
+    })
+  }
+  if (expectedDateError) {
+    errorSummaryItems.push({
+      id: 'expected-date',
+      label: 'Expected date',
+      message: expectedDateError,
+    })
+  }
+
+  const linesError = form.formState.errors.lines?.message
+  if (linesError) {
+    errorSummaryItems.push({
+      id: 'line-items-heading',
+      label: 'Line items',
+      message: linesError,
+    })
+  }
+
+  lineItems.forEach((_, index) => {
+    const errors: Partial<
+      Record<'product' | 'quantity' | 'unitCost', string>
+    > = {}
+    const productError = form.getFieldState(
+      `lines.${index}.product`,
+    ).error?.message
+    const quantityError = form.getFieldState(
+      `lines.${index}.quantity`,
+    ).error?.message
+    const unitCostError = form.getFieldState(
+      `lines.${index}.unitCost`,
+    ).error?.message
+
+    if (productError) {
+      errors.product = productError
+      errorSummaryItems.push({
+        id: `line-item-${index + 1}-product`,
+        label: `Line ${index + 1} product`,
+        message: productError,
+      })
+    }
+    if (quantityError) {
+      errors.quantity = quantityError
+      errorSummaryItems.push({
+        id: `line-item-${index + 1}-quantity`,
+        label: `Line ${index + 1} quantity`,
+        message: quantityError,
+      })
+    }
+    if (unitCostError) {
+      errors.unitCost = unitCostError
+      errorSummaryItems.push({
+        id: `line-item-${index + 1}-unit-cost`,
+        label: `Line ${index + 1} unit cost`,
+        message: unitCostError,
+      })
+    }
+    if (Object.keys(errors).length > 0) lineFieldErrors[index] = errors
+  })
 
   return (
-    <section className="space-y-5">
-      <h1 className="text-2xl font-semibold">
+    <section className="space-y-4">
+      <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
         {isEdit ? 'Edit purchase order' : 'New purchase order'}
       </h1>
+      {showErrorSummary && errorSummaryItems.length > 0 && (
+        <div
+          id="purchase-order-error-summary"
+          role="alert"
+          aria-labelledby="purchase-order-error-summary-title"
+          tabIndex={-1}
+          className="max-w-4xl rounded-lg border border-out-of-stock-border bg-out-of-stock-bg px-4 py-3 text-sm text-out-of-stock focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <h2
+            id="purchase-order-error-summary-title"
+            className="font-semibold"
+          >
+            Purchase order errors
+          </h2>
+          <ul className="mt-2 list-inside list-disc space-y-1">
+            {errorSummaryItems.map((item) => (
+              <li key={`${item.id}-${item.message}`}>
+                <a className="underline underline-offset-2" href={`#${item.id}`}>
+                  {item.label}: {item.message}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <form
         noValidate
-        className="max-w-4xl space-y-5"
-        onSubmit={form.handleSubmit(submit)}
+        className="max-w-4xl space-y-5 rounded-lg border border-border bg-surface p-5"
+        onSubmit={form.handleSubmit(submit, showAndFocusErrorSummary)}
       >
-        <label className="grid max-w-md gap-1 text-sm font-medium text-slate-700">
+        <label className="grid max-w-md gap-1.5 text-xs font-medium text-secondary">
           Supplier
           <select
+            id="supplier"
             aria-label="Supplier"
+            aria-invalid={Boolean(supplierError)}
+            aria-describedby={supplierDescriptionIds || undefined}
             {...form.register('supplier')}
-            disabled={pending || suppliers.isLoading}
-            className="h-11 rounded-md border border-slate-300 bg-white px-3 text-sm"
+            disabled={
+              pending ||
+              suppliers.isLoading ||
+              (!suppliers.data && supplierLoadFailed) ||
+              noActiveSuppliers
+            }
+            className="h-10 rounded-md border border-border-strong bg-surface px-3 text-sm text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/15"
           >
             <option value="">Select a supplier</option>
-            {suppliers.data?.results.map((supplier) => (
+            {supplierOptions.map((supplier) => (
               <option key={supplier.id} value={String(supplier.id)}>
                 {supplier.name}
               </option>
             ))}
           </select>
         </label>
-        {form.formState.errors.supplier && (
-          <p role="alert" className="text-sm text-red-700">
-            {form.formState.errors.supplier.message}
+        {suppliers.isLoading && (
+          <p id="supplier-loading" role="status" className="text-sm text-secondary">
+            Loading suppliers...
+          </p>
+        )}
+        {supplierLoadFailed && (
+          <div id="supplier-load-error">
+            <ErrorState
+              message="Active suppliers could not be loaded."
+              onRetry={() => void suppliers.refetch()}
+              retryLabel="Retry suppliers"
+            />
+          </div>
+        )}
+        {noActiveSuppliers && (
+          <p id="supplier-empty" role="status" className="text-sm text-secondary">
+            No active suppliers are available.
+          </p>
+        )}
+        {supplierError && (
+          <p id="supplier-error" role="alert" className="text-xs font-medium text-destructive">
+            {supplierError}
           </p>
         )}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm font-medium text-slate-700">
+          <label className="grid gap-1.5 text-xs font-medium text-secondary">
             Order date
             <input
               type="date"
               {...form.register('order_date')}
               disabled={pending}
-              className="h-11 rounded-md border border-slate-300 bg-white px-3 text-sm"
+              className="h-10 rounded-md border border-border-strong bg-surface px-3 text-sm tabular-nums text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15"
             />
           </label>
-          <label className="grid gap-1 text-sm font-medium text-slate-700">
+          <label className="grid gap-1.5 text-xs font-medium text-secondary">
             Expected date
             <input
+              id="expected-date"
               type="date"
+              aria-invalid={Boolean(expectedDateError)}
+              aria-describedby={expectedDateError ? 'expected-date-error' : undefined}
               {...form.register('expected_date')}
               disabled={pending}
-              className="h-11 rounded-md border border-slate-300 bg-white px-3 text-sm"
+              className="h-10 rounded-md border border-border-strong bg-surface px-3 text-sm tabular-nums text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/15"
             />
           </label>
         </div>
-        {form.formState.errors.expected_date && (
-          <p role="alert" className="text-sm text-red-700">
-            {form.formState.errors.expected_date.message}
+        {expectedDateError && (
+          <p id="expected-date-error" role="alert" className="text-xs font-medium text-destructive">
+            {expectedDateError}
           </p>
         )}
 
-        <label className="grid max-w-2xl gap-1 text-sm font-medium text-slate-700">
+        <label className="grid max-w-2xl gap-1.5 text-xs font-medium text-secondary">
           Notes
           <textarea
             {...form.register('notes')}
             disabled={pending}
-            className="min-h-24 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+            className="min-h-24 rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15"
           />
         </label>
 
         <div className="space-y-2">
-          <h2 className="text-sm font-semibold">Line items</h2>
+          <h2 id="line-items-heading" className="text-sm font-semibold">
+            Line items
+          </h2>
           <LineItemsEditor
             value={lineItems}
             onChange={updateLines}
@@ -275,20 +435,22 @@ export function PurchaseOrderFormPage() {
             isLoading={productsQuery.isLoading}
             error={productsQuery.error}
             showUnitCost
+            fieldErrors={lineFieldErrors}
+            disabled={pending}
           />
-          {form.formState.errors.lines && (
-            <p role="alert" className="text-sm text-red-700">
-              {form.formState.errors.lines.message}
+          {linesError && (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              {linesError}
             </p>
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
           <button
             type="button"
             onClick={() => navigate(-1)}
             disabled={pending}
-            className="h-11 rounded-md border border-slate-300 px-4 text-sm text-slate-700 hover:bg-slate-100"
+            className="h-10 rounded-md border border-border-strong bg-surface px-4 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover"
           >
             Cancel
           </button>
@@ -297,7 +459,7 @@ export function PurchaseOrderFormPage() {
             disabled={pending}
             aria-busy={pending || undefined}
             aria-label={pending ? (isEdit ? 'Saving changes...' : 'Creating purchase order...') : (isEdit ? 'Save changes' : 'Create purchase order')}
-            className="h-11 w-44 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            className="h-10 w-44 rounded-md bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
           >
             {pending ? (
               <span className="inline-flex items-center gap-2" role="status" aria-label={isEdit ? 'Saving changes...' : 'Creating purchase order...'}>

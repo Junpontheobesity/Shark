@@ -10,7 +10,7 @@ export const Command = React.forwardRef<
   <CommandPrimitive
     ref={ref}
     className={cn(
-      'flex h-full w-full flex-col overflow-hidden rounded-md bg-white text-slate-950',
+      'flex h-full w-full flex-col overflow-hidden rounded-md bg-surface text-foreground',
       className,
     )}
     {...props}
@@ -22,12 +22,12 @@ export const CommandInput = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Input>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>
 >(({ className, ...props }, ref) => (
-  <div className="flex items-center border-b border-slate-200 px-3">
-    <Search className="mr-2 size-4 shrink-0 text-slate-500" aria-hidden="true" />
+  <div className="flex items-center border-b border-border px-3">
+    <Search className="mr-2 size-4 shrink-0 text-muted" aria-hidden="true" />
     <CommandPrimitive.Input
       ref={ref}
       className={cn(
-        'flex h-11 w-full bg-transparent py-2 text-sm outline-none placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50',
+        'flex h-11 w-full bg-transparent py-2 text-sm outline-none placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
       {...props}
@@ -54,7 +54,7 @@ export const CommandEmpty = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <CommandPrimitive.Empty
     ref={ref}
-    className={cn('px-3 py-6 text-center text-sm text-slate-600', className)}
+    className={cn('px-3 py-6 text-center text-sm text-secondary', className)}
     {...props}
   />
 ))
@@ -66,7 +66,7 @@ export const CommandGroup = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <CommandPrimitive.Group
     ref={ref}
-    className={cn('overflow-hidden p-1 text-slate-950', className)}
+    className={cn('overflow-hidden p-1 text-foreground', className)}
     {...props}
   />
 ))
@@ -79,7 +79,7 @@ export const CommandItem = React.forwardRef<
   <CommandPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex cursor-default select-none items-center rounded-sm px-2 py-2 text-sm outline-none aria-selected:bg-slate-100 aria-selected:text-slate-950 data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      'relative flex cursor-default select-none items-center rounded-sm px-2 py-2 text-sm outline-none aria-selected:bg-surface-hover aria-selected:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className,
     )}
     {...props}

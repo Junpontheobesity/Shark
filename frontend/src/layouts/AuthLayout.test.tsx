@@ -22,7 +22,7 @@ describe('AuthLayout', () => {
     )
   })
 
-  it('renders the login background GIF as a decorative full-screen asset', () => {
+  it('uses the subtle neutral grid canvas without heavy background media', () => {
     const router = createMemoryRouter(
       [
         {
@@ -35,12 +35,11 @@ describe('AuthLayout', () => {
 
     render(<RouterProvider router={router} />)
 
-    const background = document.querySelector('img[src="/bg_login.gif"]')
-    expect(background).toHaveAttribute('alt', '')
-    expect(background).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByRole('main')).toHaveClass('auth-canvas-grid')
+    expect(document.querySelector('img[src="/bg_login.gif"]')).not.toBeInTheDocument()
   })
 
-  it('renders the login card as a translucent glass surface', () => {
+  it('renders the login card as a crisp frosted single card', () => {
     const router = createMemoryRouter(
       [
         {
@@ -54,13 +53,10 @@ describe('AuthLayout', () => {
     render(<RouterProvider router={router} />)
 
     const card = screen.getByRole('heading', { name: 'Login' }).closest('section')
-    expect(card).not.toHaveClass('bg-white/80')
-    expect(card).toHaveStyle('background-color: rgba(0, 0, 0, 0.40)')
-    expect(card).toHaveStyle('backdrop-filter: blur(5px)')
-    expect(card).toHaveStyle('text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95)')
+    expect(card).toHaveClass('glass-popover', 'border-glass-border', 'sm:max-w-md')
   })
 
-  it('does not add a dark full-screen overlay over the GIF', () => {
+  it('does not add a dark full-screen overlay', () => {
     const router = createMemoryRouter(
       [
         {

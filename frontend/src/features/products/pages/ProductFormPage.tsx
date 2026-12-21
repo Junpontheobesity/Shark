@@ -154,13 +154,13 @@ export function ProductFormPage() {
   }
 
   return (
-    <section className="space-y-5">
-      <h1 className="text-2xl font-semibold">
+    <section className="space-y-4">
+      <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
         {isEdit ? 'Edit product' : 'Add product'}
       </h1>
       <form
         noValidate
-        className="max-w-3xl space-y-5"
+        className="max-w-3xl space-y-5 rounded-lg border border-border bg-surface p-5"
         onSubmit={form.handleSubmit(submit)}
       >
         <div className="grid gap-4 sm:grid-cols-2">
@@ -222,7 +222,7 @@ export function ProductFormPage() {
             min={0}
             disabled={createProduct.isPending || updateProduct.isPending}
           />
-          <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-slate-700">
+          <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-secondary">
             <input
               type="checkbox"
               checked={tracksSerial ?? false}
@@ -230,10 +230,11 @@ export function ProductFormPage() {
                 form.setValue('tracks_serial', event.currentTarget.checked)
               }
               disabled={createProduct.isPending || updateProduct.isPending}
+              className="size-4 rounded border-border-strong accent-primary"
             />
             Track serial numbers
           </label>
-          <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-slate-700">
+          <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-secondary">
             <input
               type="checkbox"
               checked={isActive ?? true}
@@ -241,15 +242,16 @@ export function ProductFormPage() {
                 form.setValue('is_active', event.currentTarget.checked)
               }
               disabled={createProduct.isPending || updateProduct.isPending}
+              className="size-4 rounded border-border-strong accent-primary"
             />
             Active
           </label>
         </div>
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="h-11 rounded-md border border-slate-300 px-4 text-sm text-slate-700 hover:bg-slate-100"
+            className="h-10 rounded-md border border-border-strong bg-surface px-4 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover"
           >
             Cancel
           </button>
@@ -258,7 +260,7 @@ export function ProductFormPage() {
             disabled={createProduct.isPending || updateProduct.isPending}
             aria-busy={createProduct.isPending || updateProduct.isPending || undefined}
             aria-label={(createProduct.isPending || updateProduct.isPending) ? (isEdit ? 'Saving changes...' : 'Creating product...') : (isEdit ? 'Save changes' : 'Create product')}
-            className="h-11 w-40 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            className="h-10 w-40 rounded-md bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
           >
             {(createProduct.isPending || updateProduct.isPending) ? (
               <span className="inline-flex items-center gap-2" role="status" aria-label={isEdit ? 'Saving changes...' : 'Creating product...'}>

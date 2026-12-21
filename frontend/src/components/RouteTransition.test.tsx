@@ -1,3 +1,6 @@
+/// <reference types="node" />
+
+import { readFileSync } from 'node:fs'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { Link, MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
@@ -19,6 +22,16 @@ function Harness() {
 }
 
 describe('RouteTransition', () => {
+  it('uses 300ms ease-out route timing', () => {
+    const indexCss = readFileSync(
+      `${process.cwd()}/src/index.css`,
+      'utf8',
+    )
+    expect(indexCss).toContain(
+      'animation: route-enter var(--duration-page) var(--ease-enter) both;',
+    )
+  })
+
   it('keeps the wrapper for query-only changes', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>

@@ -61,6 +61,69 @@ For every implementation request:
 
 Do not code before creating the prompt unless the user explicitly says to skip prompt creation.
 
+## Component Discovery & Integration Workflow
+
+Whenever a UI component is provided from 21st.dev, shadcn/ui, or another component library, follow this workflow before proposing or making code changes:
+
+### Stage 1 — Component investigation
+
+- Inspect the original component, source code, and documentation.
+- Understand its purpose, interactions, responsive behavior, and accessibility.
+- Identify dependencies and compatibility with SHARK's React, TypeScript, Tailwind CSS, and shadcn/ui stack.
+
+### Stage 2 — SHARK investigation
+
+- Inspect existing pages, layouts, shared components, design tokens, and `docs/DESIGN.md`.
+- Identify existing functionality that may overlap.
+- Understand the actual UI problem before recommending where the component should go.
+
+### Stage 3 — AI recommendation
+
+Think like a UI/UX designer and senior frontend engineer. Present:
+
+- The best page and section for the component and why it belongs there.
+- The problem it solves and how it improves the current interface.
+- Whether it duplicates existing functionality.
+- Required adaptations for SHARK's design tokens, typography, spacing, and visual language.
+- Alternative placements when appropriate.
+- Dependencies, performance, accessibility, and maintenance risks.
+
+Do not automatically place a component on the page suggested by its original source. Consider the component's fit with SHARK rather than copying that page's presentation.
+
+### Stage 4 — Approval gate
+
+- Present the investigation and recommendation.
+- Explain the proposed implementation scope, likely files, and adapted behavior.
+- Wait for explicit approval.
+- Do not modify code, install dependencies, or integrate the component before approval.
+
+### Stage 5 — Integration
+
+After approval:
+
+- Adapt the component to SHARK's design tokens, typography, spacing, and visual language.
+- Reuse existing shared components and project dependencies where appropriate.
+- Preserve API contracts, business logic, and permissions.
+- Maintain responsive behavior and accessibility.
+- Avoid unnecessary dependencies.
+- Preserve unrelated worktree changes.
+- Do not redesign unrelated pages or expand the implementation scope.
+
+### Stage 6 — Verification
+
+- Run relevant tests.
+- Run frontend typecheck, lint, and build where appropriate.
+- Inspect the result in the browser.
+- Report changed files, test results, and remaining issues.
+
+General rules for component work:
+
+- Never blindly copy components.
+- Prioritize consistency across SHARK.
+- Prefer existing project dependencies and components.
+- Keep implementation scoped and reviewable.
+- Follow the existing investigation → recommendation → approval → implementation → verification workflow.
+
 ---
 
 # 3. Skills

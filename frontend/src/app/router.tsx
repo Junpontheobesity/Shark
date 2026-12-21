@@ -4,6 +4,7 @@ import { AppLayout } from '@/layouts/AppLayout'
 import { LazyRoute } from '@/components/LazyRoute'
 import { AdminRoute, ProtectedRoute, RootRedirect } from './routeGuards'
 import {
+  AdjustStockPage,
   CategoriesPage,
   DashboardPage,
   IssueStockPage,
@@ -105,6 +106,14 @@ export const appRoutes: RouteObject[] = [
           {
             path: '/stock/issue',
             element: <LazyRoute component={IssueStockPage} />,
+          },
+          {
+            path: '/stock/adjust',
+            element: (
+              <AdminRoute>
+                <LazyRoute component={AdjustStockPage} />
+              </AdminRoute>
+            ),
           },
           {
             path: '/stock/history',

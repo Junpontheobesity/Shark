@@ -7,7 +7,7 @@ describe('Badge', () => {
     render(<Badge variant="warning">Low Stock</Badge>)
 
     const badge = screen.getByText('Low Stock')
-    expect(badge).toHaveClass('text-warning')
+    expect(badge).toHaveClass('text-low-stock')
     expect(badge).toHaveClass('rounded-md')
     expect(badge).not.toHaveClass('rounded-full')
   })

@@ -61,6 +61,11 @@ function renderEditor(
     showUnitCost?: boolean
     showOnHand?: boolean
     lineErrors?: Record<number, string>
+    fieldErrors?: Record<
+      number,
+      Partial<Record<'product' | 'quantity' | 'unitCost', string>>
+    >
+    disabled?: boolean
   } = {},
 ) {
   function ControlledEditor() {
@@ -79,6 +84,8 @@ function renderEditor(
         showUnitCost={options.showUnitCost}
         showOnHand={options.showOnHand}
         lineErrors={options.lineErrors}
+        fieldErrors={options.fieldErrors}
+        disabled={options.disabled}
       />
     )
   }
@@ -234,5 +241,91 @@ describe('LineItemsEditor', () => {
     ).toHaveTextContent(
       'Insufficient stock for Smartphone 8: 12 available, 13 requested.',
     )
+  })
+
+  it('associates field errors with each line item control', () => {
+    renderEditor(
+      [
+        { key: 'first', product: null, quantity: 0, unitCost: '-1' },
+        { key: 'second', product: null, quantity: 1, unitCost: '2.00' },
+      ],
+      {
+        showUnitCost: true,
+        fieldErrors: {
+          0: {
+            product: 'Select a product',
+            quantity: 'Quantity must be greater than zero',
+            unitCost: 'Unit cost cannot be negative',
+          },
+          1: { product: 'Select a product' },
+        },
+      },
+    )
+
+    const firstRow = screen.getByRole('group', { name: 'Line item 1' })
+    const firstProduct = within(firstRow).getByRole('combobox', {
+      name: 'Select product',
+    })
+    expect(firstProduct).toHaveAttribute('aria-invalid', 'true')
+    expect(firstProduct).toHaveAttribute(
+      'aria-describedby',
+      'line-item-1-product-error',
+    )
+    expect(
+      within(firstRow).getByText('Select a product', { selector: 'p' }),
+    ).toHaveAttribute('id', 'line-item-1-product-error')
+
+    const quantity = within(firstRow).getByRole('spinbutton', {
+      name: 'Quantity for line item 1',
+    })
+    expect(quantity).toHaveAttribute('aria-describedby', 'line-item-1-quantity-error')
+    expect(
+      within(firstRow).getByText('Quantity must be greater than zero'),
+    ).toHaveAttribute('id', 'line-item-1-quantity-error')
+
+    const unitCost = within(firstRow).getByRole('spinbutton', {
+      name: 'Unit cost for line item 1',
+    })
+    expect(unitCost).toHaveAttribute(
+      'aria-describedby',
+      'line-item-1-unit-cost-error',
+    )
+    expect(
+      within(firstRow).getByText('Unit cost cannot be negative'),
+    ).toHaveAttribute('id', 'line-item-1-unit-cost-error')
+
+    const secondRow = screen.getByRole('group', { name: 'Line item 2' })
+    expect(
+      within(secondRow).getByRole('combobox', { name: 'Select product' }),
+    ).toHaveAttribute('aria-describedby', 'line-item-2-product-error')
+  })
+
+  it('disables every line-item input and action when requested', () => {
+    renderEditor(
+      [{ key: 'first', product: phone, quantity: 2, unitCost: '199.00' }],
+      { showUnitCost: true, disabled: true },
+    )
+
+    const row = screen.getByRole('group', { name: 'Line item 1' })
+    expect(
+      within(row).getByRole('combobox', { name: 'Select product' }),
+    ).toBeDisabled()
+    expect(
+      within(row).getByRole('spinbutton', {
+        name: 'Quantity for line item 1',
+      }),
+    ).toBeDisabled()
+    expect(
+      within(row).getByRole('spinbutton', {
+        name: 'Unit cost for line item 1',
+      }),
+    ).toBeDisabled()
+    expect(
+      within(row).getByLabelText('Serial numbers for line item 1'),
+    ).toBeDisabled()
+    expect(
+      within(row).getByRole('button', { name: 'Remove line item 1' }),
+    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add item' })).toBeDisabled()
   })
 })

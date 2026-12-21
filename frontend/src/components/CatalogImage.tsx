@@ -15,7 +15,7 @@ interface LoadedImage {
 }
 
 const thumbnailClassName =
-  'h-10 w-10 shrink-0 rounded border border-slate-200'
+  'h-10 w-10 shrink-0 rounded border border-border'
 
 export function CatalogImage({
   imageUrl,
@@ -70,7 +70,7 @@ export function CatalogImage({
         role="img"
         aria-label={`${alt} image placeholder`}
         aria-busy={isLoading || undefined}
-        className={`${thumbnailClassName} flex items-center justify-center bg-slate-50 text-slate-400`}
+        className={`${thumbnailClassName} flex items-center justify-center bg-surface-hover text-muted`}
       >
         <ImageIcon aria-hidden="true" className="size-4" />
       </div>

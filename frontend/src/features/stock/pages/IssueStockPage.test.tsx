@@ -37,6 +37,16 @@ vi.mock('@/features/products/hooks', () => ({
           unit_cost: '25.00',
           quantity_on_hand: 1,
           is_active: true,
+          tracks_serial: 0,
+        },
+        {
+          id: 13,
+          sku: 'PHONE-013',
+          name: 'Tracked Phone',
+          unit_cost: '299.00',
+          quantity_on_hand: 5,
+          is_active: true,
+          tracks_serial: 1,
         },
       ],
     },
@@ -148,6 +158,48 @@ describe('IssueStockPage', () => {
       'Insufficient stock for Wireless Speaker: 1 available, 2 requested.',
     )
     expect(mocks.toastError).not.toHaveBeenCalled()
+  })
+
+  it('requires exact serial counts and submits normalized serials for tracked products', async () => {
+    const user = userEvent.setup()
+    mocks.mutateAsync.mockResolvedValueOnce({ id: 2 })
+    renderPage()
+
+    fireEvent.change(screen.getByLabelText('Reason'), {
+      target: { value: 'SALE' },
+    })
+    const row = screen.getByRole('group', { name: 'Line item 1' })
+    await user.click(within(row).getByRole('combobox', { name: 'Select product' }))
+    await user.click(screen.getByRole('option', { name: /PHONE-013.*Tracked Phone/ }))
+    await user.clear(within(row).getByRole('spinbutton', { name: 'Quantity for line item 1' }))
+    await user.type(within(row).getByRole('spinbutton', { name: 'Quantity for line item 1' }), '2')
+
+    const serialInput = within(row).getByRole('textbox', {
+      name: 'Serial numbers for line item 1',
+    })
+    fireEvent.change(serialInput, { target: { value: ' phone-a ' } })
+    await user.click(screen.getByRole('button', { name: 'Issue stock' }))
+
+    expect(await within(row).findByRole('alert')).toHaveTextContent(
+      'Enter exactly 2 serial numbers',
+    )
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+
+    fireEvent.change(serialInput, {
+      target: { value: ' phone-a \nphone-b ' },
+    })
+    await user.click(screen.getByRole('button', { name: 'Issue stock' }))
+
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(1))
+    expect(mocks.mutateAsync).toHaveBeenCalledWith({
+      request_key: 'issue-request-key',
+      reason_code: 'SALE',
+      lines: [{
+        product: 13,
+        quantity: 2,
+        serials: ['PHONE-A', 'PHONE-B'],
+      }],
+    })
   })
 
   it('disables submit while pending', () => {

@@ -8,7 +8,7 @@ export function ProtectedRoute() {
   if (isInitializing) {
     return (
       <main
-        className="flex min-h-svh items-center justify-center text-sm text-slate-600"
+        className="flex min-h-svh items-center justify-center bg-background text-sm text-muted"
         role="status"
       >
         Restoring session...

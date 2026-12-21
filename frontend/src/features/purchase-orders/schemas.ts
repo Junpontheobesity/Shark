@@ -53,12 +53,14 @@ export type PurchaseOrderFormValues = z.infer<typeof purchaseOrderSchema>
 
 export function createReceiveSchema(
   outstandingQuantities: number[],
+  serializedLines: Array<boolean | undefined>,
 ) {
   return z
     .object({
       lines: z.array(
         z.object({
           quantity: z.string(),
+          serials: z.array(z.string()).optional(),
         }),
       ),
     })
@@ -89,6 +91,29 @@ export function createReceiveSchema(
         }
 
         if (quantity > 0) positiveQuantityCount += 1
+
+        const tracksSerial = serializedLines[index]
+        if (tracksSerial === undefined) {
+          context.addIssue({
+            code: 'custom',
+            path: ['lines', index, 'serials'],
+            message: 'Product details must load before receiving',
+          })
+          return
+        }
+
+        if (tracksSerial) {
+          const serialCount = (line.serials ?? [])
+            .map((serial) => serial.trim())
+            .filter(Boolean).length
+          if (serialCount !== quantity) {
+            context.addIssue({
+              code: 'custom',
+              path: ['lines', index, 'serials'],
+              message: `Enter exactly ${quantity} serial numbers`,
+            })
+          }
+        }
       })
 
       if (positiveQuantityCount === 0) {

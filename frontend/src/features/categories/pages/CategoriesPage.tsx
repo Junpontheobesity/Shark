@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { Plus } from 'lucide-react'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
+import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/useAuth'
 import type { Category } from '@/types/category'
 import { useCategories } from '../hooks'
@@ -23,11 +25,21 @@ export function CategoriesPage() {
   }
 
   const columns: readonly DataTableColumn<Category>[] = [
-    { id: 'name', header: 'Name', cell: (category) => category.name },
+    {
+      id: 'name',
+      header: 'Name',
+      cell: (category) => (
+        <span className="font-medium text-foreground">{category.name}</span>
+      ),
+    },
     {
       id: 'description',
       header: 'Description',
-      cell: (category) => category.description || 'No description',
+      cell: (category) => (
+        <span className="text-secondary">
+          {category.description || 'No description'}
+        </span>
+      ),
     },
     ...(role === 'admin'
       ? [
@@ -39,7 +51,7 @@ export function CategoriesPage() {
                 type="button"
                 aria-label={`Edit ${category.name}`}
                 onClick={() => openEdit(category)}
-                className="text-sm font-medium text-slate-700 underline-offset-4 hover:underline"
+                className="inline-flex min-h-8 items-center justify-center rounded-md border border-border-strong bg-surface px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Edit
               </button>
@@ -50,17 +62,21 @@ export function CategoriesPage() {
   ]
 
   return (
-    <section className="space-y-5">
-      <div className="flex items-start justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Categories</h1>
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            Categories
+          </h1>
+          <p className="mt-0.5 text-sm text-secondary">
+            Flat product groupings for catalog organization and reporting
+          </p>
+        </div>
         {role === 'admin' && (
-          <button
-            type="button"
-            onClick={openCreate}
-            className="h-11 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800"
-          >
-            New
-          </button>
+          <Button size="sm" onClick={openCreate}>
+            <Plus aria-hidden="true" className="size-4" />
+            New category
+          </Button>
         )}
       </div>
       <DataTable

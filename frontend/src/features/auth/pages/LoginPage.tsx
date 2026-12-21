@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react'
+import { CleanMinimalSignIn } from '@/components/ui/clean-minimal-sign-in'
 import { Spinner } from '@/components/ui/xevrion-loader-set'
 import { ApiError } from '@/types/auth'
 import { useAuth } from '../useAuth'
@@ -58,64 +59,61 @@ export function LoginPage() {
   }
 
   return (
-    <div className="text-white">
-      <h1 className="text-2xl font-semibold tracking-tight text-white">Login</h1>
-      <p className="mt-2 text-sm text-slate-200">
-        Sign in to your SHARK account.
-      </p>
-
-      <form className="mt-6 space-y-5" onSubmit={handleSubmit(submit)} noValidate>
+    <CleanMinimalSignIn>
+      <form className="mt-6 space-y-4" onSubmit={handleSubmit(submit)} noValidate>
         {formError && (
           <div
             role="alert"
-            className="rounded-lg border border-red-300/60 bg-red-950/70 px-3 py-2.5 text-sm text-red-100"
+            className="break-words rounded-md border border-out-of-stock-border bg-out-of-stock-bg px-3 py-2.5 text-sm text-out-of-stock"
           >
             {formError}
           </div>
         )}
 
         <div>
-          <label htmlFor="username" className="block text-sm font-medium text-slate-100">
+          <label htmlFor="username" className="block text-xs font-medium text-secondary">
             Username
           </label>
           <div className="relative mt-1.5">
             <UserRound
               aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-300"
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
             />
             <input
               id="username"
               type="text"
+              placeholder="Enter username"
               autoComplete="username"
               aria-invalid={Boolean(errors.username)}
               aria-describedby={errors.username ? 'username-error' : undefined}
-              className="block h-11 w-full rounded-lg border border-white/30 bg-black/25 pl-10 pr-3 text-sm text-white outline-none transition duration-150 placeholder:text-slate-400 hover:border-white/50 focus:border-white/70 focus:ring-2 focus:ring-white/20"
+              className="block h-10 w-full rounded-md border border-border-strong bg-surface pl-9 pr-3 text-sm text-foreground outline-none transition-colors duration-150 placeholder:text-muted hover:border-slate-400 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/15 motion-reduce:transition-none"
               {...register('username')}
             />
           </div>
           {errors.username && (
-            <p id="username-error" className="mt-1.5 text-sm text-red-200">
+            <p id="username-error" className="mt-1.5 break-words text-xs font-medium text-destructive">
               {errors.username.message}
             </p>
           )}
         </div>
 
         <div>
-          <label htmlFor="password" className="block text-sm font-medium text-slate-100">
+          <label htmlFor="password" className="block text-xs font-medium text-secondary">
             Password
           </label>
           <div className="relative mt-1.5">
             <LockKeyhole
               aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-300"
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
             />
             <input
               id="password"
               type={showPassword ? 'text' : 'password'}
+              placeholder="Enter password"
               autoComplete="current-password"
               aria-invalid={Boolean(errors.password)}
               aria-describedby={errors.password ? 'password-error' : undefined}
-              className="block h-11 w-full rounded-lg border border-white/30 bg-black/25 pl-10 pr-12 text-sm text-white outline-none transition duration-150 placeholder:text-slate-400 hover:border-white/50 focus:border-white/70 focus:ring-2 focus:ring-white/20"
+              className="block h-10 w-full rounded-md border border-border-strong bg-surface pl-9 pr-12 text-sm text-foreground outline-none transition-colors duration-150 placeholder:text-muted hover:border-slate-400 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/15 motion-reduce:transition-none"
               {...register('password')}
             />
             <button
@@ -123,7 +121,7 @@ export function LoginPage() {
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               aria-pressed={showPassword}
               onClick={() => setShowPassword((visible) => !visible)}
-              className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-slate-200 outline-none transition duration-150 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/30"
+              className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
             >
               {showPassword ? (
                 <EyeOff aria-hidden="true" className="size-4" />
@@ -133,7 +131,7 @@ export function LoginPage() {
             </button>
           </div>
           {errors.password && (
-            <p id="password-error" className="mt-1.5 text-sm text-red-200">
+            <p id="password-error" className="mt-1.5 break-words text-xs font-medium text-destructive">
               {errors.password.message}
             </p>
           )}
@@ -144,16 +142,16 @@ export function LoginPage() {
           disabled={isSubmitting}
           aria-busy={isSubmitting || undefined}
           aria-label={isSubmitting ? 'Signing in...' : 'Sign in'}
-          className="h-11 w-full rounded-lg border border-white/70 bg-white px-4 py-2 text-sm font-semibold text-slate-950 shadow-sm outline-none transition duration-150 hover:bg-slate-100 active:translate-y-px active:bg-slate-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-2 h-10 w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-white outline-none transition-colors duration-150 hover:bg-primary-hover active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transform-none motion-reduce:transition-none"
         >
           {isSubmitting ? (
             <span className="inline-flex items-center justify-center gap-2" role="status" aria-label="Signing in...">
-              <Spinner decorative className="size-4 text-slate-950" />
+              <Spinner decorative className="size-4 text-white" />
               <span>Signing in...</span>
             </span>
           ) : 'Sign in'}
         </button>
       </form>
-    </div>
+    </CleanMinimalSignIn>
   )
 }

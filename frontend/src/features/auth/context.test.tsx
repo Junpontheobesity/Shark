@@ -1,23 +1,38 @@
 import { StrictMode } from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
+  login: vi.fn(),
   refreshSession: vi.fn(),
 }))
 
 vi.mock('./api', () => ({
   getCurrentUser: mocks.getCurrentUser,
-  login: vi.fn(),
+  login: mocks.login,
   logout: vi.fn(),
   refreshSession: mocks.refreshSession,
 }))
 
 import { AuthProvider } from './context'
 import { ProtectedRoute } from '@/app/routeGuards'
-import { clearTokens } from '@/lib/authTokens'
+import { clearTokens, getAccessToken, getRefreshToken } from '@/lib/authTokens'
+import { useAuth } from './useAuth'
+
+function LoginControl() {
+  const { login, isAuthenticated } = useAuth()
+  return (
+    <>
+      <button type="button" onClick={() => void login('admin', 'Strong-owner-password-42')}>
+        Establish session
+      </button>
+      <p>{isAuthenticated ? 'Authenticated' : 'Unauthenticated'}</p>
+    </>
+  )
+}
 
 function renderProtectedApp() {
   return render(
@@ -36,9 +51,27 @@ function renderProtectedApp() {
   )
 }
 
+function renderLoginApp() {
+  return render(
+    <StrictMode>
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/login']}>
+          <Routes>
+            <Route path="/login" element={<LoginControl />} />
+            <Route element={<ProtectedRoute />}>
+              <Route path="/dashboard" element={<h1>Dashboard</h1>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>
+    </StrictMode>,
+  )
+}
+
 describe('AuthProvider session restoration', () => {
   beforeEach(() => {
     mocks.getCurrentUser.mockReset()
+    mocks.login.mockReset()
     mocks.refreshSession.mockReset()
     clearTokens()
     localStorage.setItem('shark.refreshToken', 'refresh-original')
@@ -70,6 +103,32 @@ describe('AuthProvider session restoration', () => {
     expect(mocks.refreshSession).toHaveBeenCalledTimes(1)
     expect(mocks.getCurrentUser).toHaveBeenCalledTimes(1)
     expect(localStorage.getItem('shark.refreshToken')).toBe('refresh-rotated')
+  })
+
+  it('establishes the authenticated context after successful login', async () => {
+    clearTokens()
+    mocks.login.mockResolvedValue({
+      access: 'access-login',
+      refresh: 'refresh-login',
+    })
+    mocks.getCurrentUser.mockResolvedValue({
+      id: 1,
+      username: 'admin',
+      full_name: 'SHARK Admin',
+      email: 'admin@example.com',
+      role: 'admin',
+      is_active: true,
+    })
+
+    renderLoginApp()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Establish session' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Authenticated')).toBeInTheDocument()
+    })
+    expect(getAccessToken()).toBe('access-login')
+    expect(getRefreshToken()).toBe('refresh-login')
   })
 
   it('clears tokens and redirects when the active restore fails', async () => {

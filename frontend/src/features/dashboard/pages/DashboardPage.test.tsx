@@ -164,6 +164,30 @@ function renderPage(
 }
 
 describe('DashboardPage', () => {
+  it('puts attention and existing next-step links before operational details', () => {
+    renderPage('admin')
+
+    expect(
+      screen.queryByRole('heading', { name: 'New to this dashboard? Start here' }),
+    ).not.toBeInTheDocument()
+
+    const attention = screen.getByLabelText('Inventory attention summary')
+    const kpis = screen.getByRole('group', {
+      name: 'Inventory key performance indicators',
+    })
+    const needsReorder = screen.getByRole('region', { name: 'Needs reorder' })
+
+    expect(
+      attention.compareDocumentPosition(kpis) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      kpis.compareDocumentPosition(needsReorder) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(attention.querySelectorAll('a').length).toBeGreaterThan(0)
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
   })
@@ -172,7 +196,7 @@ describe('DashboardPage', () => {
     vi.useRealTimers()
   })
 
-  it('renders real inventory KPIs, alert links, and admin actions', () => {
+  it('renders real inventory KPIs and alert links', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-01-10T12:00:00Z'))
     renderPage('admin')
@@ -206,14 +230,14 @@ describe('DashboardPage', () => {
       '/products?out_of_stock=true',
     )
     expect(outOfStockCard.querySelector('article')).toHaveClass(
-      'border-destructive/40',
+      'border-t-out-of-stock',
     )
     expect(outOfStockCard).toHaveTextContent('2')
     expect(outOfStockCard).toHaveTextContent('needs reorder')
 
     expect(lowStockCard).toHaveAttribute('href', '/products?low_stock=true')
     expect(lowStockCard.querySelector('article')).toHaveClass(
-      'border-amber-200',
+      'border-t-low-stock',
     )
     expect(lowStockCard).toHaveTextContent('4')
     expect(lowStockCard).toHaveTextContent('at or below reorder level')
@@ -227,12 +251,28 @@ describe('DashboardPage', () => {
     expect(
       within(openPurchaseOrdersCard).getByText('1 overdue'),
     ).toBeInTheDocument()
+    expect(
+      within(openPurchaseOrdersCard).getByRole('progressbar', {
+        name: '1 of 3 overdue purchase orders',
+      }),
+    ).toHaveAttribute('aria-valuenow', '1')
+    expect(
+      within(openPurchaseOrdersCard).getByRole('progressbar', {
+        name: '1 of 3 overdue purchase orders',
+      }),
+    ).toHaveAttribute('aria-valuemax', '3')
 
     expect(inventoryValueCard).toHaveAttribute('href', '/products')
     expect(inventoryValueCard).toHaveTextContent('$1,250')
     expect(inventoryValueCard).toHaveTextContent('retail $1,800')
     expect(inventoryValueCard).not.toHaveTextContent('$1,250.00')
     expect(inventoryValueCard).not.toHaveTextContent('retail $1,800.00')
+    expect(
+      within(outOfStockCard).queryByRole('progressbar'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(lowStockCard).queryByRole('progressbar'),
+    ).not.toBeInTheDocument()
 
     expect(
       screen.getByRole('link', { name: '2 out of stock' }),
@@ -247,22 +287,56 @@ describe('DashboardPage', () => {
     ).toHaveAttribute('href', '/purchase-orders/8')
     expect(screen.queryByText('Needs attention')).not.toBeInTheDocument()
 
-    expect(screen.getByRole('link', { name: 'Receive stock' })).toHaveAttribute(
-      'href',
-      '/purchase-orders',
-    )
+  })
+
+  it('groups admin actions and separates the light period selector', async () => {
+    const user = userEvent.setup()
+    renderPage('admin')
+
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(
+      screen.getByText('Inventory health and warehouse activity at a glance.'),
+    ).toBeInTheDocument()
+
+    const newPurchaseOrder = screen.getByRole('link', {
+      name: 'New purchase order',
+    })
+    expect(newPurchaseOrder).toHaveAttribute('href', '/purchase-orders/new')
+    expect(newPurchaseOrder).toHaveClass('bg-primary', 'text-white')
+    expect(
+      screen.getAllByRole('link', { name: 'New purchase order' }),
+    ).toHaveLength(1)
+
+    const addProduct = screen.getByRole('link', { name: 'Add product' })
+    expect(addProduct).toHaveAttribute('href', '/products/new')
+    expect(addProduct).toHaveClass('bg-surface', 'border')
+    expect(addProduct).not.toHaveClass('bg-primary')
+
+    const stockActions = screen.getByRole('button', { name: 'Stock actions' })
+    expect(stockActions).toHaveAttribute('aria-expanded', 'false')
+    stockActions.focus()
+    await user.keyboard('{Enter}')
+    expect(stockActions).toHaveAttribute('aria-expanded', 'true')
+
+    expect(
+      screen.getByRole('link', { name: 'Receive stock' }),
+    ).toHaveAttribute('href', '/purchase-orders')
     expect(screen.getByRole('link', { name: 'Issue stock' })).toHaveAttribute(
       'href',
       '/stock/issue',
     )
-    expect(
-      screen.getByRole('link', { name: 'New purchase order' }),
-    ).toHaveAttribute('href', '/purchase-orders/new')
-    expect(screen.getByRole('button', { name: 'Adjust Stock' })).toBeDisabled()
-    expect(screen.getByRole('link', { name: 'Add Product' })).toHaveAttribute(
-      'href',
-      '/products/new',
-    )
+    const adjustStock = screen.getByRole('link', { name: 'Adjust stock' })
+    expect(adjustStock).toHaveAttribute('href', '/stock/adjust')
+
+    const periodGroup = screen.getByRole('group', {
+      name: 'Stock movement period',
+    })
+    const selectedPeriod = within(periodGroup).getByRole('button', {
+      name: '30 days',
+    })
+    expect(selectedPeriod).toHaveAttribute('aria-pressed', 'true')
+    expect(selectedPeriod).toHaveClass('bg-surface', 'text-foreground')
+    expect(selectedPeriod).not.toHaveClass('bg-primary')
   })
 
   it('renders chart series, unified reorder details, and recent activity from API data', () => {
@@ -272,7 +346,7 @@ describe('DashboardPage', () => {
 
     expect(
       screen.getByRole('img', {
-        name: /stock movement for the last 30 days/i,
+        name: /stock movement trend for the last 30 days/i,
       }),
     ).toBeInTheDocument()
     expect(
@@ -282,12 +356,6 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Units issued')).toBeInTheDocument()
     expect(screen.getByText('Phones')).toBeInTheDocument()
     expect(screen.getByText('$1150.00')).toBeInTheDocument()
-    expect(
-      screen
-        .getByRole('heading', { name: 'Stock movement' })
-        .closest('section')
-        ?.parentElement,
-    ).toHaveClass('xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')
 
     const reorderTable = screen.getByRole('table', {
       name: 'Needs reorder',
@@ -299,10 +367,10 @@ describe('DashboardPage', () => {
     expect(reorderRows[3]).toHaveTextContent('PHONE-001')
 
     expect(within(reorderRows[0]).getByText('out of stock')).toHaveClass(
-      'text-destructive',
+      'text-out-of-stock',
     )
     expect(within(reorderRows[1]).getByText('low')).toHaveClass(
-      'text-warning',
+      'text-low-stock',
     )
     expect(within(reorderRows[0]).getAllByRole('cell')[4]).toHaveTextContent(
       'not ordered',
@@ -331,17 +399,35 @@ describe('DashboardPage', () => {
     const kpiGroup = screen.getByRole('group', {
       name: 'Inventory key performance indicators',
     })
-    const layout = screen.getByTestId('needs-reorder-layout')
-    expect(kpiGroup.nextElementSibling).toBe(layout)
-    expect(layout).toHaveClass('grid-cols-1', 'xl:grid-cols-3')
-    expect(
-      screen.getByRole('heading', { name: 'Needs reorder' }).closest('section'),
-    ).toHaveClass('xl:col-span-2')
-    expect(
-      screen
-        .getAllByRole('heading', { name: 'Open purchase orders' })[1]
-        .closest('section'),
-    ).toHaveClass('xl:col-span-1')
+    const chartLayout = screen.getByTestId('dashboard-chart-layout')
+    const tableLayout = screen.getByTestId('needs-reorder-layout')
+    const movementSection = screen
+      .getByRole('heading', { name: 'Stock movement' })
+      .closest('section')
+    const categorySection = screen
+      .getByRole('heading', { name: 'Inventory value by category' })
+      .closest('section')
+    const reorderSection = screen
+      .getByRole('heading', { name: 'Needs reorder' })
+      .closest('section')
+    const openPurchaseOrdersSection = screen
+      .getAllByRole('heading', { name: 'Open purchase orders' })[1]
+      .closest('section')
+    const recentActivitySection = screen
+      .getByRole('heading', { name: 'Recent inventory activity' })
+      .closest('section')
+    expect(kpiGroup.nextElementSibling).toBe(chartLayout)
+    expect(chartLayout?.nextElementSibling).toBe(tableLayout)
+    expect(tableLayout).toHaveClass('grid-cols-1', 'xl:grid-cols-2')
+    expect(tableLayout?.children[0]).toBe(reorderSection)
+    expect(tableLayout?.children[1]).toBe(openPurchaseOrdersSection)
+    expect(chartLayout).toHaveClass('grid-cols-1', 'md:grid-cols-2', 'xl:grid-cols-12')
+    expect(chartLayout.children[0]).toBe(movementSection)
+    expect(chartLayout.children[1]).toBe(categorySection)
+    expect(movementSection).toHaveClass('md:col-span-2', 'xl:col-span-8')
+    expect(categorySection).toHaveClass('md:col-span-2', 'xl:col-span-4')
+    expect(chartLayout?.nextElementSibling).toBe(tableLayout)
+    expect(tableLayout?.nextElementSibling).toBe(recentActivitySection)
 
     const purchaseOrderTable = screen.getByRole('table', {
       name: 'Open purchase orders',
@@ -378,16 +464,26 @@ describe('DashboardPage', () => {
     expect(within(activityList).getByText('+10')).toBeInTheDocument()
   })
 
-  it('shows only shared actions to storekeepers', () => {
+  it('shows only shared stock actions to storekeepers', async () => {
+    const user = userEvent.setup()
     renderPage('storekeeper')
 
-    expect(screen.getByRole('link', { name: 'Receive stock' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Issue stock' })).toBeInTheDocument()
+    const stockActions = screen.getByRole('button', { name: 'Stock actions' })
+    await user.click(stockActions)
+    expect(stockActions).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: 'Receive stock' })).toHaveAttribute(
+      'href',
+      '/purchase-orders',
+    )
+    expect(screen.getByRole('link', { name: 'Issue stock' })).toHaveAttribute(
+      'href',
+      '/stock/issue',
+    )
     expect(
       screen.queryByRole('link', { name: 'New purchase order' }),
     ).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Adjust Stock' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Add Product' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Adjust stock' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Add product' })).not.toBeInTheDocument()
 
     const reorderTable = screen.getByRole('table', { name: 'Needs reorder' })
     const outOfStockRow = within(reorderTable)
@@ -454,22 +550,27 @@ describe('DashboardPage', () => {
     })
 
     expect(outOfStockCard.querySelector('article')).toHaveClass(
-      'border-emerald-200',
+      'border-t-in-stock',
     )
     expect(outOfStockCard).toHaveTextContent('All stocked')
     expect(outOfStockCard.querySelector('article')).not.toHaveClass(
-      'border-destructive/40',
+      'border-t-out-of-stock',
     )
     expect(lowStockCard.querySelector('article')).toHaveClass(
-      'border-emerald-200',
+      'border-t-in-stock',
     )
     expect(lowStockCard).toHaveTextContent('All stocked')
     expect(lowStockCard.querySelector('article')).not.toHaveClass(
       'border-amber-200',
     )
     expect(
-      within(openPurchaseOrdersCard).queryByText(/overdue/),
-    ).not.toBeInTheDocument()
+      within(openPurchaseOrdersCard).getByText('0 of 3 overdue'),
+    ).toBeInTheDocument()
+    expect(
+      within(openPurchaseOrdersCard).getByRole('progressbar', {
+        name: '0 of 3 overdue purchase orders',
+      }),
+    ).toHaveAttribute('aria-valuenow', '0')
   })
 
   it('updates the selected period and exposes aria-pressed', async () => {
@@ -494,7 +595,7 @@ describe('DashboardPage', () => {
     expect(mocks.useDashboardMovement).toHaveBeenLastCalledWith(90)
     expect(
       screen.getByRole('img', {
-        name: /stock movement for the last 90 days/i,
+        name: /stock movement trend for the last 90 days/i,
       }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '90 days' })).toHaveAttribute(
@@ -511,9 +612,111 @@ describe('DashboardPage', () => {
         (call) => call.length === 0,
       ),
     ).toBe(true)
+    expect(
+      mocks.useDashboardOpenPurchaseOrders.mock.calls.every(
+        (call) => call.length === 0,
+      ),
+    ).toBe(true)
+    expect(
+      mocks.useDashboardRecentActivity.mock.calls.every(
+        (call) => call.length === 0,
+      ),
+    ).toBe(true)
   })
 
-  it('keeps dashboard content and actions visible while summary data loads', () => {
+  it('places all four chart panels before complete low-stock and open-PO tables', () => {
+    const manyLowStockRows = Array.from({ length: 7 }, (_, index) => ({
+      ...lowStockRows[0],
+      product_id: 100 + index,
+      sku: `REORDER-${index + 1}`,
+      name: `Expanded low stock ${index + 1}`,
+      quantity_on_hand: index === 0 ? 0 : 1,
+      shortfall: index === 0 ? 5 : 4,
+    }))
+    const manyPurchaseOrders = Array.from({ length: 7 }, (_, index) => ({
+      ...openPurchaseOrders[0],
+      id: 100 + index,
+      po_number: `PO-${String(index + 1).padStart(6, '0')}`,
+      expected_date: '2026-01-12',
+      is_overdue: false,
+      outstanding_value: '100.00',
+    }))
+
+    renderPage('admin', {
+      lowStock: queryResult(manyLowStockRows),
+      openPurchaseOrders: queryResult(manyPurchaseOrders),
+    })
+
+    const chartLayout = screen.getByTestId('dashboard-chart-layout')
+    const movementSection = within(chartLayout).getByRole('region', {
+      name: 'Stock movement',
+    })
+    const categorySection = within(chartLayout).getByRole('region', {
+      name: 'Inventory value by category',
+    })
+    const lowStockSection = within(chartLayout).getByRole('region', {
+      name: 'Low-stock gap',
+    })
+    const purchaseOrderChartSection = within(chartLayout).getByRole('region', {
+      name: 'Open PO commitment',
+    })
+    const needsReorderSection = screen.getByRole('region', {
+      name: 'Needs reorder',
+    })
+    const openPurchaseOrdersSection = screen.getByRole('region', {
+      name: 'Open purchase orders',
+    })
+
+    expect(
+      movementSection.compareDocumentPosition(categorySection) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      categorySection.compareDocumentPosition(lowStockSection) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      lowStockSection.compareDocumentPosition(purchaseOrderChartSection) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      purchaseOrderChartSection.compareDocumentPosition(needsReorderSection) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      needsReorderSection.compareDocumentPosition(openPurchaseOrdersSection) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+
+    const needsReorderTable = within(needsReorderSection).getByRole('table', {
+      name: 'Needs reorder',
+    })
+    expect(
+      within(needsReorderTable).getAllByRole('row').slice(1),
+    ).toHaveLength(7)
+    expect(
+      within(screen.getByRole('list', { name: 'Low-stock chart details' }))
+        .getAllByRole('listitem'),
+    ).toHaveLength(6)
+
+    const purchaseOrderTable = within(openPurchaseOrdersSection).getByRole(
+      'table',
+      { name: 'Open purchase orders' },
+    )
+    expect(
+      within(purchaseOrderTable).getAllByRole('row').slice(1),
+    ).toHaveLength(7)
+    expect(
+      within(
+        screen.getByRole('list', {
+          name: 'Open purchase order chart details',
+        }),
+      ).getAllByRole('listitem'),
+    ).toHaveLength(6)
+  })
+
+  it('keeps dashboard content and action access visible while summary data loads', async () => {
+    const user = userEvent.setup()
     renderPage('admin', {
       summary: queryResult(undefined, { isLoading: true }),
     })
@@ -521,10 +724,25 @@ describe('DashboardPage', () => {
     expect(
       screen.getByRole('status', { name: 'Loading Out of stock' }),
     ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Stock actions' }))
     expect(screen.getByRole('link', { name: 'Receive stock' })).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: '30 days' }),
     ).toBeInTheDocument()
+  })
+
+  it('reserves chart height while movement data loads', () => {
+    renderPage('admin', {
+      movement: queryResult(undefined, { isLoading: true }),
+    })
+
+    const movementSection = screen
+      .getByRole('heading', { name: 'Stock movement' })
+      .closest('section')
+    expect(movementSection).toHaveClass(
+      'min-h-[360px]',
+      'xl:min-h-[400px]',
+    )
   })
 
   it('marks unavailable summary values and retries the summary request on error', async () => {
@@ -560,9 +778,14 @@ describe('DashboardPage', () => {
     expect(
       screen.getByText('Stock movement could not be loaded.'),
     ).toBeInTheDocument()
-    expect(screen.getByText('Example Phone')).toBeInTheDocument()
+    expect(
+      within(
+        screen.getByRole('table', { name: 'Needs reorder' }),
+      ).getByText('Example Phone'),
+    ).toBeInTheDocument()
     expect(screen.getByText('Inventory health and warehouse activity at a glance.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '30 days' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Stock actions' }))
     expect(screen.getByRole('link', { name: 'Receive stock' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Retry' }))
@@ -608,7 +831,7 @@ describe('DashboardPage', () => {
       .closest('[role="status"]')
     expect(emptyState).toBeDefined()
     expect(emptyState!.querySelector('svg')).toBeInTheDocument()
-    expect(emptyState!.querySelector('svg')).toHaveClass('text-success')
+    expect(emptyState!.querySelector('svg')).toHaveClass('text-in-stock')
     expect(screen.queryByText('Revenue')).not.toBeInTheDocument()
     expect(screen.queryByText('Profit')).not.toBeInTheDocument()
   })

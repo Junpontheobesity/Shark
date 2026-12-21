@@ -1,16 +1,24 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { Plus } from 'lucide-react'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { StatusBadge } from '@/components/StatusBadge'
+import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/useAuth'
 import type { Supplier } from '@/types/supplier'
 import { useSuppliers } from '../hooks'
 import { SupplierDialog } from '../components/SupplierDialog'
 
+const statusFilters: Array<{ value: string; label: string }> = [
+  { value: '', label: 'All' },
+  { value: 'true', label: 'Active' },
+  { value: 'false', label: 'Inactive' },
+]
+
 export function SuppliersPage() {
   const { role } = useAuth()
-  const [searchParams] = useSearchParams()
-  const status = searchParams.get('is_active')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const status = searchParams.get('is_active') ?? ''
   const isActive =
     status === 'true' ? true : status === 'false' ? false : undefined
   const suppliers = useSuppliers({ is_active: isActive, page_size: 20 })
@@ -28,27 +36,53 @@ export function SuppliersPage() {
     setDialogOpen(true)
   }
 
+  function setActiveFilter(value: string) {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (value) next.set('is_active', value)
+        else next.delete('is_active')
+        return next
+      },
+      { replace: true },
+    )
+  }
+
   const columns: readonly DataTableColumn<Supplier>[] = [
-    { id: 'name', header: 'Name', cell: (supplier) => supplier.name },
+    {
+      id: 'name',
+      header: 'Name',
+      cell: (supplier) => (
+        <span className="font-medium text-foreground">{supplier.name}</span>
+      ),
+    },
     {
       id: 'contact_person',
       header: 'Contact',
-      cell: (supplier) => supplier.contact_person || '-',
+      cell: (supplier) => (
+        <span className="text-secondary">{supplier.contact_person || '-'}</span>
+      ),
     },
     {
       id: 'phone',
       header: 'Phone',
-      cell: (supplier) => supplier.phone || '-',
+      cell: (supplier) => (
+        <span className="tabular-nums text-secondary">{supplier.phone || '-'}</span>
+      ),
     },
     {
       id: 'email',
       header: 'Email',
-      cell: (supplier) => supplier.email || '-',
+      cell: (supplier) => (
+        <span className="text-secondary">{supplier.email || '-'}</span>
+      ),
     },
     {
       id: 'address',
       header: 'Address',
-      cell: (supplier) => supplier.address || '-',
+      cell: (supplier) => (
+        <span className="text-secondary">{supplier.address || '-'}</span>
+      ),
     },
     {
       id: 'is_active',
@@ -67,7 +101,7 @@ export function SuppliersPage() {
                 type="button"
                 aria-label={`Edit ${supplier.name}`}
                 onClick={() => openEdit(supplier)}
-                className="text-sm font-medium text-slate-700 underline-offset-4 hover:underline"
+                className="inline-flex min-h-8 items-center justify-center rounded-md border border-border-strong bg-surface px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Edit
               </button>
@@ -78,19 +112,46 @@ export function SuppliersPage() {
   ]
 
   return (
-    <section className="space-y-5">
-      <div className="flex items-start justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Suppliers</h1>
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            Suppliers
+          </h1>
+          <p className="mt-0.5 text-sm text-secondary">
+            Approved vendors for purchase orders and stock receipts
+          </p>
+        </div>
         {role === 'admin' && (
-          <button
-            type="button"
-            onClick={openCreate}
-            className="h-11 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800"
-          >
-            New
-          </button>
+          <Button size="sm" onClick={openCreate}>
+            <Plus aria-hidden="true" className="size-4" />
+            New supplier
+          </Button>
         )}
       </div>
+
+      <div
+        role="group"
+        aria-label="Filter suppliers by status"
+        className="inline-flex rounded-lg border border-border bg-surface-subtle p-1"
+      >
+        {statusFilters.map((filter) => (
+          <button
+            key={filter.label}
+            type="button"
+            aria-pressed={status === filter.value}
+            onClick={() => setActiveFilter(filter.value)}
+            className={`min-h-8 rounded-md px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+              status === filter.value
+                ? 'border border-border bg-surface text-foreground shadow-xs'
+                : 'border border-transparent text-muted hover:text-foreground'
+            }`}
+          >
+            {filter.label}
+          </button>
+        ))}
+      </div>
+
       <DataTable
         columns={columns}
         rows={suppliers.data?.results ?? []}

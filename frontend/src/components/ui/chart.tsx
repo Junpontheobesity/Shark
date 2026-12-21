@@ -52,7 +52,7 @@ export function ChartContainer({
         data-slot="chart"
         data-chart={chartId}
         className={cn(
-          'relative flex min-h-48 w-full justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-slate-500 [&_.recharts-cartesian-grid_line]:stroke-slate-200 [&_.recharts-layer]:outline-none [&_.recharts-surface]:outline-none',
+          'relative flex min-h-48 w-full justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted [&_.recharts-cartesian-grid_line]:stroke-border [&_.recharts-layer]:outline-none [&_.recharts-surface]:outline-none',
           className,
         )}
         {...props}
@@ -112,13 +112,13 @@ export function ChartTooltipContent({
   return (
     <div
       className={cn(
-        'grid min-w-32 gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs shadow-md',
+        'grid min-w-32 gap-2 rounded-md border border-border bg-surface px-3 py-2 text-xs shadow-md',
         className,
       )}
       {...props}
     >
       {!hideLabel && label != null && (
-        <p className="font-medium text-slate-900">{label}</p>
+        <p className="font-medium text-foreground">{label}</p>
       )}
       <div className="grid gap-1.5">
         {items.map((item, index) => {
@@ -146,7 +146,7 @@ export function ChartTooltipContent({
               key={`${dataKey}-${index}`}
               className="flex items-center justify-between gap-4"
             >
-              <span className="flex min-w-0 items-center gap-2 text-slate-600">
+              <span               className="flex min-w-0 items-center gap-2 text-secondary">
                 <span
                   aria-hidden="true"
                   className="size-2 shrink-0 rounded-sm"
@@ -154,7 +154,7 @@ export function ChartTooltipContent({
                 />
                 <span className="truncate">{itemLabel}</span>
               </span>
-              <span className="font-mono font-medium tabular-nums text-slate-950">
+              <span className="font-mono font-medium tabular-nums text-foreground">
                 {displayValue}
               </span>
             </div>

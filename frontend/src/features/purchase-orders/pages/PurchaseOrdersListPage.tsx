@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { StatusBadge } from '@/components/StatusBadge'
@@ -12,6 +13,14 @@ const statuses: readonly PurchaseOrderStatus[] = [
   'RECEIVED',
   'CANCELLED',
 ]
+
+const statusLabels: Record<PurchaseOrderStatus, string> = {
+  DRAFT: 'Draft',
+  ORDERED: 'Ordered',
+  PARTIALLY_RECEIVED: 'Partial',
+  RECEIVED: 'Received',
+  CANCELLED: 'Cancelled',
+}
 
 export function PurchaseOrdersListPage() {
   const { role } = useAuth()
@@ -46,7 +55,7 @@ export function PurchaseOrdersListPage() {
       cell: (purchaseOrder) => (
         <Link
           to={`/purchase-orders/${purchaseOrder.id}`}
-          className="font-medium text-slate-900 underline-offset-4 hover:underline"
+          className="font-mono text-xs font-semibold text-foreground underline-offset-4 hover:underline"
         >
           {purchaseOrder.po_number}
         </Link>
@@ -55,7 +64,11 @@ export function PurchaseOrdersListPage() {
     {
       id: 'supplier',
       header: 'Supplier',
-      cell: (purchaseOrder) => `Supplier ${purchaseOrder.supplier}`,
+      cell: (purchaseOrder) => (
+        <span className="tabular-nums text-secondary">
+          Supplier {purchaseOrder.supplier}
+        </span>
+      ),
     },
     {
       id: 'status',
@@ -67,64 +80,120 @@ export function PurchaseOrdersListPage() {
     {
       id: 'order_date',
       header: 'Order date',
-      cell: (purchaseOrder) => purchaseOrder.order_date || '-',
+      cell: (purchaseOrder) => (
+        <span className="tabular-nums text-secondary">
+          {purchaseOrder.order_date || '-'}
+        </span>
+      ),
     },
     {
       id: 'expected_date',
       header: 'Expected',
-      cell: (purchaseOrder) => purchaseOrder.expected_date || '-',
+      cell: (purchaseOrder) => (
+        <span className="tabular-nums text-secondary">
+          {purchaseOrder.expected_date || '-'}
+        </span>
+      ),
     },
     {
       id: 'lines',
       header: 'Lines',
       align: 'right',
-      cell: (purchaseOrder) => String(purchaseOrder.lines.length),
+      cell: (purchaseOrder) => (
+        <span className="font-medium tabular-nums">
+          {purchaseOrder.lines.length}
+        </span>
+      ),
     },
   ]
 
   return (
-    <section className="space-y-5">
-      <div className="flex items-start justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Purchase orders</h1>
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            Purchase orders
+          </h1>
+          <p className="mt-0.5 text-sm text-secondary">
+            Supplier orders from draft through receipt and cancellation
+          </p>
+        </div>
         {role === 'admin' && (
           <Link
             to="/purchase-orders/new"
-            className="h-11 rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
+            <Plus aria-hidden="true" className="size-4" />
             New purchase order
           </Link>
         )}
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-sm font-medium text-slate-700">
-          Status
-          <select
-            value={status ?? ''}
-            onChange={(event) => updateParam('status', event.currentTarget.value)}
-            className="h-11 min-w-44 rounded-md border border-slate-300 bg-white px-3 text-sm"
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between">
+        <div
+          role="group"
+          aria-label="Filter by status"
+          className="inline-flex flex-wrap gap-1 rounded-lg border border-border bg-surface-subtle p-1"
+        >
+          <button
+            type="button"
+            aria-pressed={!status}
+            onClick={() => updateParam('status', '')}
+            className={`min-h-8 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+              !status
+                ? 'border border-border bg-surface text-foreground shadow-xs'
+                : 'border border-transparent text-muted hover:text-foreground'
+            }`}
           >
-            <option value="">All statuses</option>
-            {statuses.map((statusValue) => (
-              <option key={statusValue} value={statusValue}>
-                {statusValue.replaceAll('_', ' ').toLowerCase()}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1 text-sm font-medium text-slate-700">
-          Supplier ID
-          <input
-            type="number"
-            min={1}
-            value={supplierParam ?? ''}
-            onChange={(event) =>
-              updateParam('supplier', event.currentTarget.value)
-            }
-            className="h-11 min-w-36 rounded-md border border-slate-300 bg-white px-3 text-sm"
-            placeholder="All suppliers"
-          />
-        </label>
+            All
+          </button>
+          {statuses.map((statusValue) => (
+            <button
+              key={statusValue}
+              type="button"
+              aria-pressed={status === statusValue}
+              onClick={() => updateParam('status', statusValue)}
+              className={`min-h-8 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                status === statusValue
+                  ? 'border border-border bg-surface text-foreground shadow-xs'
+                  : 'border border-transparent text-muted hover:text-foreground'
+              }`}
+            >
+              {statusLabels[statusValue]}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="grid gap-1 text-xs font-medium text-secondary">
+            Status
+            <select
+              value={status ?? ''}
+              onChange={(event) => updateParam('status', event.currentTarget.value)}
+              className="h-9 min-w-40 rounded-md border border-border-strong bg-surface px-2.5 text-sm text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15"
+            >
+              <option value="">All statuses</option>
+              {statuses.map((statusValue) => (
+                <option key={statusValue} value={statusValue}>
+                  {statusValue.replaceAll('_', ' ').toLowerCase()}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-xs font-medium text-secondary">
+            Supplier ID
+            <input
+              type="number"
+              min={1}
+              value={supplierParam ?? ''}
+              onChange={(event) =>
+                updateParam('supplier', event.currentTarget.value)
+              }
+              className="h-9 min-w-32 rounded-md border border-border-strong bg-surface px-2.5 text-sm tabular-nums text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15"
+              placeholder="All suppliers"
+            />
+          </label>
+        </div>
       </div>
 
       <DataTable

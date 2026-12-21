@@ -7,6 +7,8 @@ export interface SerialInputProps {
   quantity: number
   onChange: (value: string[]) => void
   error?: string
+  helperText?: string
+  disabled?: boolean
 }
 
 export function SerialInput({
@@ -16,6 +18,8 @@ export function SerialInput({
   quantity,
   onChange,
   error,
+  helperText,
+  disabled = false,
 }: SerialInputProps) {
   const valueText = value.join('\n')
   const [previousValueText, setPreviousValueText] = useState(valueText)
@@ -33,9 +37,9 @@ export function SerialInput({
   const descriptionId = `${id}-description`
   const errorId = `${id}-error`
 
-  function parseInput(rawValue: string) {
-    setRawValue(rawValue)
-    const serials = rawValue
+  function parseInput(nextRaw: string) {
+    setRawValue(nextRaw)
+    const serials = nextRaw
       .split('\n')
       .map((serial) => serial.trim())
       .filter(Boolean)
@@ -47,7 +51,7 @@ export function SerialInput({
     <div className="space-y-1.5 sm:col-span-full">
       <label
         htmlFor={id}
-        className="text-sm font-medium text-slate-800"
+        className="text-xs font-medium text-secondary"
       >
         {label}
       </label>
@@ -56,20 +60,22 @@ export function SerialInput({
         aria-label={label}
         aria-invalid={Boolean(error) || !countMatches}
         aria-describedby={error ? errorId : descriptionId}
+        disabled={disabled}
         value={rawValue}
         onChange={(event) => parseInput(event.currentTarget.value)}
         rows={4}
         placeholder={'SERIAL-001\nSERIAL-002'}
-        className="min-h-24 w-full resize-y rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 outline-none placeholder:text-slate-400 focus-visible:border-slate-950 focus-visible:ring-2 focus-visible:ring-slate-950/10 aria-invalid:border-red-700 aria-invalid:ring-2 aria-invalid:ring-red-700/10"
+        className="min-h-24 w-full resize-y rounded-md border border-border-strong bg-surface px-3 py-2 font-mono text-xs text-foreground outline-none transition-colors placeholder:text-muted hover:border-slate-400 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/15"
       />
       <p
         id={descriptionId}
-        className={`text-xs ${countMatches ? 'text-slate-600' : 'text-red-700'}`}
+        className={`text-xs tabular-nums ${countMatches ? 'text-in-stock' : 'text-destructive'}`}
       >
         {normalizedCount} / {quantity} serials entered
+        {helperText ? ` · ${helperText}` : ''}
       </p>
       {error && (
-        <p id={errorId} role="alert" className="text-xs text-red-700">
+        <p id={errorId} role="alert" className="text-xs font-medium text-destructive">
           {error}
         </p>
       )}

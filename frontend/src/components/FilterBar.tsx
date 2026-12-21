@@ -91,9 +91,9 @@ export function FilterBar({
   }
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+    <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:flex-wrap sm:items-end">
       <div className="min-w-52 flex-1">
-        <Label htmlFor="filter-search">{searchLabel}</Label>
+        <Label htmlFor="filter-search" className="text-xs font-medium text-secondary">{searchLabel}</Label>
         <Input
           id="filter-search"
           type="search"
@@ -109,8 +109,8 @@ export function FilterBar({
       {filters.map((filter) => {
         const value = searchParams.get(filter.key) ?? ''
         return (
-          <div className="min-w-44" key={filter.key}>
-            <Label htmlFor={`filter-${filter.key}`}>{filter.label}</Label>
+          <div className="min-w-40" key={filter.key}>
+            <Label htmlFor={`filter-${filter.key}`} className="text-xs font-medium text-secondary">{filter.label}</Label>
             <div className="mt-1 flex items-center gap-1">
               <Select
                 value={value}

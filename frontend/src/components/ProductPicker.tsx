@@ -27,6 +27,8 @@ interface ProductPickerProps {
   placeholder?: string
   disabled?: boolean
   ariaLabel?: string
+  ariaInvalid?: boolean
+  ariaDescribedBy?: string
 }
 
 export function ProductPicker({
@@ -41,6 +43,8 @@ export function ProductPicker({
   placeholder = 'Select a product',
   disabled = false,
   ariaLabel = 'Select product',
+  ariaInvalid,
+  ariaDescribedBy,
 }: ProductPickerProps) {
   const [open, setOpen] = useState(false)
 
@@ -55,16 +59,18 @@ export function ProductPicker({
           aria-label={ariaLabel}
           aria-haspopup="listbox"
           aria-expanded={open}
+          aria-invalid={ariaInvalid}
+          aria-describedby={ariaDescribedBy}
           disabled={disabled}
-          className="w-full justify-between font-normal"
-        >
-          <span className="truncate text-left">
-            {value ? `${value.sku} - ${value.name}` : placeholder}
-          </span>
-          <span aria-hidden="true" className="ml-2 text-slate-500">
-            ▾
-          </span>
-        </Button>
+            className="w-full justify-between font-normal aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/15"
+          >
+            <span className="truncate text-left">
+              {value ? `${value.sku} - ${value.name}` : placeholder}
+            </span>
+            <span aria-hidden="true" className="ml-2 text-muted">
+              ▾
+            </span>
+          </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -76,24 +82,25 @@ export function ProductPicker({
             placeholder="Search by SKU or product name..."
             value={search}
             onValueChange={onSearchChange}
+            disabled={disabled}
           />
           <CommandList id="product-picker-listbox" role="listbox">
             {isLoading && (
               <div
                 role="status"
                 aria-label="Searching products..."
-                className="flex items-center justify-center gap-3 px-3 py-6 text-sm text-slate-600"
+                className="flex items-center justify-center gap-3 px-3 py-6 text-sm text-muted"
               >
                 <PulseDots
                   label="Searching products..."
-                  className="text-slate-950"
+                  className="text-foreground"
                   decorative
                 />
                 <span>Searching products...</span>
               </div>
             )}
             {error && (
-              <div role="alert" className="px-3 py-4 text-sm text-red-700">
+              <div role="alert" className="px-3 py-4 text-sm text-destructive">
                 {error.message || 'Products could not be loaded.'}
               </div>
             )}
@@ -105,14 +112,15 @@ export function ProductPicker({
                 <CommandItem
                   key={product.id}
                   value={String(product.id)}
+                  disabled={disabled}
                   onSelect={() => {
                     onValueChange(product)
                     setOpen(false)
                   }}
                   className="cursor-pointer"
                 >
-                  <span className="font-medium">{product.sku}</span>
-                  <span className="ml-2 truncate text-slate-600">
+                  <span className="font-mono text-xs font-medium">{product.sku}</span>
+                  <span className="ml-2 truncate text-secondary">
                     {product.name}
                   </span>
                 </CommandItem>

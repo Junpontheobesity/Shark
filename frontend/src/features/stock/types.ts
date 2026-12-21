@@ -44,6 +44,7 @@ export interface StockTransactionPage {
 export interface ReceiptLineInput {
   po_item: number
   quantity: number
+  serials?: string[]
 }
 
 export interface ReceiptInput {
@@ -55,6 +56,7 @@ export interface ReceiptInput {
 export interface IssueLineInput {
   product: number
   quantity: number
+  serials?: string[]
 }
 
 export interface IssueInput {
@@ -66,6 +68,7 @@ export interface IssueInput {
 export interface AdjustmentLineInput {
   product: number
   counted_quantity: number
+  serials?: string[]
 }
 
 export interface AdjustmentInput {

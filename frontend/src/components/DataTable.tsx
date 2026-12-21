@@ -30,6 +30,10 @@ interface DataTableProps<T> {
   columns: readonly DataTableColumn<T>[]
   rows: readonly T[]
   getRowId: (row: T) => string | number
+  getRowSelectionLabel?: (row: T) => string
+  selectedRowIds?: readonly (string | number)[]
+  onSelectedRowIdsChange?: (rowIds: (string | number)[]) => void
+  isRowSelectable?: (row: T) => boolean
   page: number
   pageSize: number
   total: number
@@ -46,6 +50,10 @@ export function DataTable<T>({
   columns,
   rows,
   getRowId,
+  getRowSelectionLabel,
+  selectedRowIds,
+  onSelectedRowIdsChange,
+  isRowSelectable = () => true,
   page,
   pageSize,
   total,
@@ -72,13 +80,79 @@ export function DataTable<T>({
   const busy = isLoading
   const failed =
     !isLoading && error !== undefined && error !== null && error !== false
+  const selectionEnabled =
+    selectedRowIds !== undefined && onSelectedRowIdsChange !== undefined
+  const selectedSet = new Set(selectedRowIds ?? [])
+  const selectableRows = rows.filter(isRowSelectable)
+  const selectableIds = selectableRows.map(getRowId)
+  const selectedSelectableCount = selectableIds.filter((id) =>
+    selectedSet.has(id),
+  ).length
+  const allSelectableSelected =
+    selectableIds.length > 0 &&
+    selectedSelectableCount === selectableIds.length
+  const selectionIndeterminate =
+    selectedSelectableCount > 0 &&
+    selectedSelectableCount < selectableIds.length
+
+  function changeRowSelection(row: T, selected: boolean) {
+    if (selectedRowIds === undefined || onSelectedRowIdsChange === undefined) {
+      return
+    }
+    const rowId = getRowId(row)
+    const next = new Set(selectedRowIds)
+    if (selected) {
+      next.add(rowId)
+    } else {
+      next.delete(rowId)
+    }
+    onSelectedRowIdsChange(Array.from(next))
+  }
+
+  function changeSelectAll(selected: boolean) {
+    if (selectedRowIds === undefined || onSelectedRowIdsChange === undefined) {
+      return
+    }
+    const next = new Set(selectedRowIds)
+    for (const rowId of selectableIds) {
+      if (selected) {
+        next.add(rowId)
+      } else {
+        next.delete(rowId)
+      }
+    }
+    onSelectedRowIdsChange(Array.from(next))
+  }
 
   return (
-    <div className="space-y-3">
-      <div className="overflow-x-auto rounded-md border border-slate-200 bg-white md:max-h-[70vh] md:overflow-auto">
+    <div className="space-y-2.5">
+      <div className="overflow-x-auto rounded-lg border border-border bg-surface md:max-h-[70vh] md:overflow-auto">
         <Table aria-busy={busy} aria-label="Data results">
           <TableHeader>
-            <TableRow>
+            <TableRow className="hover:bg-transparent">
+              {selectionEnabled && (
+                <TableHead
+                  className="w-11 md:sticky md:top-0 md:z-10 md:bg-surface-subtle/95 md:backdrop-blur-xs"
+                >
+                  <label className="inline-flex min-h-11 min-w-11 items-center justify-center">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all rows"
+                      checked={allSelectableSelected}
+                      ref={(element) => {
+                        if (element) {
+                          element.indeterminate = selectionIndeterminate
+                        }
+                      }}
+                      disabled={isLoading || selectableIds.length === 0}
+                      onChange={(event) =>
+                        changeSelectAll(event.currentTarget.checked)
+                      }
+                      className="size-4 cursor-pointer rounded border-border-strong accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed"
+                    />
+                  </label>
+                </TableHead>
+              )}
               {columns.map((column) => {
                 const active = sort?.id === column.id
                 const direction = active
@@ -90,7 +164,7 @@ export function DataTable<T>({
                   <TableHead
                     key={column.id}
                     className={cn(
-                      'md:sticky md:top-0 md:z-10 md:bg-white',
+                      'md:sticky md:top-0 md:z-10 md:bg-surface-subtle/95 md:backdrop-blur-xs',
                       column.align === 'right' && 'text-right',
                     )}
                     aria-sort={column.sortable ? direction : undefined}
@@ -99,7 +173,7 @@ export function DataTable<T>({
                       <button
                         type="button"
                         className={cn(
-                          'inline-flex min-h-[40px] items-center gap-2 font-medium text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950',
+                          'inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.04em] text-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                           column.align === 'right' &&
                             'w-full justify-end text-right',
                         )}
@@ -137,7 +211,7 @@ export function DataTable<T>({
             {isLoading ? (
               <TableRow>
                 <TableCell
-                  colSpan={Math.max(columns.length, 1)}
+                  colSpan={Math.max(columns.length + (selectionEnabled ? 1 : 0), 1)}
                   className="py-6"
                   role="status"
                   aria-label="Loading results"
@@ -154,8 +228,13 @@ export function DataTable<T>({
               </TableRow>
             ) : failed ? (
               <TableRow>
-                <TableCell colSpan={Math.max(columns.length, 1)}>
-                  <div role="alert" className="flex flex-wrap items-center justify-between gap-3 text-red-700">
+                <TableCell
+                  colSpan={Math.max(
+                    columns.length + (selectionEnabled ? 1 : 0),
+                    1,
+                  )}
+                >
+                  <div role="alert" className="flex flex-wrap items-center justify-between gap-3 text-destructive">
                     <span>{error}</span>
                     {onRetry && (
                       <Button variant="outline" size="sm" onClick={onRetry}>
@@ -168,8 +247,11 @@ export function DataTable<T>({
             ) : rows.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={Math.max(columns.length, 1)}
-                  className="py-10 text-center text-slate-600"
+                  colSpan={Math.max(
+                    columns.length + (selectionEnabled ? 1 : 0),
+                    1,
+                  )}
+                  className="py-10 text-center text-muted"
                   role="status"
                 >
                   {emptyMessage}
@@ -178,6 +260,25 @@ export function DataTable<T>({
             ) : (
               rows.map((row) => (
                 <TableRow key={getRowId(row)}>
+                  {selectionEnabled && (
+                    <TableCell className="w-12">
+                      <label className="inline-flex min-h-11 min-w-11 items-center justify-center">
+                        <input
+                          type="checkbox"
+                          aria-label={
+                            getRowSelectionLabel?.(row) ??
+                            `Select row ${String(getRowId(row))}`
+                          }
+                          checked={selectedSet.has(getRowId(row))}
+                          disabled={!isRowSelectable(row)}
+                          onChange={(event) =>
+                            changeRowSelection(row, event.currentTarget.checked)
+                          }
+                          className="size-4 cursor-pointer rounded border-border-strong accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed"
+                        />
+                      </label>
+                    </TableCell>
+                  )}
                   {columns.map((column) => (
                     <TableCell
                       key={column.id}
@@ -194,8 +295,8 @@ export function DataTable<T>({
           </TableBody>
         </Table>
       </div>
-      <div className="flex flex-col gap-3 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <div className="flex flex-col gap-2 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
           <p aria-live="polite">{resultSummary}</p>
           <p>
             Page {page} of {pageCount}

@@ -16,7 +16,7 @@ export function TableHeader({
 }: ComponentProps<'thead'>) {
   return (
     <thead
-      className={cn('[&_tr]:border-b [&_tr]:border-border', className)}
+      className={cn('bg-surface-subtle [&_tr]:border-b [&_tr]:border-border', className)}
       {...props}
     />
   )
@@ -37,7 +37,7 @@ export function TableFooter({
 }: ComponentProps<'tfoot'>) {
   return (
     <tfoot
-      className={cn('border-t border-border bg-slate-50 font-medium', className)}
+      className={cn('border-t border-border bg-surface-subtle font-medium', className)}
       {...props}
     />
   )
@@ -46,7 +46,7 @@ export function TableFooter({
 export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
   return (
     <tr
-      className={cn('h-[48px] border-b border-border transition-colors hover:bg-slate-50', className)}
+      className={cn('min-h-[40px] border-b border-border transition-colors hover:bg-surface-hover/70', className)}
       {...props}
     />
   )
@@ -55,7 +55,10 @@ export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
 export function TableHead({ className, ...props }: ComponentProps<'th'>) {
   return (
     <th
-      className={cn('h-[40px] px-3 text-left align-middle text-xs font-medium text-secondary', className)}
+      className={cn(
+        'h-[36px] px-3 text-left align-middle text-xs font-semibold uppercase tracking-[0.04em] text-muted',
+        className,
+      )}
       {...props}
     />
   )
@@ -64,7 +67,7 @@ export function TableHead({ className, ...props }: ComponentProps<'th'>) {
 export function TableCell({ className, ...props }: ComponentProps<'td'>) {
   return (
     <td
-      className={cn('px-3 py-3 align-middle text-sm text-foreground', className)}
+      className={cn('px-3 py-2.5 align-middle text-sm text-foreground', className)}
       {...props}
     />
   )

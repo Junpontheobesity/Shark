@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -36,6 +37,12 @@ const mocks = vi.hoisted(() => ({
       ],
     },
   },
+  purchaseOrderParams: [] as Array<{
+    page: number
+    page_size: number
+    status?: string
+    supplier?: number
+  }>,
 }))
 
 vi.mock('@/features/auth/useAuth', () => ({
@@ -43,23 +50,62 @@ vi.mock('@/features/auth/useAuth', () => ({
 }))
 
 vi.mock('@/features/purchase-orders/hooks', () => ({
-  usePurchaseOrders: () => mocks.purchaseOrders,
+  usePurchaseOrders: (params: {
+    page: number
+    page_size: number
+    status?: string
+    supplier?: number
+  }) => {
+    mocks.purchaseOrderParams.push(params)
+    return mocks.purchaseOrders
+  },
 }))
 
 import { PurchaseOrdersListPage } from './PurchaseOrdersListPage'
 
+function LocationOutput() {
+  const location = useLocation()
+  return <output data-testid="location-search">{location.search}</output>
+}
+
+function renderPurchaseOrders(initialEntry: string) {
+  return render(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <PurchaseOrdersListPage />
+      <LocationOutput />
+    </MemoryRouter>,
+  )
+}
+
+function getLocationParams() {
+  const search = screen.getByTestId('location-search').textContent ?? ''
+  return Object.fromEntries(new URLSearchParams(search))
+}
+
 describe('PurchaseOrdersListPage', () => {
   beforeEach(() => {
     mocks.role = 'admin'
+    mocks.purchaseOrders.data.count = 1
+    mocks.purchaseOrderParams.length = 0
+  })
+
+  it('maps URL filters and paging to the purchase-order query', () => {
+    renderPurchaseOrders(
+      '/purchase-orders?status=ORDERED&supplier=8&page=3&tab=archive',
+    )
+
+    expect(
+      mocks.purchaseOrderParams[mocks.purchaseOrderParams.length - 1],
+    ).toEqual({
+      page: 3,
+      page_size: 20,
+      status: 'ORDERED',
+      supplier: 8,
+    })
   })
 
   it('shows purchase orders and an admin-only create action', () => {
-    render(
-      <MemoryRouter initialEntries={['/purchase-orders']}>
-        <PurchaseOrdersListPage />
-      </MemoryRouter>,
-    )
-
+    renderPurchaseOrders('/purchase-orders')
     expect(
       screen.getByRole('heading', { name: 'Purchase orders' }),
     ).toBeInTheDocument()
@@ -72,13 +118,58 @@ describe('PurchaseOrdersListPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('preserves other URL parameters and resets paging when status changes', async () => {
+    const user = userEvent.setup()
+    renderPurchaseOrders(
+      '/purchase-orders?status=DRAFT&supplier=8&page=3&tab=archive',
+    )
+
+    await user.selectOptions(screen.getByLabelText('Status'), 'ORDERED')
+
+    expect(getLocationParams()).toEqual({
+      status: 'ORDERED',
+      supplier: '8',
+      tab: 'archive',
+    })
+  })
+
+  it('preserves other URL parameters and resets paging when supplier changes', async () => {
+    const user = userEvent.setup()
+    renderPurchaseOrders(
+      '/purchase-orders?status=ORDERED&supplier=8&page=3&tab=archive',
+    )
+
+    const supplierInput = screen.getByLabelText('Supplier ID')
+    await user.clear(supplierInput)
+    await user.type(supplierInput, '42')
+
+    expect(getLocationParams()).toEqual({
+      status: 'ORDERED',
+      tab: 'archive',
+      supplier: '42',
+    })
+  })
+
+  it('preserves filters and unrelated URL parameters when changing pages', async () => {
+    const user = userEvent.setup()
+    mocks.purchaseOrders.data.count = 41
+    renderPurchaseOrders(
+      '/purchase-orders?status=ORDERED&supplier=8&page=1&tab=archive',
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Next page' }))
+
+    expect(getLocationParams()).toEqual({
+      status: 'ORDERED',
+      supplier: '8',
+      page: '2',
+      tab: 'archive',
+    })
+  })
+
   it('hides the create action from storekeepers', () => {
     mocks.role = 'storekeeper'
-    render(
-      <MemoryRouter initialEntries={['/purchase-orders']}>
-        <PurchaseOrdersListPage />
-      </MemoryRouter>,
-    )
+    renderPurchaseOrders('/purchase-orders')
 
     expect(
       screen.queryByRole('link', { name: 'New purchase order' }),

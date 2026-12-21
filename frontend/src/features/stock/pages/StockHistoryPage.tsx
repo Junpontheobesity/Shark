@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { Lock } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
+import { StatusBadge } from '@/components/StatusBadge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -10,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useAuth } from '@/features/auth/useAuth'
 import { useProducts } from '@/features/products/hooks'
 import {
   useStockDocuments,
@@ -31,7 +34,12 @@ function formatDateTime(value: string): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
 }
 
+function formatQuantityChange(value: number): string {
+  return value > 0 ? `+${value}` : String(value)
+}
+
 export function StockHistoryPage() {
+  const { role } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const [tab, setTab] = useState<'ledger' | 'documents'>('ledger')
   const pageSize = 20
@@ -94,20 +102,70 @@ export function StockHistoryPage() {
 
   const ledgerColumns: readonly DataTableColumn<StockTransaction>[] = [
     {
+      id: 'created',
+      header: 'Date',
+      cell: (row) => (
+        <span className="whitespace-nowrap text-xs tabular-nums text-secondary">
+          {formatDateTime(row.created_at)}
+        </span>
+      ),
+    },
+    {
       id: 'doc',
       header: 'Document',
       cell: (row) => (
-        <Link className="font-medium underline-offset-4 hover:underline" to={`/stock/documents/${row.doc}`}>
+        <Link
+          className="font-mono text-xs font-medium text-foreground underline-offset-4 hover:underline"
+          to={`/stock/documents/${row.doc}`}
+        >
           #{row.doc}
         </Link>
       ),
     },
-    { id: 'type', header: 'Type', cell: (row) => row.doc_type },
-    { id: 'product', header: 'Product', cell: (row) => productName(row.product) },
-    { id: 'quantity', header: 'Quantity', align: 'right', cell: (row) => String(row.quantity_change) },
-    { id: 'balance', header: 'Balance after', align: 'right', cell: (row) => String(row.balance_after) },
-    { id: 'cost', header: 'Unit cost', align: 'right', cell: (row) => row.unit_cost },
-    { id: 'created', header: 'Created', cell: (row) => formatDateTime(row.created_at) },
+    {
+      id: 'type',
+      header: 'Type',
+      cell: (row) => <StatusBadge status={row.doc_type} />,
+    },
+    {
+      id: 'product',
+      header: 'Product',
+      cell: (row) => (
+        <span className="font-medium text-foreground">{productName(row.product)}</span>
+      ),
+    },
+    {
+      id: 'quantity',
+      header: 'Quantity change',
+      align: 'right',
+      cell: (row) => (
+        <span
+          className={`font-mono font-semibold tabular-nums ${
+            row.quantity_change > 0
+              ? 'text-in-stock'
+              : row.quantity_change < 0
+                ? 'text-out-of-stock'
+                : 'text-foreground'
+          }`}
+        >
+          {formatQuantityChange(row.quantity_change)}
+        </span>
+      ),
+    },
+    {
+      id: 'balance',
+      header: 'Balance after',
+      align: 'right',
+      cell: (row) => <span className="tabular-nums">{row.balance_after}</span>,
+    },
+    {
+      id: 'cost',
+      header: 'Unit cost',
+      align: 'right',
+      cell: (row) => (
+        <span className="tabular-nums text-secondary">{row.unit_cost}</span>
+      ),
+    },
   ]
 
   const documentColumns: readonly DataTableColumn<StockDocument>[] = [
@@ -115,25 +173,93 @@ export function StockHistoryPage() {
       id: 'doc_number',
       header: 'Document',
       cell: (row) => (
-        <Link className="font-medium underline-offset-4 hover:underline" to={`/stock/documents/${row.id}`}>
+        <Link
+          className="font-mono text-xs font-semibold text-foreground underline-offset-4 hover:underline"
+          to={`/stock/documents/${row.id}`}
+        >
           {row.doc_number}
         </Link>
       ),
     },
-    { id: 'type', header: 'Type', cell: (row) => row.doc_type },
-    { id: 'po', header: 'PO', cell: (row) => row.po ? `#${row.po}` : '-' },
-    { id: 'reason', header: 'Reason / note', cell: (row) => row.reason_code || row.note || '-' },
-    { id: 'created_by', header: 'Created by', cell: (row) => `User #${row.created_by}` },
-    { id: 'created', header: 'Created', cell: (row) => formatDateTime(row.created_at) },
+    {
+      id: 'type',
+      header: 'Type',
+      cell: (row) => <StatusBadge status={row.doc_type} />,
+    },
+    {
+      id: 'created',
+      header: 'Date',
+      cell: (row) => (
+        <span className="whitespace-nowrap text-xs tabular-nums text-secondary">
+          {formatDateTime(row.created_at)}
+        </span>
+      ),
+    },
+    {
+      id: 'po',
+      header: 'PO',
+      cell: (row) => (
+        <span className="font-mono text-xs text-secondary">
+          {row.po ? `#${row.po}` : '-'}
+        </span>
+      ),
+    },
+    {
+      id: 'reason',
+      header: 'Reason / note',
+      cell: (row) => (
+        <span className="text-secondary">{row.reason_code || row.note || '-'}</span>
+      ),
+    },
+    {
+      id: 'created_by',
+      header: 'Created by',
+      cell: (row) => (
+        <span className="tabular-nums text-secondary">User #{row.created_by}</span>
+      ),
+    },
   ]
 
   return (
-    <section className="space-y-5">
-      <h1 className="text-2xl font-semibold">Stock history</h1>
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              Stock history
+            </h1>
+            <span className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-subtle px-2 py-0.5 text-[0.6875rem] font-medium text-muted">
+              <Lock aria-hidden="true" className="size-3" />
+              Immutable ledger
+            </span>
+          </div>
+          <p className="mt-0.5 text-sm text-secondary">
+            Read-only audit trail of every stock receipt, issue, and adjustment
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/stock/issue"
+            className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Issue stock
+          </Link>
+          {role === 'admin' && (
+            <Link
+              to="/stock/adjust"
+              className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Adjust stock
+            </Link>
+          )}
+        </div>
+      </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:flex-wrap sm:items-end">
         <div className="min-w-44">
-          <Label htmlFor="history-product">Product</Label>
+          <Label htmlFor="history-product" className="text-xs font-medium text-secondary">
+            Product
+          </Label>
           <Select
             value={productId ? String(productId) : ''}
             onValueChange={(value) => setFilter('product', value)}
@@ -154,8 +280,10 @@ export function StockHistoryPage() {
             </SelectContent>
           </Select>
         </div>
-        <div className="min-w-44">
-          <Label htmlFor="history-type">Type</Label>
+        <div className="min-w-40">
+          <Label htmlFor="history-type" className="text-xs font-medium text-secondary">
+            Type
+          </Label>
           <Select
             value={type ?? ''}
             onValueChange={(value) => setFilter('type', value)}
@@ -174,39 +302,51 @@ export function StockHistoryPage() {
             </SelectContent>
           </Select>
         </div>
-        <div className="min-w-44">
-          <Label htmlFor="history-date-from">From</Label>
+        <div className="min-w-40">
+          <Label htmlFor="history-date-from" className="text-xs font-medium text-secondary">
+            From
+          </Label>
           <Input
             id="history-date-from"
             type="date"
-            className="mt-1"
+            className="mt-1 tabular-nums"
             value={dateFrom ?? ''}
             onChange={(event) => setFilter('date_from', event.currentTarget.value)}
           />
         </div>
-        <div className="min-w-44">
-          <Label htmlFor="history-date-to">To</Label>
+        <div className="min-w-40">
+          <Label htmlFor="history-date-to" className="text-xs font-medium text-secondary">
+            To
+          </Label>
           <Input
             id="history-date-to"
             type="date"
-            className="mt-1"
+            className="mt-1 tabular-nums"
             value={dateTo ?? ''}
             onChange={(event) => setFilter('date_to', event.currentTarget.value)}
           />
         </div>
       </div>
 
-      <div className="flex gap-2 border-b border-slate-200">
+      <div className="flex gap-1 border-b border-border">
         <button
           type="button"
-          className={tab === 'ledger' ? 'border-b-2 border-slate-950 px-3 py-2 text-sm font-semibold' : 'px-3 py-2 text-sm text-slate-600'}
+          className={
+            tab === 'ledger'
+              ? 'border-b-2 border-primary px-3 py-2 text-sm font-semibold text-foreground'
+              : 'border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted hover:text-foreground'
+          }
           onClick={() => setTab('ledger')}
         >
           Ledger
         </button>
         <button
           type="button"
-          className={tab === 'documents' ? 'border-b-2 border-slate-950 px-3 py-2 text-sm font-semibold' : 'px-3 py-2 text-sm text-slate-600'}
+          className={
+            tab === 'documents'
+              ? 'border-b-2 border-primary px-3 py-2 text-sm font-semibold text-foreground'
+              : 'border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted hover:text-foreground'
+          }
           onClick={() => setTab('documents')}
         >
           Documents

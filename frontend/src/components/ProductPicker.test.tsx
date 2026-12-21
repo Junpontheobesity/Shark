@@ -50,6 +50,9 @@ function renderPicker(
     search: string
     isLoading: boolean
     error: Error | null
+    disabled: boolean
+    ariaInvalid: boolean
+    ariaDescribedBy: string
   }> = {},
 ) {
   const onValueChange = vi.fn()
@@ -61,6 +64,9 @@ function renderPicker(
       search=""
       isLoading={false}
       error={null}
+      disabled={false}
+      ariaInvalid={false}
+      ariaDescribedBy=""
       onValueChange={onValueChange}
       onSearchChange={onSearchChange}
       {...overrides}
@@ -145,5 +151,21 @@ describe('ProductPicker', () => {
     expect(
       screen.getByRole('combobox', { name: 'Select product' }),
     ).toHaveTextContent('PHONE-008 - Smartphone 8')
+  })
+
+  it('exposes an associated field error on the product control', () => {
+    renderPicker({
+      ariaInvalid: true,
+      ariaDescribedBy: 'product-error',
+    })
+
+    expect(screen.getByRole('combobox', { name: 'Select product' })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    )
+    expect(screen.getByRole('combobox', { name: 'Select product' })).toHaveAttribute(
+      'aria-describedby',
+      'product-error',
+    )
   })
 })

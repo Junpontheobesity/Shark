@@ -224,7 +224,7 @@ describe('OpenPurchaseOrdersTable', () => {
 
     const table = screen.getByRole('table', { name: 'Open purchase orders' })
     expect(within(table).getByText('6 days overdue')).toHaveClass(
-      'text-destructive',
+      'text-out-of-stock',
     )
     expect(within(table).getByText('PO-000008')).toHaveClass('font-mono')
   })
@@ -302,8 +302,12 @@ describe('RecentActivityTimeline', () => {
       name: 'Recent inventory activity',
     })
     expect(within(timeline).getByText('Phone One')).toBeInTheDocument()
-    expect(within(timeline).getByText('+12')).toHaveClass('text-success')
-    expect(within(timeline).getByText('-4')).toHaveClass('text-warning')
+    expect(within(timeline).getByText('+12')).toHaveClass(
+      'text-in-stock',
+    )
+    expect(within(timeline).getByText('-4')).toHaveClass(
+      'text-foreground',
+    )
     expect(within(timeline).getByText('Damaged / Lost')).toBeInTheDocument()
   })
 

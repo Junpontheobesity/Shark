@@ -32,7 +32,7 @@ interface DashboardTableProps {
 
 function TableFrame({ label, children }: DashboardTableProps) {
   return (
-    <div className="overflow-x-auto rounded-md border border-slate-200">
+    <div className="overflow-x-auto rounded-md border border-border">
       <Table aria-label={label} className="min-w-[36rem]">
         {children}
       </Table>
@@ -64,10 +64,10 @@ export function NeedsReorderTable({
     <div>
       <TableFrame label="Needs reorder">
         <TableHeader>
-          <TableRow>
+          <TableRow className="hover:bg-transparent">
             <TableHead>Product</TableHead>
             <TableHead className="text-right">On hand</TableHead>
-            <TableHead className="text-right">Reorder level</TableHead>
+            <TableHead className="text-right">Reorder</TableHead>
             <TableHead className="text-right">Shortfall</TableHead>
             <TableHead className="text-right">On order</TableHead>
             <TableHead>Status</TableHead>
@@ -76,70 +76,70 @@ export function NeedsReorderTable({
         </TableHeader>
         <TableBody>
           {visibleRows.map((product) => (
-          <TableRow key={product.product_id}>
-            <TableCell>
-              <Link
-                to={`/products/${product.product_id}`}
-                className="font-medium text-slate-900 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                {product.name}
-              </Link>
-              <span className="block font-mono text-xs text-slate-500">
-                {product.sku}
-              </span>
-            </TableCell>
-            <TableCell className="text-right tabular-nums">
-              {product.quantity_on_hand}
-            </TableCell>
-            <TableCell className="text-right tabular-nums">
-              {product.reorder_level}
-            </TableCell>
-            <TableCell className="text-right tabular-nums">
-              {product.shortfall}
-            </TableCell>
-            <TableCell
-              className={`text-right tabular-nums ${
-                product.on_order === 0
-                  ? 'font-semibold text-destructive'
-                  : ''
-              }`}
-            >
-              {product.on_order === 0 ? (
-                <span className="inline-flex flex-col items-end gap-1">
-                  <span>0</span>
-                  <span className="text-xs font-medium text-destructive">
-                    not ordered
-                  </span>
+            <TableRow key={product.product_id}>
+              <TableCell>
+                <Link
+                  to={`/products/${product.product_id}`}
+                  className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {product.name}
+                </Link>
+                <span className="mt-0.5 block font-mono text-xs tabular-nums text-muted">
+                  {product.sku}
                 </span>
-              ) : (
-                product.on_order
-              )}
-            </TableCell>
-            <TableCell>
-              {product.quantity_on_hand === 0 ? (
-                <Badge variant="destructive">
-                  <PackageX className="mr-1 size-3" aria-hidden="true" />
-                  out of stock
-                </Badge>
-              ) : (
-                <Badge variant="warning">
-                  <TriangleAlert
-                    className="mr-1 size-3"
-                    aria-hidden="true"
-                  />
-                  low
-                </Badge>
-              )}
-            </TableCell>
-            <TableCell>
-              <Link
-                to={`/products/${product.product_id}`}
-                className="font-medium text-slate-900 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              </TableCell>
+              <TableCell className="text-right font-medium tabular-nums">
+                {product.quantity_on_hand}
+              </TableCell>
+              <TableCell className="text-right tabular-nums text-secondary">
+                {product.reorder_level}
+              </TableCell>
+              <TableCell className="text-right font-semibold tabular-nums text-out-of-stock">
+                {product.shortfall}
+              </TableCell>
+              <TableCell
+                className={`text-right tabular-nums ${
+                  product.on_order === 0
+                    ? 'font-semibold text-out-of-stock'
+                    : 'text-foreground'
+                }`}
               >
-                View
-              </Link>
-            </TableCell>
-          </TableRow>
+                {product.on_order === 0 ? (
+                  <span className="inline-flex flex-col items-end gap-0.5">
+                    <span>0</span>
+                    <span className="text-[0.6875rem] font-medium text-out-of-stock">
+                      not ordered
+                    </span>
+                  </span>
+                ) : (
+                  product.on_order
+                )}
+              </TableCell>
+              <TableCell>
+                {product.quantity_on_hand === 0 ? (
+                  <Badge variant="out-of-stock">
+                    <PackageX className="mr-1 size-3" aria-hidden="true" />
+                    out of stock
+                  </Badge>
+                ) : (
+                  <Badge variant="low-stock">
+                    <TriangleAlert
+                      className="mr-1 size-3"
+                      aria-hidden="true"
+                    />
+                    low
+                  </Badge>
+                )}
+              </TableCell>
+              <TableCell>
+                <Link
+                  to={`/products/${product.product_id}`}
+                  className="text-xs font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  View
+                </Link>
+              </TableCell>
+            </TableRow>
           ))}
         </TableBody>
       </TableFrame>
@@ -147,7 +147,7 @@ export function NeedsReorderTable({
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="mt-3 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="mt-2.5 text-xs font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           Show all {rows.length}
         </button>
@@ -164,7 +164,7 @@ export function OpenPurchaseOrdersTable({
   return (
     <TableFrame label="Open purchase orders">
       <TableHeader>
-        <TableRow>
+        <TableRow className="hover:bg-transparent">
           <TableHead>PO number</TableHead>
           <TableHead>Supplier</TableHead>
           <TableHead>Status</TableHead>
@@ -182,48 +182,50 @@ export function OpenPurchaseOrdersTable({
             purchaseOrder.status === 'PARTIALLY_RECEIVED'
 
           return (
-          <TableRow key={purchaseOrder.id}>
-            <TableCell>
-              <Link
-                to={`/purchase-orders/${purchaseOrder.id}`}
-                className="font-mono font-medium text-slate-900 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                {purchaseOrder.po_number}
-              </Link>
-            </TableCell>
-            <TableCell>{purchaseOrder.supplier_name}</TableCell>
-            <TableCell>
-              <StatusBadge status={purchaseOrder.status} showDot />
-            </TableCell>
-            <TableCell>
-              <span className="flex items-center gap-2 whitespace-nowrap">
-                {formatDashboardDate(purchaseOrder.expected_date)}
-                {purchaseOrder.is_overdue && daysOverdue !== null && (
-                  <span className="text-destructive">
-                    {daysOverdue} {daysOverdue === 1 ? 'day' : 'days'} overdue
-                  </span>
-                )}
-              </span>
-            </TableCell>
-            <TableCell className="text-right tabular-nums">
-              {purchaseOrder.outstanding_quantity}
-            </TableCell>
-            <TableCell className="text-right tabular-nums">
-              {formatMoney(purchaseOrder.outstanding_value)}
-            </TableCell>
-            <TableCell>
-              <Link
-                to={
-                  receivable
-                    ? `/purchase-orders/${purchaseOrder.id}/receive`
-                    : `/purchase-orders/${purchaseOrder.id}`
-                }
-                className="inline-flex h-8 items-center rounded-md border border-slate-300 px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                {receivable ? 'Receive' : 'View'}
-              </Link>
-            </TableCell>
-          </TableRow>
+            <TableRow key={purchaseOrder.id}>
+              <TableCell>
+                <Link
+                  to={`/purchase-orders/${purchaseOrder.id}`}
+                  className="font-mono text-xs font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {purchaseOrder.po_number}
+                </Link>
+              </TableCell>
+              <TableCell className="text-secondary">
+                {purchaseOrder.supplier_name}
+              </TableCell>
+              <TableCell>
+                <StatusBadge status={purchaseOrder.status} showDot />
+              </TableCell>
+              <TableCell>
+                <span className="flex items-center gap-2 whitespace-nowrap tabular-nums">
+                  {formatDashboardDate(purchaseOrder.expected_date)}
+                  {purchaseOrder.is_overdue && daysOverdue !== null && (
+                    <span className="rounded border border-out-of-stock-border bg-out-of-stock-bg px-1.5 py-0.5 text-[0.6875rem] font-medium text-out-of-stock">
+                      {daysOverdue} {daysOverdue === 1 ? 'day' : 'days'} overdue
+                    </span>
+                  )}
+                </span>
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {purchaseOrder.outstanding_quantity}
+              </TableCell>
+              <TableCell className="text-right font-medium tabular-nums">
+                {formatMoney(purchaseOrder.outstanding_value)}
+              </TableCell>
+              <TableCell>
+                <Link
+                  to={
+                    receivable
+                      ? `/purchase-orders/${purchaseOrder.id}/receive`
+                      : `/purchase-orders/${purchaseOrder.id}`
+                  }
+                  className="inline-flex h-7 items-center rounded-md border border-border-strong bg-surface px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {receivable ? 'Receive' : 'View'}
+                </Link>
+              </TableCell>
+            </TableRow>
           )
         })}
       </TableBody>
@@ -239,21 +241,24 @@ export function RecentActivityTimeline({
   return (
     <ol
       aria-label="Recent inventory activity"
-      className="divide-y divide-slate-200"
+      className="divide-y divide-border"
     >
       {rows.slice(0, 6).map((activity) => {
         const isReceipt = activity.doc_type === 'RECEIPT'
         const isIssue = activity.doc_type === 'ISSUE'
+        const isAdjustment = activity.doc_type === 'ADJUSTMENT'
         const directionClass = isReceipt
-          ? 'text-success'
+          ? 'text-in-stock'
           : isIssue
-            ? 'text-warning'
-            : 'text-slate-500'
+            ? 'text-foreground'
+            : isAdjustment
+              ? 'text-accent'
+              : 'text-secondary'
         const dotClass = isReceipt
-          ? 'bg-success'
-          : isIssue
-            ? 'bg-warning'
-            : 'bg-slate-400'
+          ? 'bg-in-stock'
+          : isAdjustment
+            ? 'bg-accent'
+            : 'bg-secondary'
         const units = isReceipt
           ? `+${activity.units}`
           : isIssue
@@ -261,33 +266,38 @@ export function RecentActivityTimeline({
             : String(activity.units)
 
         return (
-          <li key={activity.id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
+          <li key={activity.id} className="flex gap-3 py-2.5 first:pt-0 last:pb-0">
             <span
               aria-hidden="true"
               className={`mt-1.5 size-2 shrink-0 rounded-full ${dotClass}`}
             />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-3">
-                <Link
-                  to={`/stock/documents/${activity.id}`}
-                  className="truncate font-medium text-slate-900 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  {activity.product_name ?? activity.doc_number}
-                </Link>
-                <span className={`shrink-0 font-mono text-sm font-semibold ${directionClass}`}>
+                <div className="flex min-w-0 items-center gap-2">
+                  <Link
+                    to={`/stock/documents/${activity.id}`}
+                    className="truncate text-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    {activity.product_name ?? activity.doc_number}
+                  </Link>
+                  <StatusBadge status={activity.doc_type} />
+                </div>
+                <span className={`shrink-0 font-mono text-sm font-semibold tabular-nums ${directionClass}`}>
                   {units}
                 </span>
               </div>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted">
                 <Link
                   to={`/stock/documents/${activity.id}`}
-                  className="font-mono underline-offset-4 hover:underline"
+                  className="font-mono underline-offset-4 hover:text-foreground hover:underline"
                 >
                   {activity.doc_number}
                 </Link>
-                <span>{formatReasonCode(activity.reason_code)}</span>
+                {activity.reason_code && (
+                  <span>{formatReasonCode(activity.reason_code)}</span>
+                )}
                 <span>{activity.created_by}</span>
-                <time dateTime={activity.created_at}>
+                <time dateTime={activity.created_at} className="tabular-nums">
                   {formatDashboardDateTime(activity.created_at)}
                 </time>
               </div>

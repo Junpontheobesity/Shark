@@ -62,7 +62,7 @@ describe('CategoriesPage', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('Audio')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'New' }),
+      screen.getByRole('button', { name: 'New category' }),
     ).toBeInTheDocument()
   })
 
@@ -75,7 +75,7 @@ describe('CategoriesPage', () => {
     )
 
     expect(
-      screen.queryByRole('button', { name: 'New' }),
+      screen.queryByRole('button', { name: 'New category' }),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Edit Audio' }),
@@ -91,7 +91,7 @@ describe('CategoriesPage', () => {
       </MemoryRouter>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'New' }))
+    await user.click(screen.getByRole('button', { name: 'New category' }))
     await user.type(screen.getByLabelText('Name'), 'Storage')
     await user.type(
       screen.getByLabelText('Description'),

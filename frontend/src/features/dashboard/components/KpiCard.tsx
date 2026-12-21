@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { SkeletonLines } from '@/components/ui/xevrion-loader-set'
+import { cn } from '@/lib/utils'
 
 type KpiCardTone = 'neutral' | 'destructive' | 'warning' | 'success'
 
 interface KpiCardProps {
   title: string
+  description?: string
   value?: string
   subValue?: string
   footer?: ReactNode
@@ -23,37 +25,33 @@ const toneStyles: Record<
     card: string
     icon: string
     label: string
-    hover: string
   }
 > = {
   neutral: {
-    card: 'border-slate-200 bg-white',
-    icon: 'bg-slate-100 text-slate-700',
-    label: 'text-slate-600',
-    hover: 'hover:border-slate-300 hover:bg-slate-50',
+    card: 'border-t-2 border-t-primary',
+    icon: 'text-secondary',
+    label: 'text-secondary',
   },
   destructive: {
-    card: 'border-destructive/40 bg-red-50/70',
-    icon: 'bg-red-100 text-destructive',
-    label: 'text-destructive',
-    hover: 'hover:border-destructive/50 hover:bg-red-50',
+    card: 'border-t-2 border-t-out-of-stock',
+    icon: 'text-out-of-stock',
+    label: 'text-out-of-stock',
   },
   warning: {
-    card: 'border-amber-200 bg-amber-50/70',
-    icon: 'bg-amber-100 text-warning',
-    label: 'text-warning',
-    hover: 'hover:border-amber-300 hover:bg-amber-50',
+    card: 'border-t-2 border-t-low-stock',
+    icon: 'text-low-stock',
+    label: 'text-low-stock',
   },
   success: {
-    card: 'border-emerald-200 bg-emerald-50/70',
-    icon: 'bg-emerald-100 text-success',
-    label: 'text-success',
-    hover: 'hover:border-emerald-300 hover:bg-emerald-50',
+    card: 'border-t-2 border-t-in-stock',
+    icon: 'text-in-stock',
+    label: 'text-in-stock',
   },
 }
 
 export function KpiCard({
   title,
+  description,
   value,
   subValue,
   footer,
@@ -65,27 +63,38 @@ export function KpiCard({
   isError = false,
 }: KpiCardProps) {
   const styles = toneStyles[tone]
-  const cardClassName = `min-w-0 rounded-lg border p-4 ${styles.card}`
   const content = (
-    <article className={cardClassName}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
+    <article
+      className={cn(
+        'min-w-0 rounded-lg border border-border bg-surface p-3.5 transition-colors hover:border-border-strong',
+        styles.card,
+      )}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-2.5">
           {icon && (
             <span
               aria-hidden="true"
-              className={`flex size-9 shrink-0 items-center justify-center rounded-md ${styles.icon}`}
+              className={cn('mt-0.5 flex size-4 shrink-0 items-center justify-center', styles.icon)}
             >
               {icon}
             </span>
           )}
           <div className="min-w-0">
-            <h2 className={`text-sm font-medium ${styles.label}`}>{title}</h2>
+            <h2 className={cn('text-xs font-semibold uppercase tracking-[0.04em]', styles.label)}>
+              {title}
+            </h2>
+            {description && (
+              <p className="mt-0.5 text-xs leading-5 text-muted">
+                {description}
+              </p>
+            )}
             {isLoading ? (
               <div
                 role="status"
                 aria-busy="true"
                 aria-label={`Loading ${title}`}
-                className="mt-3 h-11"
+                className="mt-2 h-10"
               >
                 <SkeletonLines
                   label={`Loading ${title}`}
@@ -96,12 +105,12 @@ export function KpiCard({
                 />
               </div>
             ) : (
-              <p className="mt-2 text-2xl font-semibold tabular-nums text-slate-950">
+              <p className="mt-1.5 text-2xl font-semibold leading-none tracking-tight tabular-nums text-foreground">
                 {isError ? 'Unavailable' : value ?? '—'}
               </p>
             )}
             {subValue && !isLoading && !isError && (
-              <p className="mt-1 text-xs text-slate-500">{subValue}</p>
+              <p className="mt-1.5 text-xs tabular-nums text-muted">{subValue}</p>
             )}
           </div>
         </div>
@@ -110,7 +119,7 @@ export function KpiCard({
         )}
       </div>
       {footer && !isLoading && !isError && (
-        <div className="mt-2 text-xs">{footer}</div>
+        <div className="mt-2.5 text-xs">{footer}</div>
       )}
     </article>
   )
@@ -119,7 +128,7 @@ export function KpiCard({
     return (
       <Link
         to={to}
-        className={`block rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${styles.hover}`}
+        className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {content}
       </Link>

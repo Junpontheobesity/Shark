@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
+import { Button } from '@/components/ui/button'
 import { FilterBar } from '@/components/FilterBar'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { StatusBadge } from '@/components/StatusBadge'
 import { CatalogImage } from '@/components/CatalogImage'
 import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 import { useUpdateProduct } from '@/features/products/hooks'
 import { useAuth } from '@/features/auth/useAuth'
 import { useCategories } from '@/features/categories/hooks'
@@ -43,11 +45,11 @@ function ProductRowActions({ product }: { product: ProductDetail }) {
   }
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-1.5">
       <Link
         to={`/products/${product.id}/edit`}
         aria-label={`Edit ${product.name}`}
-        className="text-sm font-medium text-slate-700 underline-offset-4 hover:underline"
+        className="inline-flex min-h-8 items-center justify-center rounded-md border border-border-strong bg-surface px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         Edit
       </Link>
@@ -55,9 +57,12 @@ function ProductRowActions({ product }: { product: ProductDetail }) {
         type="button"
         aria-label={`${action} ${product.name}`}
         onClick={() => setDialogOpen(true)}
-        className={`text-sm font-medium underline-offset-4 hover:underline ${
-          nextActiveState ? 'text-slate-700' : 'text-red-700'
-        }`}
+        className={cn(
+          'inline-flex min-h-8 items-center justify-center rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          nextActiveState
+            ? 'border-in-stock-border bg-in-stock-bg text-in-stock hover:bg-emerald-100'
+            : 'border-out-of-stock-border bg-out-of-stock-bg text-out-of-stock hover:bg-rose-100',
+        )}
       >
         {action}
       </button>
@@ -77,6 +82,7 @@ function ProductRowActions({ product }: { product: ProductDetail }) {
 
 export function ProductsListPage() {
   const { role } = useAuth()
+  const [selectedProductIds, setSelectedProductIds] = useState<number[]>([])
   const [searchParams, setSearchParams] = useSearchParams()
   const search = searchParams.get('search') ?? ''
   const categoryValue = searchParams.get('category')
@@ -105,62 +111,77 @@ export function ProductsListPage() {
 
   const columns: readonly DataTableColumn<ProductDetail>[] = [
     {
-      id: 'sku',
-      header: 'SKU',
-      cell: (product) => (
-        <span className="font-medium text-slate-950">
-          {product.sku}
-        </span>
-      ),
-    },
-    {
       id: 'name',
       header: 'Product',
       cell: (product) => (
-        <div className="flex min-w-48 items-center gap-3">
+        <div className="flex min-w-60 items-center gap-3">
           <CatalogImage
             imageUrl={product.image_url}
             imageVersion={product.updated_at}
             alt={product.name}
           />
-          <Link
-            className="font-medium text-slate-950 underline-offset-4 hover:underline"
-            to={`/products/${product.id}`}
-          >
-            {product.name}
-          </Link>
+          <div className="min-w-0">
+            <Link
+              className="block break-words font-medium text-foreground underline-offset-4 hover:underline"
+              to={`/products/${product.id}`}
+            >
+              {product.name}
+            </Link>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-xs tabular-nums text-muted">
+                SKU {product.sku}
+              </span>
+              <StatusBadge status={product.stock_status} />
+              {product.tracks_serial === 1 && (
+                <Badge variant="info">Serial</Badge>
+              )}
+            </div>
+          </div>
         </div>
+      ),
+    },
+    {
+      id: 'quantity_on_hand',
+      header: 'On hand',
+      align: 'right',
+      cell: (product) => (
+        <span className="text-base font-semibold tabular-nums text-foreground">
+          {product.quantity_on_hand}
+        </span>
+      ),
+    },
+    {
+      id: 'reorder_level',
+      header: 'Reorder',
+      align: 'right',
+      cell: (product) => (
+        <span className="tabular-nums text-secondary">
+          {product.reorder_level}
+        </span>
       ),
     },
     {
       id: 'category',
       header: 'Category',
-      cell: (product) => product.category_name,
+      cell: (product) => (
+        <span className="text-secondary">{product.category_name}</span>
+      ),
     },
     {
       id: 'selling_price',
       header: 'Selling Price',
       align: 'right',
-      cell: (product) => `$${product.selling_price}`,
+      cell: (product) => (
+        <span className="tabular-nums">${product.selling_price}</span>
+      ),
     },
     {
       id: 'unit_cost',
       header: 'Unit Cost',
       align: 'right',
-      cell: (product) => `$${product.unit_cost}`,
-    },
-    {
-      id: 'quantity_on_hand',
-      header: 'On Hand',
-      align: 'right',
-      sortable: false,
-      cell: (product) => String(product.quantity_on_hand),
-    },
-    {
-      id: 'stock_status',
-      header: 'Stock Status',
-      sortable: false,
-      cell: (product) => <StatusBadge status={product.stock_status} />,
+      cell: (product) => (
+        <span className="tabular-nums text-secondary">${product.unit_cost}</span>
+      ),
     },
     {
       id: 'is_active',
@@ -215,19 +236,22 @@ export function ProductsListPage() {
       : 'Products'
 
   return (
-    <section className="space-y-5">
-      <div className="flex items-start justify-between gap-3">
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">{pageTitle}</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Catalog items and current stock levels
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            {pageTitle}
+          </h1>
+          <p className="mt-0.5 text-sm text-secondary">
+            Catalog items, reorder thresholds, and current stock levels
           </p>
         </div>
         {role === 'admin' && (
           <Link
             to="/products/new"
-            className="inline-flex h-11 items-center justify-center rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
+            <Plus aria-hidden="true" className="size-4" />
             Add product
           </Link>
         )}
@@ -240,7 +264,7 @@ export function ProductsListPage() {
           onClick={removeOutOfStockFilter}
           className="inline-flex w-fit rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          <Badge variant="destructive" className="gap-1">
+          <Badge variant="out-of-stock" className="gap-1">
             Out of stock
             <X aria-hidden="true" className="size-3" />
           </Badge>
@@ -273,10 +297,32 @@ export function ProductsListPage() {
         ]}
       />
 
+      {selectedProductIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-po-ordered-border bg-po-ordered-bg px-3 py-2">
+          <p aria-live="polite" className="text-sm font-medium tabular-nums text-foreground">
+            {selectedProductIds.length} product
+            {selectedProductIds.length === 1 ? '' : 's'} selected
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setSelectedProductIds([])}
+            aria-label="Clear selection"
+          >
+            Clear selection
+          </Button>
+        </div>
+      )}
+
       <DataTable
         columns={columns}
         rows={products.data?.results ?? []}
         getRowId={(product) => product.id}
+        getRowSelectionLabel={(product) => `Select ${product.name}`}
+        selectedRowIds={selectedProductIds}
+        onSelectedRowIdsChange={(ids) =>
+          setSelectedProductIds(ids.filter((id): id is number => typeof id === 'number'))
+        }
         page={page}
         pageSize={pageSize}
         total={products.data?.count ?? 0}

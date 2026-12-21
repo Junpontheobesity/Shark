@@ -82,10 +82,20 @@ export function IssueStockPage() {
         reason_code: validation.data.reason_code,
         lines: lines
           .filter((line) => line.product !== null)
-          .map((line) => ({
-            product: line.product!.id,
-            quantity: line.quantity,
-          })),
+          .map((line) => {
+            const product = line.product!
+            return {
+              product: product.id,
+              quantity: line.quantity,
+              ...(product.tracks_serial === 1
+                ? {
+                    serials: (line.serials ?? [])
+                      .map((serial) => serial.trim().toUpperCase())
+                      .filter(Boolean),
+                  }
+                : {}),
+            }
+          }),
       })
       regenerateRequestKey()
       toast.success('Stock issued.')
@@ -102,6 +112,7 @@ export function IssueStockPage() {
           fieldNames: {
             reason_code: 'reason_code',
             lines: 'lines',
+            serials: 'lines',
           },
           productField: 'lines',
         })
@@ -137,28 +148,35 @@ export function IssueStockPage() {
   }
 
   return (
-    <section className="space-y-5">
-      <h1 className="text-2xl font-semibold">Issue stock</h1>
+    <section className="space-y-4">
+      <div>
+        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          Issue stock
+        </h1>
+        <p className="mt-0.5 text-sm text-secondary">
+          Record outbound stock leaving the warehouse with a mandatory reason
+        </p>
+      </div>
 
       <form
         aria-label="Issue stock form"
         onSubmit={(event) => void form.handleSubmit(submit)(event)}
         noValidate
         aria-busy={issue.isPending || submitting}
-        className="space-y-4"
+        className="space-y-4 rounded-lg border border-border bg-surface p-4 sm:p-5"
       >
         <div className="max-w-md space-y-1.5">
           <label
             htmlFor="issue-reason"
-            className="text-sm font-medium text-slate-800"
+            className="text-xs font-medium text-secondary"
           >
-            Reason
+            Reason <span className="text-destructive">*</span>
           </label>
           <select
             id="issue-reason"
             aria-label="Reason"
             disabled={issue.isPending || submitting}
-            className="h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-950"
+            className="h-10 w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15"
             {...form.register('reason_code')}
           >
             <option value="">Select a reason</option>
@@ -168,14 +186,14 @@ export function IssueStockPage() {
             <option value="INTERNAL_USE">Internal use</option>
           </select>
           {form.formState.errors.reason_code && (
-            <p role="alert" className="text-xs text-red-700">
+            <p role="alert" className="text-xs font-medium text-destructive">
               {form.formState.errors.reason_code.message}
             </p>
           )}
         </div>
 
         <div className="space-y-2">
-          <h2 className="text-sm font-semibold text-slate-800">Line items</h2>
+          <h2 className="text-sm font-semibold text-foreground">Line items</h2>
           <LineItemsEditor
             value={lines}
             onChange={updateLines}
@@ -186,28 +204,31 @@ export function IssueStockPage() {
             error={productSearch.error}
             showOnHand
             lineErrors={lineErrors}
+            disabled={issue.isPending || submitting}
           />
           {lineValidationError && (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-xs font-medium text-destructive">
               {lineValidationError}
             </p>
           )}
         </div>
 
-        <button
-          type="submit"
-          disabled={issue.isPending || submitting}
-          aria-busy={issue.isPending || submitting || undefined}
-          aria-label={issue.isPending || submitting ? 'Issuing stock...' : 'Issue stock'}
-          className="h-11 w-36 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-        >
-          {issue.isPending || submitting ? (
-            <span className="inline-flex items-center gap-2" role="status" aria-label="Issuing stock...">
-              <Spinner decorative className="size-4 text-white" />
-              <span>Issuing stock...</span>
-            </span>
-          ) : 'Issue stock'}
-        </button>
+        <div className="flex justify-end border-t border-border pt-4">
+          <button
+            type="submit"
+            disabled={issue.isPending || submitting}
+            aria-busy={issue.isPending || submitting || undefined}
+            aria-label={issue.isPending || submitting ? 'Issuing stock...' : 'Issue stock'}
+            className="h-10 w-36 rounded-md bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
+          >
+            {issue.isPending || submitting ? (
+              <span className="inline-flex items-center justify-center gap-2" role="status" aria-label="Issuing stock...">
+                <Spinner decorative className="size-4 text-white" />
+                <span>Issuing stock...</span>
+              </span>
+            ) : 'Issue stock'}
+          </button>
+        </div>
       </form>
     </section>
   )

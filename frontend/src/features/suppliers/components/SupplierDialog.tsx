@@ -171,7 +171,7 @@ export function SupplierDialog({
             onClear={(clear) => form.setValue('clear_image', clear)}
             disabled={pending}
           />
-          <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+          <label className="flex items-center gap-2 text-sm font-medium text-secondary">
             <input
               type="checkbox"
               checked={isActive ?? true}
@@ -179,14 +179,15 @@ export function SupplierDialog({
                 form.setValue('is_active', event.currentTarget.checked)
               }
               disabled={pending}
+              className="size-4 rounded border-border-strong accent-primary"
             />
             Active
           </label>
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 border-t border-border pt-3">
             <button
               type="button"
               onClick={() => onOpenChange(false)}
-              className="h-11 rounded-md border border-slate-300 px-4 text-sm text-slate-700 hover:bg-slate-100"
+              className="h-10 rounded-md border border-border-strong bg-surface px-4 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover"
             >
               Cancel
             </button>
@@ -195,7 +196,7 @@ export function SupplierDialog({
               disabled={pending}
               aria-busy={pending || undefined}
               aria-label={pending ? (isEdit ? 'Saving changes...' : 'Creating supplier...') : (isEdit ? 'Save changes' : 'Create supplier')}
-              className="h-11 w-40 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              className="h-10 w-40 rounded-md bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
             >
               {pending ? (
                 <span className="inline-flex items-center gap-2" role="status" aria-label={isEdit ? 'Saving changes...' : 'Creating supplier...'}>

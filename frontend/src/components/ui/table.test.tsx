@@ -21,11 +21,15 @@ describe('Table', () => {
 
     expect(screen.getByRole('table')).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'SKU' })).toHaveClass(
-      'h-[40px]',
-      'text-secondary',
+      'h-[36px]',
+      'text-xs',
+      'text-muted',
     )
     expect(screen.getByRole('row', { name: 'SH-001' })).toHaveClass(
-      'h-[48px]',
+      'min-h-[40px]',
+    )
+    expect(screen.getByRole('cell', { name: 'SH-001' })).toHaveClass(
+      'text-sm',
     )
   })
 })

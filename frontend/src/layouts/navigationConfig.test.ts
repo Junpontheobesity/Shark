@@ -1,11 +1,35 @@
 import { describe, expect, it } from 'vitest'
 import {
+  getNavigationContext,
   getNavigationGroupForPath,
   getNavigationGroups,
   getNavigationItems,
 } from './navigationConfig'
 
 describe('navigation configuration', () => {
+  it('returns a group and item label for the current route', () => {
+    expect(getNavigationContext('/dashboard')).toEqual({
+      groupLabel: 'Overview',
+      itemLabel: 'Dashboard',
+    })
+  })
+
+  it('uses the parent navigation item for nested routes', () => {
+    expect(getNavigationContext('/purchase-orders/new')).toEqual({
+      groupLabel: 'Purchasing',
+      itemLabel: 'Purchase orders',
+    })
+    expect(getNavigationContext('/stock/documents/20')).toEqual({
+      groupLabel: 'Inventory',
+      itemLabel: 'Stock history',
+    })
+    expect(getNavigationContext('/products-extra')).toBeNull()
+  })
+
+  it('returns no context for an unmapped route', () => {
+    expect(getNavigationContext('/unknown')).toBeNull()
+  })
+
   it('maps direct and nested routes to navigation groups', () => {
     expect(getNavigationGroupForPath('/dashboard')).toBe('overview')
     expect(getNavigationGroupForPath('/products')).toBe('inventory')
@@ -57,8 +81,12 @@ describe('navigation configuration', () => {
       '/stock/history',
       '/purchase-orders',
       '/stock/issue',
+      '/stock/adjust',
       '/reports',
       '/users',
     ])
+    expect(
+      getNavigationItems('storekeeper').some((item) => item.to === '/stock/adjust'),
+    ).toBe(false)
   })
 })

@@ -62,16 +62,14 @@ describe('KpiCard', () => {
 
     const link = screen.getByRole('link', { name: /Out of stock/ })
     expect(link).toHaveAttribute('href', '/products?out_of_stock=true')
-    expect(link).toHaveClass(
-      'focus-visible:outline-2',
-      'hover:border-destructive/50',
-    )
+    expect(link).toHaveClass('focus-visible:outline-2')
     expect(link).toHaveTextContent('Out of stock')
     expect(link).toHaveTextContent('2')
     expect(link).toHaveTextContent('needs reorder')
     expect(link).toHaveTextContent('1 overdue')
-    expect(screen.getByTestId('out-of-stock-icon').parentElement).toHaveClass(
-      'bg-red-100',
-    )
+    const icon = screen.getByTestId('out-of-stock-icon').parentElement
+    expect(icon).toHaveAttribute('aria-hidden', 'true')
+    expect(icon).toHaveClass('text-out-of-stock')
+    expect(link.querySelector('article')).toHaveClass('border-t-out-of-stock')
   })
 })

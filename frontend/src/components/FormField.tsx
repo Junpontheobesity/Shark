@@ -58,12 +58,12 @@ function FieldShell({
       </Label>
       {children}
       {description && (
-        <p id={descriptionId} className="text-xs text-secondary">
+        <p id={descriptionId} className="text-xs text-muted">
           {description}
         </p>
       )}
       {error && (
-        <p id={errorId} role="alert" className="text-sm text-destructive">
+        <p id={errorId} role="alert" className="text-xs font-medium text-destructive">
           {error}
         </p>
       )}
@@ -241,6 +241,7 @@ export function NumberField<T extends FieldValues>({
                   : event.currentTarget.valueAsNumber,
               )
             }
+            className="tabular-nums"
             disabled={disabled}
             required={required}
             aria-required={required || undefined}

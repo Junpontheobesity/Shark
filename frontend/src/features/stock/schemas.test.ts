@@ -9,6 +9,37 @@ const phone: Product = {
   unit_cost: '199.00',
   quantity_on_hand: 12,
   is_active: true,
+  tracks_serial: 0,
+}
+
+const trackedPhone: Product = {
+  id: 10,
+  sku: 'PHONE-010',
+  name: 'Tracked Smartphone',
+  unit_cost: '299.00',
+  quantity_on_hand: 12,
+  is_active: true,
+  tracks_serial: 1,
+}
+
+const trackedPhoneTwo: Product = {
+  id: 11,
+  sku: 'PHONE-011',
+  name: 'Tracked Smartphone Two',
+  unit_cost: '349.00',
+  quantity_on_hand: 8,
+  is_active: true,
+  tracks_serial: 1,
+}
+
+const cable: Product = {
+  id: 9,
+  sku: 'CABLE-009',
+  name: 'USB-C Cable',
+  unit_cost: '8.50',
+  quantity_on_hand: 40,
+  is_active: true,
+  tracks_serial: 0,
 }
 
 describe('issueStockSchema', () => {
@@ -50,5 +81,38 @@ describe('issueStockSchema', () => {
         lines: [{ product: phone, quantity }],
       }).success).toBe(false)
     }
+  })
+
+  it('requires exactly one serial per serialized unit', () => {
+    expect(issueStockSchema.safeParse({
+      reason_code: 'SALE',
+      lines: [{ product: trackedPhone, quantity: 2, serials: ['PHONE-A'] }],
+    }).success).toBe(false)
+
+    expect(issueStockSchema.safeParse({
+      reason_code: 'SALE',
+      lines: [{
+        product: trackedPhone,
+        quantity: 2,
+        serials: ['PHONE-A', 'PHONE-B'],
+      }],
+    }).success).toBe(true)
+  })
+
+  it('rejects duplicate serials across issue lines', () => {
+    expect(issueStockSchema.safeParse({
+      reason_code: 'INTERNAL_USE',
+      lines: [
+        { product: trackedPhone, quantity: 1, serials: ['PHONE-A'] },
+        { product: trackedPhoneTwo, quantity: 1, serials: ['PHONE-A'] },
+      ],
+    }).success).toBe(false)
+  })
+
+  it('rejects serials on quantity-only products', () => {
+    expect(issueStockSchema.safeParse({
+      reason_code: 'SALE',
+      lines: [{ product: cable, quantity: 1, serials: ['CABLE-A'] }],
+    }).success).toBe(false)
   })
 })

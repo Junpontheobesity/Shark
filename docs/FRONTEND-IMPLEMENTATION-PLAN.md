@@ -310,6 +310,84 @@ No chart dependency is approved. Use a native visualization or a compact accessi
 
 ---
 
+# Checkpoint 3E — App-wide Freight Manifest theme
+
+This focused checkpoint was added after the user approved the Phase 3D review gate and approved the theme implementation prompt. It runs before Phase 4A.
+
+**Files likely changed**
+
+- `frontend/src/index.css`
+- `frontend/src/features/dashboard/dashboardTheme.css`
+- Shared shell, UI, and feature files where hard-coded colors represent app surfaces or conflict with semantic theme tokens
+
+**Implementation**
+
+- Apply the approved deep-navy and warm-paper palette across the application.
+- Use semantic shared tokens for the workspace canvas, panel surfaces, ink, muted text, borders, and focus rings.
+- Preserve white branding and intentional inverse-content treatments.
+- Keep success, warning, and critical colors reserved for their existing inventory-status meanings.
+- Ensure input and other meaningful control boundaries reach at least 3:1 contrast; use a stronger border token where needed.
+- Align the dashboard palette with the shared tokens without changing its chart-first layout or behavior.
+- Do not change typography, spacing, layout, motion, APIs, roles, or business behavior.
+
+**Acceptance criteria**
+
+- Shared shell, dashboard, content surfaces, forms, tables, dialogs, and popovers read as one warm-paper/navy theme.
+- Text, semantic status labels, focus indicators, and control boundaries remain legible against their actual surfaces.
+- Responsive layouts and existing behavior remain unchanged.
+- No dependencies or backend changes.
+
+**Checks**
+
+- Frontend typecheck, lint, focused tests and full frontend tests if shared components are affected, and build.
+- Backend `python manage.py check`.
+- Manual review at 320px, 375px, 768px, 1024px, and 1440px with Admin and Storekeeper accounts.
+
+**Stop for review before the later-approved Phase 3F follow-up.**
+
+---
+
+# Checkpoint 3F — Global top bar and Dashboard action hierarchy
+
+This user-approved follow-up checkpoint runs after Phase 3E and before Phase 4A. Keep the existing app shell and Dashboard responsibilities separate; do not create a generic `PageHeader`.
+
+**Files likely changed**
+
+- `frontend/src/layouts/AppLayout.tsx`
+- `frontend/src/layouts/AppLayout.test.tsx`
+- `frontend/src/layouts/navigationConfig.ts`
+- `frontend/src/layouts/navigationConfig.test.ts`
+- `frontend/src/features/dashboard/pages/DashboardPage.tsx`
+- `frontend/src/features/dashboard/pages/DashboardPage.test.tsx`
+- `frontend/src/features/dashboard/dashboardTheme.css`
+- `docs/FRONTEND-IMPLEMENTATION-PLAN.md`
+- `docs/IMPLEMENTATION-PROGRESS.md`
+
+**Implementation**
+
+- Add a route context derived from existing navigation configuration.
+- Center and expand the existing product search, add Ctrl+K / Cmd+K focus, and keep the existing products-by-name/SKU submit behavior.
+- Add an accessible count from existing out-of-stock, low-stock, and overdue-PO values to the notification trigger; keep its popover and data fetching.
+- Add a compact initials chip and chevron to the account trigger.
+- Keep `New purchase order` as the sole solid CTA; keep `Add product` outlined and admin-only.
+- Group receive, issue, and the existing disabled admin-only adjustment action in a keyboard-accessible `Stock actions` popover. Clearly explain that adjustment is unavailable; do not add a workflow.
+- Place the light 7/30/90-day selector on its own row and preserve selected state and existing hooks.
+- Use existing theme tokens and controls. Preserve routes, handlers, permissions, alert content, API behavior, and data fetching.
+
+**Acceptance criteria**
+
+- Top bar content has clear context/search/utility hierarchy without collisions.
+- Search shortcut focuses the existing field; its copy accurately describes products and SKUs, not POs.
+- Existing notification, account, logout, and search behavior remains intact.
+- Admin and storekeeper see their existing allowed actions; disabled adjustment is still disabled and explained.
+- Dashboard has one solid action, one outlined product action, one stock-actions popover, and a visually distinct period selector.
+- No clipping or overlap at 1280x800, 1366x768, or 1440x900; narrower layouts do not introduce horizontal overflow.
+- Focused frontend tests, frontend typecheck/lint/build, backend `check`, and `git diff --check` pass.
+
+**Stop for user review and approval before Phase 4A.**
+
+---
+
 # Phase 4 — Products, Categories, and Suppliers
 
 ## Checkpoint 4A. Products
@@ -370,11 +448,14 @@ Implement the PO list, detail, and form as separate checkpoints.
 
 ## 5A. Purchase order list
 
-- Status and supplier filters
-- PO number, supplier, status, and dates
-- Outstanding quantity/value
+- Status and supplier-ID filters
+- PO number, supplier ID, status, dates, and the existing line-count presentation
+- Use only fields returned by the existing purchase-order list API
+- Do not calculate outstanding quantity or value in the frontend
 - Existing server paging
 - Admin-only creation
+
+**Approved scope decision (2026-12-20):** Keep 5A frontend-only and preserve the existing API contract. The list response currently returns a numeric supplier ID and line data, but no supplier name or precomputed outstanding quantity/value. Defer those display fields until a separate API contract change is approved; do not calculate them from line data or substitute the Dashboard endpoint for the complete paginated list.
 
 ## 5B. Purchase order detail
 

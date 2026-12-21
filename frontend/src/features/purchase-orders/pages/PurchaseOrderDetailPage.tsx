@@ -1,17 +1,30 @@
 import { useState } from 'react'
+import { ArrowLeft, PackagePlus } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { ErrorState, LoadingState, EmptyState } from '@/components/QueryState'
 import { StatusBadge } from '@/components/StatusBadge'
 import { ApiError } from '@/types/auth'
 import { useAuth } from '@/features/auth/useAuth'
 import { useStockDocuments } from '@/features/stock/hooks'
+import type { StockDocument } from '@/features/stock/types'
+import { PurchaseOrderPipeline } from '../components/PurchaseOrderPipeline'
+import { PurchaseOrderReceiveDrawer } from '../components/PurchaseOrderReceiveDrawer'
+import { outstandingQuantity } from '../components/PurchaseOrderReceiveForm'
 import {
   useCancelPurchaseOrder,
   useMarkPurchaseOrderOrdered,
   usePurchaseOrder,
 } from '../hooks'
+
+const receiptPageSize = 20
+
+function formatDateTime(value: string): string {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+}
 
 export function PurchaseOrderDetailPage() {
   const { id } = useParams()
@@ -20,13 +33,17 @@ export function PurchaseOrderDetailPage() {
   const purchaseOrder = usePurchaseOrder(poId)
   const markOrdered = useMarkPurchaseOrderOrdered(poId)
   const cancel = useCancelPurchaseOrder(poId)
+  const [receiptPagination, setReceiptPagination] = useState({ poId, page: 1 })
+  const receiptPage = receiptPagination.poId === poId ? receiptPagination.page : 1
   const receipts = useStockDocuments({
+    page: receiptPage,
     po: poId,
     doc_type: 'RECEIPT',
-    page_size: 100,
+    page_size: receiptPageSize,
   })
   const [markDialogOpen, setMarkDialogOpen] = useState(false)
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
+  const [receiveDrawerOpen, setReceiveDrawerOpen] = useState(false)
 
   async function confirmMarkOrdered() {
     try {
@@ -79,158 +96,292 @@ export function PurchaseOrderDetailPage() {
     po.status === 'DRAFT' ||
     po.status === 'ORDERED' ||
     po.status === 'PARTIALLY_RECEIVED'
+  const canReceive =
+    po.status === 'ORDERED' || po.status === 'PARTIALLY_RECEIVED'
+  const isPartiallyReceived = po.status === 'PARTIALLY_RECEIVED'
+  const outstandingLines = po.lines.filter(
+    (line) => outstandingQuantity(line) > 0,
+  )
+  const hasReceivedItems = po.lines.some((line) => line.quantity_received > 0)
+  const remainingLabel =
+    po.status === 'DRAFT'
+      ? 'Not received'
+      : po.status === 'CANCELLED'
+        ? 'Cancelled remainder'
+        : 'Outstanding'
+  const cancelLabel = isPartiallyReceived ? 'Cancel remainder' : 'Cancel'
+  const cancelConfirmLabel = isPartiallyReceived
+    ? 'Cancel remainder'
+    : 'Cancel purchase order'
+  const cancelDescription = isPartiallyReceived
+    ? 'Already received stock remains. Only the unreceived remainder will be cancelled.'
+    : 'This cancels the purchase order and all unreceived quantities.'
   const pending = markOrdered.isPending || cancel.isPending
 
+  const receiptColumns: readonly DataTableColumn<StockDocument>[] = [
+    {
+      id: 'doc_number',
+      header: 'Document',
+      cell: (receipt) => (
+        <Link
+          to={`/stock/documents/${receipt.id}`}
+          className="font-mono text-xs font-medium text-foreground underline-offset-4 hover:underline"
+        >
+          {receipt.doc_number}
+        </Link>
+      ),
+    },
+    {
+      id: 'created_at',
+      header: 'Created',
+      cell: (receipt) => (
+        <span className="text-xs tabular-nums text-secondary">
+          {formatDateTime(receipt.created_at)}
+        </span>
+      ),
+    },
+    {
+      id: 'created_by',
+      header: 'Created by',
+      cell: (receipt) => (
+        <span className="tabular-nums text-secondary">
+          User {receipt.created_by}
+        </span>
+      ),
+    },
+  ]
+
   return (
-    <section className="space-y-5">
+    <section className="space-y-4">
+      <Link
+        to="/purchase-orders"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <ArrowLeft aria-hidden="true" className="size-3.5" />
+        Back to purchase orders
+      </Link>
+
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold">{po.po_number}</h1>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="font-mono text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            {po.po_number}
+          </h1>
           <StatusBadge status={po.status} showDot />
         </div>
-        <div className="flex flex-wrap gap-2">
-          {(po.status === 'ORDERED' ||
-            po.status === 'PARTIALLY_RECEIVED') && (
-            <Link
-              to={`/purchase-orders/${po.id}/receive`}
-              className="h-11 rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+        <div
+          role="group"
+          aria-label="Purchase order actions"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {role === 'admin' && isDraft && (
+            <button
+              type="button"
+              onClick={() => setMarkDialogOpen(true)}
+              disabled={pending}
+              className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
             >
-              Receive
+              Mark ordered
+            </button>
+          )}
+          {canReceive && (
+            <>
+              <Link
+                to={`/purchase-orders/${po.id}/receive`}
+                className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                Receive
+              </Link>
+              {outstandingLines.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setReceiveDrawerOpen(true)}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <PackagePlus aria-hidden="true" className="size-4 text-accent" />
+                  Quick receive
+                </button>
+              )}
+            </>
+          )}
+          {role === 'admin' && isDraft && (
+            <Link
+              to={`/purchase-orders/${po.id}/edit`}
+              className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Edit purchase order
             </Link>
           )}
-          {role === 'admin' && (
-            <>
-            {isDraft && (
-              <Link
-                to={`/purchase-orders/${po.id}/edit`}
-                className="h-11 rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-              >
-                Edit purchase order
-              </Link>
-            )}
-            {isDraft && (
-              <button
-                type="button"
-                onClick={() => setMarkDialogOpen(true)}
-                disabled={pending}
-                className="h-11 rounded-md bg-slate-950 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-              >
-                Mark ordered
-              </button>
-            )}
-            {canCancel && (
-              <button
-                type="button"
-                aria-label="Cancel purchase order"
-                onClick={() => setCancelDialogOpen(true)}
-                disabled={pending}
-                className="h-11 rounded-md border border-red-300 px-4 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-            )}
-            </>
+          {role === 'admin' && canCancel && (
+            <button
+              type="button"
+              aria-label={
+                isPartiallyReceived
+                  ? 'Cancel purchase order remainder'
+                  : 'Cancel purchase order'
+              }
+              onClick={() => setCancelDialogOpen(true)}
+              disabled={pending}
+              className="inline-flex h-9 items-center justify-center rounded-md border border-out-of-stock-border bg-out-of-stock-bg px-3.5 text-sm font-medium text-out-of-stock transition-colors hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+            >
+              {cancelLabel}
+            </button>
           )}
         </div>
       </div>
 
-      <dl className="grid gap-4 rounded-md border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <PurchaseOrderPipeline
+        status={po.status}
+        hasReceivedItems={hasReceivedItems}
+      />
+
+      <dl className="grid gap-4 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <dt className="text-xs font-medium uppercase text-slate-500">
+          <dt className="text-[0.6875rem] font-semibold uppercase tracking-[0.04em] text-muted">
             Supplier
           </dt>
-          <dd className="mt-1 text-sm">Supplier {po.supplier}</dd>
+          <dd className="mt-1 text-sm font-medium tabular-nums text-foreground">
+            Supplier {po.supplier}
+          </dd>
         </div>
         <div>
-          <dt className="text-xs font-medium uppercase text-slate-500">
+          <dt className="text-[0.6875rem] font-semibold uppercase tracking-[0.04em] text-muted">
             Order date
           </dt>
-          <dd className="mt-1 text-sm">{po.order_date || '-'}</dd>
+          <dd className="mt-1 text-sm tabular-nums text-foreground">
+            {po.order_date || '-'}
+          </dd>
         </div>
         <div>
-          <dt className="text-xs font-medium uppercase text-slate-500">
+          <dt className="text-[0.6875rem] font-semibold uppercase tracking-[0.04em] text-muted">
             Expected date
           </dt>
-          <dd className="mt-1 text-sm">{po.expected_date || '-'}</dd>
+          <dd className="mt-1 text-sm tabular-nums text-foreground">
+            {po.expected_date || '-'}
+          </dd>
         </div>
         <div>
-          <dt className="text-xs font-medium uppercase text-slate-500">
+          <dt className="text-[0.6875rem] font-semibold uppercase tracking-[0.04em] text-muted">
             Created by
           </dt>
-          <dd className="mt-1 text-sm">User {po.created_by}</dd>
+          <dd className="mt-1 text-sm tabular-nums text-foreground">
+            User {po.created_by}
+          </dd>
         </div>
       </dl>
 
       {po.notes && (
-        <div className="rounded-md border border-slate-200 bg-white p-4">
-          <h2 className="text-sm font-semibold">Notes</h2>
-          <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">
+        <div className="rounded-lg border border-border bg-surface p-4">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.04em] text-muted">
+            Notes
+          </h2>
+          <p className="mt-1.5 whitespace-pre-wrap text-sm text-foreground">
             {po.notes}
           </p>
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+      <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+        <table className="w-full min-w-[38rem] text-left text-sm">
+          <thead className="border-b border-border bg-surface-subtle text-xs font-semibold uppercase tracking-[0.04em] text-muted">
             <tr>
-              <th className="px-4 py-3">Product</th>
-              <th className="px-4 py-3">Ordered</th>
-              <th className="px-4 py-3">Received</th>
-              <th className="px-4 py-3">Unit cost</th>
+              <th className="px-4 py-2.5">Product</th>
+              <th className="px-4 py-2.5 text-right">Ordered</th>
+              <th className="px-4 py-2.5 text-right">Received</th>
+              <th className="px-4 py-2.5 text-right">{remainingLabel}</th>
+              <th className="px-4 py-2.5 text-right">Unit cost</th>
             </tr>
           </thead>
           <tbody>
-            {po.lines.map((line) => (
-              <tr key={line.id} className="border-b border-slate-100 last:border-0">
-                <td className="px-4 py-3 font-medium">Product {line.product}</td>
-                <td className="px-4 py-3">{line.quantity_ordered}</td>
-                <td className="px-4 py-3">{line.quantity_received}</td>
-                <td className="px-4 py-3">{line.unit_cost}</td>
-              </tr>
-            ))}
+            {po.lines.map((line) => {
+              const remaining = line.quantity_ordered - line.quantity_received
+              const pct =
+                line.quantity_ordered > 0
+                  ? Math.min(100, (line.quantity_received / line.quantity_ordered) * 100)
+                  : 0
+              return (
+                <tr key={line.id} className="border-b border-border last:border-0 hover:bg-surface-hover/50">
+                  <td className="px-4 py-3">
+                    <div className="font-medium text-foreground">
+                      Product {line.product}
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-36 overflow-hidden rounded-full bg-surface-hover">
+                      <div
+                        className={`h-full rounded-full ${
+                          remaining === 0
+                            ? 'bg-in-stock'
+                            : line.quantity_received > 0
+                              ? 'bg-po-partial'
+                              : 'bg-border-strong'
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums text-foreground">
+                    {line.quantity_ordered}
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums text-in-stock">
+                    {line.quantity_received}
+                  </td>
+                  <td className="px-4 py-3 text-right font-medium tabular-nums text-foreground">
+                    {remaining}
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums text-secondary">
+                    {line.unit_cost}
+                  </td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>
+      {po.status === 'CANCELLED' && (
+        <p className="-mt-2 text-xs text-muted">
+          Any unreceived quantities were cancelled and are not expected.
+        </p>
+      )}
 
-      <div className="rounded-md border border-slate-200 bg-white">
-        <h2 className="border-b border-slate-200 px-4 py-3 text-sm font-semibold">
+      <div className="rounded-lg border border-border bg-surface">
+        <h2 className="border-b border-border px-4 py-3 text-sm font-semibold text-foreground">
           Receipts
         </h2>
-        {receipts.isLoading ? (
-          <LoadingState label="Loading receipts..." />
-        ) : receipts.error ? (
-          <ErrorState
-            message="Receipts could not be loaded."
-            onRetry={() => void receipts.refetch()}
-          />
-        ) : !receipts.data || receipts.data.results.length === 0 ? (
-          <EmptyState message="No receipts recorded." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Document</th>
-                  <th className="px-4 py-3">Created</th>
-                  <th className="px-4 py-3">Created by</th>
-                </tr>
-              </thead>
-              <tbody>
-                {receipts.data.results.map((receipt) => (
-                  <tr key={receipt.id} className="border-b border-slate-100 last:border-0">
-                    <td className="px-4 py-3 font-medium">{receipt.doc_number}</td>
-                    <td className="px-4 py-3">
-                      {new Date(receipt.created_at).toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3">User {receipt.created_by}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <div className="p-3">
+          {receipts.isLoading ? (
+            <LoadingState label="Loading receipts..." />
+          ) : receipts.error ? (
+            <ErrorState
+              message="Receipts could not be loaded."
+              onRetry={() => void receipts.refetch()}
+            />
+          ) : !receipts.data || receipts.data.results.length === 0 ? (
+            <EmptyState message="No receipts recorded." />
+          ) : (
+            <DataTable
+              columns={receiptColumns}
+              rows={receipts.data.results}
+              getRowId={(receipt) => receipt.id}
+              page={receiptPage}
+              pageSize={receiptPageSize}
+              total={receipts.data.count}
+              sort={null}
+              onPageChange={(nextPage) => setReceiptPagination({ poId, page: nextPage })}
+              onSortChange={() => undefined}
+              emptyMessage="No receipts recorded."
+            />
+          )}
+        </div>
       </div>
+
+      {canReceive && outstandingLines.length > 0 && (
+        <PurchaseOrderReceiveDrawer
+          open={receiveDrawerOpen}
+          onOpenChange={setReceiveDrawerOpen}
+          purchaseOrder={po}
+          outstandingLines={outstandingLines}
+          canCancelRemainder={role === 'admin' && isPartiallyReceived}
+          onRequestCancelRemainder={() => setCancelDialogOpen(true)}
+        />
+      )}
 
       {role === 'admin' && (
         <>
@@ -247,9 +398,13 @@ export function PurchaseOrderDetailPage() {
             open={cancelDialogOpen}
             onOpenChange={setCancelDialogOpen}
             onConfirm={() => void confirmCancel()}
-            title={`Cancel ${po.po_number}?`}
-            description="This cancels the remaining purchase order remainder."
-            confirmLabel="Cancel purchase order"
+            title={
+              isPartiallyReceived
+                ? `Cancel the remainder of ${po.po_number}?`
+                : `Cancel ${po.po_number}?`
+            }
+            description={cancelDescription}
+            confirmLabel={cancelConfirmLabel}
             destructive
             confirmDisabled={cancel.isPending}
           />

@@ -78,6 +78,12 @@ export const IssueStockPage = lazy(() =>
   })),
 )
 
+export const AdjustStockPage = lazy(() =>
+  import('@/features/stock/pages/AdjustStockPage').then((module) => ({
+    default: module.AdjustStockPage,
+  })),
+)
+
 export const StockHistoryPage = lazy(() =>
   import('@/features/stock/pages/StockHistoryPage').then((module) => ({
     default: module.StockHistoryPage,

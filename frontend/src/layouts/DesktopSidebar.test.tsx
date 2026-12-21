@@ -142,7 +142,15 @@ describe('DesktopSidebar', () => {
 
     const overview = screen.getByRole('button', { name: 'Overview' })
     fireEvent.mouseEnter(overview)
-    expect(screen.getByRole('tooltip', { name: 'Overview' })).toBeInTheDocument()
+    const tooltip = screen.getByRole('tooltip', { name: 'Overview' })
+    expect(tooltip).toBeInTheDocument()
+    expect(tooltip).toHaveClass(
+      'duration-150',
+      'ease-in',
+      'group-hover:ease-out',
+      'group-focus-visible:ease-out',
+      'motion-reduce:transition-none',
+    )
     overview.focus()
     expect(overview).toHaveFocus()
   })

@@ -74,6 +74,23 @@ vi.mock('@/features/categories/hooks', () => ({
   }),
 }))
 
+vi.mock('@/features/users/hooks', () => ({
+  useUsers: () => ({
+    data: { count: 0, next: null, previous: null, results: [] },
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useCreateUser: () => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+  useUpdateUser: () => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+}))
+
 vi.mock('@/features/reports/hooks', () => ({
   useStockOnHandReport: () => ({
     data: { count: 0, next: null, previous: null, results: [] },

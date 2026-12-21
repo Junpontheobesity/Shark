@@ -1,11 +1,16 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   receiveMutate: vi.fn(),
   receivePending: false,
+  getProduct: vi.fn(),
+  allReceived: false,
+  successToast: vi.fn(),
+  errorToast: vi.fn(),
   poStatus: 'ORDERED' as
     | 'DRAFT'
     | 'ORDERED'
@@ -33,15 +38,26 @@ vi.mock('@/features/purchase-orders/hooks', () => ({
         {
           id: 41,
           product: 12,
-          quantity_ordered: 5,
+          quantity_ordered: mocks.allReceived ? 2 : 5,
           quantity_received: 2,
           unit_cost: '299.99',
+        },
+        {
+          id: 42,
+          product: 13,
+          quantity_ordered: mocks.allReceived ? 1 : 4,
+          quantity_received: 1,
+          unit_cost: '8.50',
         },
       ],
       created_at: '2026-12-15T00:00:00Z',
       updated_at: '2026-12-15T00:00:00Z',
     },
   }),
+}))
+
+vi.mock('@/features/products/api', () => ({
+  getProduct: mocks.getProduct,
 }))
 
 vi.mock('@/features/stock/hooks', () => ({
@@ -58,39 +74,164 @@ vi.mock('@/features/stock/useRequestKey', () => ({
   }),
 }))
 
+vi.mock('sonner', () => ({
+  toast: {
+    success: mocks.successToast,
+    error: mocks.errorToast,
+  },
+}))
+
 import { PurchaseOrderReceivePage } from './PurchaseOrderReceivePage'
 
+const serializedProduct = {
+  id: 12,
+  sku: 'PHONE-012',
+  name: 'Serialized Phone',
+  unit_cost: '299.99',
+  quantity_on_hand: 8,
+  is_active: true,
+  tracks_serial: 1,
+}
+
+const ordinaryProduct = {
+  id: 13,
+  sku: 'CABLE-013',
+  name: 'USB-C Cable',
+  unit_cost: '8.50',
+  quantity_on_hand: 16,
+  is_active: true,
+  tracks_serial: 0,
+}
+
 function renderReceive() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+
   return render(
-    <MemoryRouter initialEntries={['/purchase-orders/21/receive']}>
-      <Routes>
-        <Route
-          path="/purchase-orders/:id/receive"
-          element={<PurchaseOrderReceivePage />}
-        />
-        <Route
-          path="/purchase-orders/:id"
-          element={<div>Purchase order detail</div>}
-        />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={['/purchase-orders/21/receive']}>
+        <Routes>
+          <Route
+            path="/purchase-orders/:id/receive"
+            element={<PurchaseOrderReceivePage />}
+          />
+          <Route
+            path="/purchase-orders/:id"
+            element={<div>Purchase order detail</div>}
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
+}
+
+function quantityInput(line: number) {
+  return screen.getByRole('spinbutton', {
+    name: new RegExp(`line ${line}$`),
+  })
 }
 
 describe('PurchaseOrderReceivePage', () => {
   beforeEach(() => {
     mocks.receivePending = false
     mocks.poStatus = 'ORDERED'
+    mocks.allReceived = false
     mocks.receiveMutate.mockReset()
+    mocks.getProduct.mockReset()
+    mocks.getProduct.mockImplementation((id: number) =>
+      Promise.resolve(id === 12 ? serializedProduct : ordinaryProduct),
+    )
     mocks.regenerateRequestKey.mockReset()
+    mocks.successToast.mockReset()
+    mocks.errorToast.mockReset()
+  })
+
+  it('shows product names and serial fields only for serialized products', async () => {
+    const user = userEvent.setup()
+    renderReceive()
+
+    expect(await screen.findByText('Serialized Phone')).toBeInTheDocument()
+    expect(screen.getByText('USB-C Cable')).toBeInTheDocument()
+    await user.clear(quantityInput(1))
+    await user.type(quantityInput(1), '1')
+    expect(
+      screen.getByRole('textbox', { name: 'Serial numbers for Serialized Phone' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('textbox', { name: 'Serial numbers for USB-C Cable' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('blocks submission while product metadata is loading', async () => {
+    let resolveProduct: ((value: typeof serializedProduct) => void) | undefined
+    const user = userEvent.setup()
+    const loadingProduct = new Promise<typeof serializedProduct>((resolve) => {
+      resolveProduct = resolve
+    })
+    mocks.getProduct.mockImplementation((id: number) =>
+      id === 12 ? loadingProduct : Promise.resolve(ordinaryProduct),
+    )
+    renderReceive()
+
+    expect(
+      await screen.findByRole('status', { name: 'Loading product details...' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Receive stock' })).toBeDisabled()
+    await user.clear(quantityInput(1))
+    await user.type(quantityInput(1), '1')
+    await user.clear(quantityInput(2))
+    await user.type(quantityInput(2), '1')
+    fireEvent.submit(screen.getByRole('form', { name: 'Receive stock form' }))
+    expect(mocks.receiveMutate).not.toHaveBeenCalled()
+
+    await act(async () => {
+      resolveProduct?.(serializedProduct)
+    })
+    expect(
+      await screen.findByRole('textbox', {
+        name: 'Serial numbers for Serialized Phone',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Receive stock' })).toBeEnabled()
+  })
+
+  it('blocks submission when product metadata fails and allows retry', async () => {
+    let shouldFailSerializedProduct = true
+    mocks.getProduct.mockImplementation((id: number) => {
+      if (id === 12 && shouldFailSerializedProduct) {
+        shouldFailSerializedProduct = false
+        return Promise.reject(new Error('Product lookup failed'))
+      }
+      return Promise.resolve(id === 12 ? serializedProduct : ordinaryProduct)
+    })
+    const user = userEvent.setup()
+    renderReceive()
+    await user.clear(quantityInput(1))
+    await user.type(quantityInput(1), '1')
+
+    expect(
+      await screen.findByText('Product details could not be loaded.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Receive stock' })).toBeDisabled()
+    expect(mocks.receiveMutate).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Retry product details' }))
+
+    expect(
+      await screen.findByRole('textbox', {
+        name: 'Serial numbers for Serialized Phone',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Receive stock' })).toBeEnabled()
   })
 
   it('blocks quantities above the outstanding amount', async () => {
     const user = userEvent.setup()
     renderReceive()
 
-    await user.clear(screen.getByLabelText('Received quantity'))
-    await user.type(screen.getByLabelText('Received quantity'), '4')
+    await user.clear(quantityInput(1))
+    await user.type(quantityInput(1), '4')
     await user.click(screen.getByRole('button', { name: 'Receive stock' }))
 
     expect(
@@ -103,8 +244,8 @@ describe('PurchaseOrderReceivePage', () => {
     const user = userEvent.setup()
     renderReceive()
 
-    await user.clear(screen.getByLabelText('Received quantity'))
-    await user.type(screen.getByLabelText('Received quantity'), '0')
+    await user.clear(quantityInput(1))
+    await user.type(quantityInput(1), '0')
     await user.click(screen.getByRole('button', { name: 'Receive stock' }))
 
     expect(
@@ -113,22 +254,137 @@ describe('PurchaseOrderReceivePage', () => {
     expect(mocks.receiveMutate).not.toHaveBeenCalled()
   })
 
-  it('submits positive receipt lines with the request key', async () => {
+  it.each([-1, 1.5])('rejects invalid quantity %s', async (quantity) => {
+    const user = userEvent.setup()
+    renderReceive()
+
+    fireEvent.change(quantityInput(1), { target: { value: String(quantity) } })
+    await user.click(screen.getByRole('button', { name: 'Receive stock' }))
+
+    expect(
+      await screen.findByText(
+        'Quantity must be a whole number of zero or more',
+      ),
+    ).toBeInTheDocument()
+    expect(mocks.receiveMutate).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['too few', 'PHONE-A'],
+    ['too many', 'PHONE-A\nPHONE-B\nPHONE-C'],
+  ])('rejects %s serials for a two-unit receipt', async (_case, serials) => {
+    const user = userEvent.setup()
+    renderReceive()
+
+    await user.clear(quantityInput(1))
+    await user.type(quantityInput(1), '2')
+    fireEvent.change(
+      screen.getByRole('textbox', {
+        name: 'Serial numbers for Serialized Phone',
+      }),
+      { target: { value: serials } },
+    )
+    await user.click(screen.getByRole('button', { name: 'Receive stock' }))
+
+    expect(
+      await screen.findByText('Enter exactly 2 serial numbers'),
+    ).toBeInTheDocument()
+    expect(mocks.receiveMutate).not.toHaveBeenCalled()
+  })
+
+  it('submits serials only for tracked lines in a mixed receipt', async () => {
     mocks.receiveMutate.mockResolvedValue({ id: 77 })
     const user = userEvent.setup()
     renderReceive()
 
-    await user.clear(screen.getByLabelText('Received quantity'))
-    await user.type(screen.getByLabelText('Received quantity'), '2')
+    await user.clear(quantityInput(1))
+    await user.type(quantityInput(1), '2')
+    await user.type(
+      screen.getByRole('textbox', { name: 'Serial numbers for Serialized Phone' }),
+      ' phone-a \nphone-b ',
+    )
+    await user.clear(quantityInput(2))
+    await user.type(quantityInput(2), '1')
     await user.click(screen.getByRole('button', { name: 'Receive stock' }))
 
     await waitFor(() => {
       expect(mocks.receiveMutate).toHaveBeenCalledWith({
         po: 21,
         request_key: mocks.requestKey,
-        lines: [{ po_item: 41, quantity: 2 }],
+        lines: [
+          { po_item: 41, quantity: 2, serials: ['PHONE-A', 'PHONE-B'] },
+          { po_item: 42, quantity: 1 },
+        ],
+      })
+      expect(mocks.successToast).toHaveBeenCalledWith('Stock received.')
+    })
+    expect(mocks.regenerateRequestKey).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Purchase order detail')).toBeInTheDocument()
+  })
+
+  it('omits lines with zero received quantity', async () => {
+    mocks.receiveMutate.mockResolvedValue({ id: 77 })
+    const user = userEvent.setup()
+    renderReceive()
+
+    await user.clear(quantityInput(1))
+    await user.type(quantityInput(1), '1')
+    await user.type(
+      screen.getByRole('textbox', { name: 'Serial numbers for Serialized Phone' }),
+      'PHONE-A',
+    )
+    await user.clear(quantityInput(2))
+    await user.type(quantityInput(2), '0')
+    await user.click(screen.getByRole('button', { name: 'Receive stock' }))
+
+    await waitFor(() => {
+      expect(mocks.receiveMutate).toHaveBeenCalledWith({
+        po: 21,
+        request_key: mocks.requestKey,
+        lines: [{ po_item: 41, quantity: 1, serials: ['PHONE-A'] }],
       })
     })
+  })
+
+  it('submits ordinary product lines without serial arrays', async () => {
+    mocks.receiveMutate.mockResolvedValue({ id: 78 })
+    const user = userEvent.setup()
+    renderReceive()
+
+    await user.clear(quantityInput(2))
+    await user.type(quantityInput(2), '1')
+    await user.click(screen.getByRole('button', { name: 'Receive stock' }))
+
+    await waitFor(() => {
+      expect(mocks.receiveMutate).toHaveBeenCalledWith({
+        po: 21,
+        request_key: mocks.requestKey,
+        lines: [{ po_item: 42, quantity: 1 }],
+      })
+    })
+  })
+
+  it('reuses the request key after failure and regenerates only after success', async () => {
+    mocks.receiveMutate
+      .mockRejectedValueOnce(new Error('Temporary failure'))
+      .mockResolvedValueOnce({ id: 79 })
+    const user = userEvent.setup()
+    renderReceive()
+
+    await user.clear(quantityInput(2))
+    await user.type(quantityInput(2), '1')
+    await user.click(screen.getByRole('button', { name: 'Receive stock' }))
+    await waitFor(() => expect(mocks.receiveMutate).toHaveBeenCalledTimes(1))
+    expect(mocks.regenerateRequestKey).not.toHaveBeenCalled()
+
+    await user.click(await screen.findByRole('button', { name: 'Receive stock' }))
+    await waitFor(() => expect(mocks.receiveMutate).toHaveBeenCalledTimes(2))
+    expect(mocks.receiveMutate.mock.calls[0][0].request_key).toBe(
+      mocks.requestKey,
+    )
+    expect(mocks.receiveMutate.mock.calls[1][0].request_key).toBe(
+      mocks.requestKey,
+    )
     expect(mocks.regenerateRequestKey).toHaveBeenCalledTimes(1)
   })
 
@@ -139,7 +395,31 @@ describe('PurchaseOrderReceivePage', () => {
     const submit = screen.getByRole('button', { name: 'Receiving stock...' })
 
     expect(submit).toBeDisabled()
+    expect(quantityInput(1)).toBeDisabled()
     expect(mocks.receiveMutate).not.toHaveBeenCalled()
+  })
+
+  it('disables all editable controls while the request is in flight', async () => {
+    mocks.receiveMutate.mockImplementation(
+      () => new Promise(() => undefined),
+    )
+    const user = userEvent.setup()
+    renderReceive()
+
+    await user.clear(quantityInput(1))
+    await user.type(quantityInput(1), '1')
+    await user.type(
+      screen.getByRole('textbox', { name: 'Serial numbers for Serialized Phone' }),
+      'PHONE-A',
+    )
+    await user.click(screen.getByRole('button', { name: 'Receive stock' }))
+
+    expect(await screen.findByRole('button', { name: 'Receiving stock...' })).toBeDisabled()
+    expect(quantityInput(1)).toBeDisabled()
+    expect(quantityInput(2)).toBeDisabled()
+    expect(
+      screen.getByRole('textbox', { name: 'Serial numbers for Serialized Phone' }),
+    ).toBeDisabled()
   })
 
   it('submits only once when the receive button is double-clicked', async () => {
@@ -150,8 +430,8 @@ describe('PurchaseOrderReceivePage', () => {
     const user = userEvent.setup()
     renderReceive()
 
-    await user.clear(screen.getByLabelText('Received quantity'))
-    await user.type(screen.getByLabelText('Received quantity'), '1')
+    await user.clear(quantityInput(2))
+    await user.type(quantityInput(2), '1')
     await user.dblClick(
       screen.getByRole('button', { name: 'Receive stock' }),
     )
@@ -159,12 +439,27 @@ describe('PurchaseOrderReceivePage', () => {
     expect(mocks.receiveMutate).toHaveBeenCalledTimes(1)
   })
 
-  it('does not offer receive controls for a received or cancelled PO', () => {
-    mocks.poStatus = 'RECEIVED'
+  it.each(['RECEIVED', 'CANCELLED', 'DRAFT'] as const)(
+    'does not offer receive controls for a %s PO',
+    (status) => {
+      mocks.poStatus = status
+      renderReceive()
+
+      expect(
+        screen.getByText('This purchase order cannot receive stock.'),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it('explains when an open PO has no outstanding quantities', () => {
+    mocks.allReceived = true
     renderReceive()
 
     expect(
-      screen.getByText('This purchase order cannot receive stock.'),
+      screen.getByText(
+        'No outstanding quantities remain on this purchase order.',
+      ),
     ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Receive stock' })).toBeNull()
   })
 })

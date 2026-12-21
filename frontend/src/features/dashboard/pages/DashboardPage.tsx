@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  ChevronDown,
   CheckCircle2,
   CircleDollarSign,
   ClipboardList,
@@ -9,19 +10,25 @@ import {
 } from 'lucide-react'
 import { ErrorState } from '@/components/QueryState'
 import { useAuth } from '@/features/auth/useAuth'
-import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 import {
   NeedsReorderTable,
   OpenPurchaseOrdersTable,
   RecentActivityTimeline,
 } from '../components/DashboardTables'
 import { DashboardWidget } from '../components/DashboardWidget'
+import { LowStockGapChart } from '../components/LowStockGapChart'
 import {
   getInventoryValueTotal,
   InventoryValueByCategoryChart,
 } from '../components/InventoryValueByCategoryChart'
 import { KpiCard } from '../components/KpiCard'
+import { OpenPurchaseOrderCommitmentChart } from '../components/OpenPurchaseOrderCommitmentChart'
 import { StockMovementChart } from '../components/StockMovementChart'
 import {
   useDashboardLowStock,
@@ -74,19 +81,87 @@ export function DashboardPage() {
       getInventoryValueTotal(valueByCategory.data) <= 0)
 
   return (
-    <section className="space-y-5">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-950">Dashboard</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Inventory health and warehouse activity at a glance.
-          </p>
+    <section className="space-y-4">
+      <header className="space-y-3">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              Dashboard
+            </h1>
+            <p className="mt-0.5 text-sm text-secondary">
+              Inventory health and warehouse activity at a glance.
+            </p>
+          </div>
+          <nav
+            aria-label="Quick actions"
+            className="flex min-w-0 flex-wrap items-center gap-2"
+          >
+            {role === 'admin' && (
+              <>
+                <Link
+                  to="/purchase-orders/new"
+                  className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <ClipboardList aria-hidden="true" className="size-4" />
+                  <span>New purchase order</span>
+                </Link>
+                <Link
+                  to="/products/new"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  Add product
+                </Link>
+              </>
+            )}
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Stock actions"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  Stock actions
+                  <ChevronDown aria-hidden="true" className="size-4 text-muted" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                sideOffset={8}
+                className="w-56 p-1.5"
+              >
+                <div className="flex flex-col gap-0.5">
+                  <Link
+                    to="/purchase-orders"
+                    className="inline-flex h-9 items-center rounded-md px-2.5 text-sm font-medium text-foreground hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    Receive stock
+                  </Link>
+                  <Link
+                    to="/stock/issue"
+                    className="inline-flex h-9 items-center rounded-md px-2.5 text-sm font-medium text-foreground hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    Issue stock
+                  </Link>
+                  {role === 'admin' && (
+                    <div className="mt-1 border-t border-border pt-1">
+                      <Link
+                        to="/stock/adjust"
+                        className="inline-flex h-9 w-full items-center rounded-md px-2.5 text-sm font-medium text-foreground hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        Adjust stock
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              </PopoverContent>
+            </Popover>
+          </nav>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex justify-start sm:justify-end">
           <div
             role="group"
             aria-label="Stock movement period"
-            className="inline-flex rounded-md border border-slate-300 bg-white p-1"
+            className="inline-flex rounded-lg border border-border bg-surface-subtle p-1"
           >
             {periods.map((option) => (
               <button
@@ -94,24 +169,16 @@ export function DashboardPage() {
                 type="button"
                 aria-pressed={period === option}
                 onClick={() => setPeriod(option)}
-                className={`min-h-11 rounded px-2.5 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                className={`min-h-8 rounded-md px-3 text-xs font-medium tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                   period === option
-                    ? 'bg-primary text-white'
-                    : 'text-slate-600 hover:bg-slate-100'
+                    ? 'border border-border bg-surface text-foreground shadow-xs'
+                    : 'border border-transparent text-muted hover:text-foreground'
                 }`}
               >
                 {option} days
               </button>
             ))}
           </div>
-          {role === 'admin' && (
-            <Link
-              to="/purchase-orders/new"
-              className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              New purchase order
-            </Link>
-          )}
         </div>
       </header>
 
@@ -126,12 +193,13 @@ export function DashboardPage() {
       {summary.data && (
         <div
           aria-label="Inventory attention summary"
-          className={`flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border px-3 py-2 text-sm ${
+          className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-l-[3px] px-3.5 py-2 text-sm ${
             summary.data.out_of_stock_count > 0 ||
-            summary.data.low_stock_count > 0 ||
             overdueCount > 0
-              ? 'border-amber-200 bg-amber-50 text-amber-950'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-950'
+              ? 'border-out-of-stock-border border-l-out-of-stock bg-out-of-stock-bg/70 text-out-of-stock'
+              : summary.data.low_stock_count > 0
+                ? 'border-low-stock-border border-l-low-stock bg-low-stock-bg/70 text-low-stock'
+                : 'border-in-stock-border border-l-in-stock bg-in-stock-bg/70 text-in-stock'
           }`}
         >
           {summary.data.out_of_stock_count === 0 &&
@@ -145,7 +213,7 @@ export function DashboardPage() {
               {summary.data.out_of_stock_count > 0 && (
                 <Link
                   to="/products?out_of_stock=true"
-                  className="font-medium underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
+                  className="font-medium tabular-nums underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {summary.data.out_of_stock_count} out of stock
                 </Link>
@@ -157,7 +225,7 @@ export function DashboardPage() {
                   )}
                   <Link
                     to="/products?low_stock=true"
-                    className="font-medium underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
+                    className="font-medium tabular-nums underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {summary.data.low_stock_count} low stock
                   </Link>
@@ -174,7 +242,7 @@ export function DashboardPage() {
                   singleOverdueDays ? (
                     <Link
                       to={`/purchase-orders/${singleOverduePurchaseOrder.id}`}
-                      className="font-medium underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
+                      className="font-mono text-xs font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       {singleOverduePurchaseOrder.po_number}{' '}
                       {singleOverdueDays} days overdue
@@ -182,7 +250,7 @@ export function DashboardPage() {
                   ) : (
                     <Link
                       to="/purchase-orders"
-                      className="font-medium underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
+                      className="font-medium tabular-nums underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       {overdueCount === 1
                         ? '1 overdue purchase order'
@@ -266,7 +334,44 @@ export function DashboardPage() {
           to={summary.data ? '/purchase-orders' : undefined}
           badge={
             summary.data && overdueCount > 0 ? (
-              <Badge variant="destructive">{overdueCount} overdue</Badge>
+              <Badge variant="out-of-stock">{overdueCount} overdue</Badge>
+            ) : undefined
+          }
+          footer={
+            summary.data &&
+            summary.data.open_purchase_orders.count > 0 ? (
+              <div className="space-y-1">
+                <div
+                  role="progressbar"
+                  aria-label={`${overdueCount} of ${summary.data.open_purchase_orders.count} overdue purchase orders`}
+                  aria-valuemin={0}
+                  aria-valuemax={
+                    summary.data.open_purchase_orders.count
+                  }
+                  aria-valuenow={Math.min(
+                    overdueCount,
+                    summary.data.open_purchase_orders.count,
+                  )}
+                  aria-valuetext={`${overdueCount} of ${summary.data.open_purchase_orders.count} overdue`}
+                  className="h-1.5 overflow-hidden rounded-full bg-surface-hover"
+                >
+                  <div
+                    className="h-full rounded-full bg-out-of-stock"
+                    style={{
+                      width: `${Math.min(
+                        (overdueCount /
+                          summary.data.open_purchase_orders.count) *
+                          100,
+                        100,
+                      )}%`,
+                    }}
+                  />
+                </div>
+                <p className="tabular-nums text-muted">
+                  {overdueCount} of{' '}
+                  {summary.data.open_purchase_orders.count} overdue
+                </p>
+              </div>
             ) : undefined
           }
           isLoading={summary.isLoading}
@@ -293,63 +398,9 @@ export function DashboardPage() {
       </div>
 
       <div
-        data-testid="needs-reorder-layout"
-        className="grid grid-cols-1 gap-4 xl:grid-cols-3"
+        data-testid="dashboard-chart-layout"
+        className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-12"
       >
-        <DashboardWidget
-          title="Needs reorder"
-          isLoading={lowStock.isLoading}
-          isError={lowStock.isError}
-          onRetry={() => void lowStock.refetch()}
-          errorMessage="Products needing reorder could not be loaded."
-          isEmpty={lowStock.data?.length === 0}
-          emptyMessage="Nothing needs reordering"
-          emptyIcon={
-            <CheckCircle2
-              className="size-6 text-success"
-              aria-hidden="true"
-            />
-          }
-          footer={
-            <div className="flex flex-wrap gap-4 text-sm">
-              <Link
-                to="/products?out_of_stock=true"
-                className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                View all out of stock
-              </Link>
-              <Link
-                to="/products?low_stock=true"
-                className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                View all low stock
-              </Link>
-            </div>
-          }
-          className="xl:col-span-2"
-        >
-          {lowStock.data && (
-            <NeedsReorderTable rows={lowStock.data} role={role} />
-          )}
-        </DashboardWidget>
-
-        <DashboardWidget
-          title="Open purchase orders"
-          isLoading={openPurchaseOrders.isLoading}
-          isError={openPurchaseOrders.isError}
-          onRetry={() => void openPurchaseOrders.refetch()}
-          errorMessage="Open purchase orders could not be loaded."
-          isEmpty={openPurchaseOrders.data?.length === 0}
-          emptyMessage="There are no open purchase orders."
-          className="xl:col-span-1"
-        >
-          {openPurchaseOrders.data && (
-            <OpenPurchaseOrdersTable rows={openPurchaseOrders.data} />
-          )}
-        </DashboardWidget>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <DashboardWidget
           title="Stock movement"
           isLoading={movement.isLoading}
@@ -358,6 +409,7 @@ export function DashboardPage() {
           emptyMessage={`No stock movement in the last ${period} days.`}
           onRetry={() => void movement.refetch()}
           errorMessage="Stock movement could not be loaded."
+          className="min-w-0 min-h-[360px] md:col-span-2 xl:col-span-8 xl:min-h-[400px]"
         >
           {movement.data && (
             <StockMovementChart movement={movement.data} />
@@ -372,6 +424,7 @@ export function DashboardPage() {
           errorMessage="Category inventory values could not be loaded."
           isEmpty={categoryValuesAreEmpty}
           emptyMessage="No inventory value by category."
+          className="min-w-0 md:col-span-2 xl:col-span-4"
         >
           {valueByCategory.data && (
             <InventoryValueByCategoryChart
@@ -379,6 +432,90 @@ export function DashboardPage() {
             />
           )}
         </DashboardWidget>
+
+        <DashboardWidget
+          title="Low-stock gap"
+          isLoading={lowStock.isLoading}
+          isError={lowStock.isError}
+          onRetry={() => void lowStock.refetch()}
+          errorMessage="Products needing reorder could not be loaded."
+          isEmpty={lowStock.data?.length === 0}
+          emptyMessage="Nothing needs reordering"
+          emptyIcon={
+            <CheckCircle2
+              className="size-6 text-in-stock"
+              aria-hidden="true"
+            />
+          }
+          className="min-w-0 md:col-span-1 xl:col-span-6"
+        >
+          {lowStock.data && <LowStockGapChart rows={lowStock.data} />}
+        </DashboardWidget>
+
+        <DashboardWidget
+          title="Open PO commitment"
+          isLoading={openPurchaseOrders.isLoading}
+          isError={openPurchaseOrders.isError}
+          onRetry={() => void openPurchaseOrders.refetch()}
+          errorMessage="Open purchase orders could not be loaded."
+          isEmpty={openPurchaseOrders.data?.length === 0}
+          emptyMessage="There are no open purchase orders."
+          className="min-w-0 md:col-span-1 xl:col-span-6"
+        >
+          {openPurchaseOrders.data && (
+            <OpenPurchaseOrderCommitmentChart
+              purchaseOrders={openPurchaseOrders.data}
+            />
+          )}
+        </DashboardWidget>
+      </div>
+
+      <div
+        data-testid="needs-reorder-layout"
+        className="grid grid-cols-1 gap-3 xl:grid-cols-2"
+      >
+        {lowStock.data !== undefined && (
+          <section
+            aria-labelledby="needs-reorder-details-heading"
+            className="min-w-0 rounded-lg border border-border bg-surface p-4"
+          >
+            <h2
+              id="needs-reorder-details-heading"
+              className="mb-3 text-sm font-semibold tracking-tight text-foreground"
+            >
+              Needs reorder
+            </h2>
+            <NeedsReorderTable rows={lowStock.data} role={role} />
+            <div className="mt-3 flex flex-wrap gap-4 border-t border-border pt-3 text-xs font-medium">
+              <Link
+                to="/products?out_of_stock=true"
+                className="text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                View all out of stock
+              </Link>
+              <Link
+                to="/products?low_stock=true"
+                className="text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                View all low stock
+              </Link>
+            </div>
+          </section>
+        )}
+        {openPurchaseOrders.data !== undefined && (
+          <section
+            aria-labelledby="open-purchase-order-details-heading"
+            className="min-w-0 rounded-lg border border-border bg-surface p-4"
+          >
+            <h2
+              id="open-purchase-order-details-heading"
+              className="mb-3 text-sm font-semibold tracking-tight text-foreground"
+            >
+              Open purchase orders
+            </h2>
+            <OpenPurchaseOrdersTable rows={openPurchaseOrders.data} />
+          </section>
+        )}
       </div>
 
       <DashboardWidget
@@ -392,7 +529,7 @@ export function DashboardPage() {
         action={
           <Link
             to="/stock/history"
-            className="text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="text-xs font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             View all
           </Link>
@@ -402,39 +539,6 @@ export function DashboardPage() {
           <RecentActivityTimeline rows={recentActivity.data} />
         )}
       </DashboardWidget>
-
-      <div>
-        <h2 className="mb-3 text-sm font-semibold text-slate-700">
-          Quick Actions
-        </h2>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            to="/purchase-orders"
-            className="inline-flex h-11 items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            Receive stock
-          </Link>
-          <Link
-            to="/stock/issue"
-            className="inline-flex h-11 items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            Issue stock
-          </Link>
-          {role === 'admin' && (
-            <>
-              <Button variant="outline" disabled>
-                Adjust Stock
-              </Button>
-              <Link
-                to="/products/new"
-                className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                Add Product
-              </Link>
-            </>
-          )}
-        </div>
-      </div>
     </section>
   )
 }

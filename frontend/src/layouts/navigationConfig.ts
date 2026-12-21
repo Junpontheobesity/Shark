@@ -4,6 +4,7 @@ import {
   Package,
   RotateCcw,
   ShoppingCart,
+  SlidersHorizontal,
   Tags,
   Truck,
   Users,
@@ -107,6 +108,13 @@ export const navigationItems: readonly NavigationItem[] = [
     group: 'purchasing',
   },
   {
+    label: 'Adjust stock',
+    to: '/stock/adjust',
+    icon: SlidersHorizontal,
+    group: 'inventory',
+    roles: ['admin'],
+  },
+  {
     label: 'Reports',
     to: '/reports',
     icon: ChartColumn,
@@ -161,6 +169,7 @@ export function getNavigationGroupForPath(
     path === '/categories' ||
     path === '/suppliers' ||
     path === '/stock/history' ||
+    path === '/stock/adjust' ||
     path === '/products' ||
     path.startsWith('/products/') ||
     path.startsWith('/stock/documents/')
@@ -177,4 +186,29 @@ export function getNavigationGroupForPath(
   if (path === '/reports') return 'reports'
   if (path === '/users') return 'administration'
   return null
+}
+
+export function getNavigationContext(
+  pathname: string,
+): { groupLabel: NavigationGroup['label']; itemLabel: NavigationItem['label'] } | null {
+  const path =
+    pathname === '/' ? '/' : `/${pathname.replace(/^\/+|\/+$/g, '')}`
+  const groupId = getNavigationGroupForPath(path)
+  if (!groupId) return null
+
+  const itemPath =
+    path === '/'
+      ? '/dashboard'
+      : path.startsWith('/stock/documents/')
+        ? '/stock/history'
+        : path
+  const item = navigationItems.find(
+    (candidate) =>
+      candidate.group === groupId &&
+      (itemPath === candidate.to || itemPath.startsWith(`${candidate.to}/`)),
+  )
+  const group = navigationGroups.find((candidate) => candidate.id === groupId)
+  if (!item || !group) return null
+
+  return { groupLabel: group.label, itemLabel: item.label }
 }

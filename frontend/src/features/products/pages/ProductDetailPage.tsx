@@ -1,6 +1,8 @@
+import { ArrowLeft } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '@/features/auth/useAuth'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
+import { StatusBadge } from '@/components/StatusBadge'
 import { useStockTransactions } from '@/features/stock/hooks'
 import type { StockTransaction } from '@/features/stock/types'
 import { useProduct } from '../hooks'
@@ -10,6 +12,10 @@ import { ProductInfo } from '../components/ProductInfo'
 function formatDateTime(value: string): string {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+}
+
+function formatDelta(value: number): string {
+  return value > 0 ? `+${value}` : String(value)
 }
 
 export function ProductDetailPage() {
@@ -48,56 +54,91 @@ export function ProductDetailPage() {
       header: 'Document',
       cell: (row) => (
         <Link
-          className="font-medium underline-offset-4 hover:underline"
+          className="font-mono text-xs font-medium text-foreground underline-offset-4 hover:underline"
           to={`/stock/documents/${row.doc}`}
         >
           #{row.doc}
         </Link>
       ),
     },
-    { id: 'type', header: 'Type', cell: (row) => row.doc_type },
+    {
+      id: 'type',
+      header: 'Type',
+      cell: (row) => <StatusBadge status={row.doc_type} />,
+    },
     {
       id: 'quantity',
       header: 'Quantity change',
       align: 'right',
-      cell: (row) => String(row.quantity_change),
+      cell: (row) => (
+        <span
+          className={`font-mono font-semibold tabular-nums ${
+            row.quantity_change > 0
+              ? 'text-in-stock'
+              : row.quantity_change < 0
+                ? 'text-out-of-stock'
+                : 'text-foreground'
+          }`}
+        >
+          {formatDelta(row.quantity_change)}
+        </span>
+      ),
     },
     {
       id: 'balance',
       header: 'Balance after',
       align: 'right',
-      cell: (row) => String(row.balance_after),
+      cell: (row) => <span className="tabular-nums">{row.balance_after}</span>,
     },
-    { id: 'cost', header: 'Unit cost', align: 'right', cell: (row) => row.unit_cost },
+    {
+      id: 'cost',
+      header: 'Unit cost',
+      align: 'right',
+      cell: (row) => <span className="tabular-nums">${row.unit_cost}</span>,
+    },
     {
       id: 'created',
       header: 'Created',
-      cell: (row) => formatDateTime(row.created_at),
+      cell: (row) => (
+        <span className="whitespace-nowrap text-xs tabular-nums text-secondary">
+          {formatDateTime(row.created_at)}
+        </span>
+      ),
     },
   ]
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-4">
       <Link
         to="/products"
-        className="inline-flex text-sm font-medium text-slate-600 underline-offset-4 hover:text-slate-950 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
+        <ArrowLeft aria-hidden="true" className="size-3.5" />
         Back to products
       </Link>
-      <div className="flex items-start justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{product.data.name}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            {product.data.name}
+          </h1>
+          <span className="rounded-md border border-border bg-surface-subtle px-2 py-0.5 font-mono text-xs text-muted">
+            {product.data.sku}
+          </span>
+        </div>
         {role === 'admin' && (
           <Link
             to={`/products/${product.data.id}/edit`}
-            className="inline-flex h-11 items-center justify-center rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
+            className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             Edit product
           </Link>
         )}
       </div>
       <ProductInfo product={product.data} />
-      <div className="space-y-3">
-        <h2 className="text-lg font-semibold">Stock history</h2>
+      <div className="space-y-2.5">
+        <h2 className="text-sm font-semibold tracking-tight text-foreground">
+          Stock history
+        </h2>
         <DataTable
           columns={historyColumns}
           rows={history.data?.results ?? []}

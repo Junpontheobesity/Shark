@@ -1,5 +1,7 @@
+import { TriangleAlert } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
+import { Badge } from '@/components/ui/badge'
 import { useCategories } from '@/features/categories/hooks'
 import {
   useLowStockReport,
@@ -10,6 +12,18 @@ import type { LowStockRow, StockOnHandRow } from '../types'
 function positivePage(value: string | null): number {
   const page = Number(value ?? '1')
   return Number.isInteger(page) && page > 0 ? page : 1
+}
+
+function formatCurrency(value: string): string {
+  const amount = Number(value)
+  if (!Number.isFinite(amount)) return `$${value}`
+
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount)
 }
 
 export function ReportsPage() {
@@ -72,110 +86,195 @@ export function ReportsPage() {
   }
 
   const stockColumns: readonly DataTableColumn<StockOnHandRow>[] = [
-    { id: 'sku', header: 'SKU', cell: (row) => row.sku },
-    { id: 'name', header: 'Product', cell: (row) => row.name },
     {
-      id: 'category',
-      header: 'Category',
-      cell: (row) => row.category_name,
+      id: 'product',
+      header: 'Product / SKU',
+      cell: (row) => (
+        <div className="min-w-40">
+          <div className="font-medium text-foreground">{row.name}</div>
+          <div className="mt-0.5 font-mono text-xs tabular-nums text-muted">
+            {row.sku}
+          </div>
+        </div>
+      ),
     },
     {
       id: 'on_hand',
       header: 'On hand',
       align: 'right',
-      cell: (row) => String(row.quantity_on_hand),
+      cell: (row) => (
+        <span className="font-semibold tabular-nums text-foreground">
+          {row.quantity_on_hand}
+        </span>
+      ),
+    },
+    {
+      id: 'category',
+      header: 'Category',
+      cell: (row) => (
+        <span className="text-secondary">{row.category_name}</span>
+      ),
     },
     {
       id: 'unit_cost',
       header: 'Unit cost',
       align: 'right',
-      cell: (row) => `$${row.unit_cost}`,
+      cell: (row) => (
+        <span className="tabular-nums text-secondary">
+          {formatCurrency(row.unit_cost)}
+        </span>
+      ),
     },
     {
       id: 'stock_value',
       header: 'Stock value',
       align: 'right',
-      cell: (row) => `$${row.stock_value}`,
+      cell: (row) => (
+        <span className="font-medium tabular-nums text-foreground">
+          {formatCurrency(row.stock_value)}
+        </span>
+      ),
     },
     {
       id: 'reorder_level',
       header: 'Reorder level',
       align: 'right',
-      cell: (row) => String(row.reorder_level),
+      cell: (row) => (
+        <span className="tabular-nums text-secondary">
+          {row.reorder_level}
+        </span>
+      ),
     },
   ]
 
   const lowStockColumns: readonly DataTableColumn<LowStockRow>[] = [
-    { id: 'sku', header: 'SKU', cell: (row) => row.sku },
-    { id: 'name', header: 'Product', cell: (row) => row.name },
     {
-      id: 'category',
-      header: 'Category',
-      cell: (row) => row.category_name,
+      id: 'product',
+      header: 'Product / SKU',
+      cell: (row) => (
+        <div className="min-w-40">
+          <div className="font-medium text-foreground">{row.name}</div>
+          <div className="mt-0.5 font-mono text-xs tabular-nums text-muted">
+            {row.sku}
+          </div>
+        </div>
+      ),
     },
     {
       id: 'on_hand',
       header: 'On hand',
       align: 'right',
-      cell: (row) => String(row.quantity_on_hand),
+      cell: (row) => (
+        <span className="font-semibold tabular-nums text-foreground">
+          {row.quantity_on_hand}
+        </span>
+      ),
     },
     {
       id: 'reorder_level',
       header: 'Reorder level',
       align: 'right',
-      cell: (row) => String(row.reorder_level),
+      cell: (row) => (
+        <span className="tabular-nums text-secondary">
+          {row.reorder_level}
+        </span>
+      ),
     },
     {
       id: 'shortfall',
       header: 'Shortfall',
       align: 'right',
-      cell: (row) => String(row.shortfall),
+      cell: (row) => (
+        <span className="font-semibold tabular-nums text-out-of-stock">
+          {row.shortfall}
+        </span>
+      ),
     },
     {
       id: 'on_order',
       header: 'On order',
       align: 'right',
-      cell: (row) => String(row.on_order),
+      cell: (row) => (
+        <span className="tabular-nums text-foreground">{row.on_order}</span>
+      ),
+    },
+    {
+      id: 'category',
+      header: 'Category',
+      cell: (row) => (
+        <span className="text-secondary">{row.category_name}</span>
+      ),
     },
   ]
 
+  const lowStockCount = lowStock.data?.count ?? 0
+
   return (
-    <section className="space-y-5">
+    <section className="min-w-0 space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">Reports</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Inventory reports and current stock levels
+        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          Reports
+        </h1>
+        <p className="mt-0.5 text-sm text-secondary">
+          Inventory snapshots, stock valuation at cost, and reorder alerts
         </p>
       </div>
 
-      <div className="min-w-44 max-w-72 space-y-1">
-        <label className="text-sm font-medium" htmlFor="report-category">
-          Category
-        </label>
-        <select
-          id="report-category"
-          aria-label="Category"
-          className="h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm"
-          value={categoryId ? String(categoryId) : ''}
-          disabled={categories.isLoading}
-          onChange={(event) => changeCategory(event.currentTarget.value)}
+      {!lowStock.isLoading && !lowStock.error && lowStockCount > 0 && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-2 rounded-lg border border-low-stock-border border-l-[3px] border-l-low-stock bg-low-stock-bg/70 px-3.5 py-2 text-sm text-low-stock"
         >
-          <option value="">All categories</option>
-          {categories.data?.results.map((category) => (
-            <option key={category.id} value={String(category.id)}>
-              {category.name}
-            </option>
-          ))}
-        </select>
-        {categories.isError && (
-          <p role="alert" className="text-sm text-red-700">
-            Categories could not be loaded.
-          </p>
-        )}
+          <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+          <span className="font-medium tabular-nums">
+            {lowStockCount} {lowStockCount === 1 ? 'product is' : 'products are'} currently at or below reorder level
+            {categoryId ? ' in the selected category' : ''}.
+          </span>
+        </div>
+      )}
+
+      <div className="rounded-lg border border-border bg-surface p-3 print:border-0 print:p-0">
+        <div className="w-full min-w-0 max-w-72 space-y-1">
+          <label
+            className="text-xs font-medium text-secondary"
+            htmlFor="report-category"
+          >
+            Category
+          </label>
+          <select
+            id="report-category"
+            aria-label="Category"
+            className="h-10 w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15"
+            value={categoryId ? String(categoryId) : ''}
+            disabled={categories.isLoading}
+            onChange={(event) => changeCategory(event.currentTarget.value)}
+          >
+            <option value="">All categories</option>
+            {categories.data?.results.map((category) => (
+              <option key={category.id} value={String(category.id)}>
+                {category.name}
+              </option>
+            ))}
+          </select>
+          {categories.isError && (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              Categories could not be loaded.
+            </p>
+          )}
+        </div>
       </div>
 
-      <div className="space-y-3">
-        <h2 className="text-lg font-semibold">Stock on hand</h2>
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-base font-semibold tracking-tight text-foreground">
+            Stock on hand
+          </h2>
+          {stockOnHand.data && (
+            <Badge variant="outline" className="tabular-nums">
+              {stockOnHand.data.count} rows
+            </Badge>
+          )}
+        </div>
         <DataTable
           columns={stockColumns}
           rows={stockOnHand.data?.results ?? []}
@@ -197,8 +296,20 @@ export function ReportsPage() {
         />
       </div>
 
-      <div className="space-y-3">
-        <h2 className="text-lg font-semibold">Low stock</h2>
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-base font-semibold tracking-tight text-foreground">
+            Low stock
+          </h2>
+          {lowStock.data && (
+            <Badge
+              variant={lowStock.data.count > 0 ? 'low-stock' : 'in-stock'}
+              className="tabular-nums"
+            >
+              {lowStock.data.count} rows
+            </Badge>
+          )}
+        </div>
         <DataTable
           columns={lowStockColumns}
           rows={lowStock.data?.results ?? []}

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import {
@@ -228,13 +228,95 @@ describe('ProductsListPage', () => {
     expect(
       screen.getByRole('heading', { name: 'Products' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('SPK-001')).toBeInTheDocument()
+    expect(screen.getByText('SKU SPK-001')).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'Add product' }),
     ).toBeInTheDocument()
   })
 
-  it('shows the requested product and inventory columns without reorder level', () => {
+  it('lets an admin select and clear products without adding bulk mutations', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Select Bluetooth Speaker' }),
+    )
+
+    expect(screen.getByText('1 product selected')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Clear selection' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /selected|export|delete/i }),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Clear selection' }))
+
+    expect(screen.queryByText('1 product selected')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Clear selection' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps selection available to storekeepers without exposing mutations', async () => {
+    const user = userEvent.setup()
+    mocks.role = 'storekeeper'
+
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Select Bluetooth Speaker' }),
+    )
+
+    expect(screen.getByText('1 product selected')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Add product' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /selected|export|delete/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps product identity and stock signals together for long product names', () => {
+    const longName =
+      'High-capacity USB-C Power Delivery charger with multiple ports'
+    mocks.products.data.results[0].name = longName
+
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    const productLink = screen.getByRole('link', { name: longName })
+    const productCell = productLink.closest('td')
+    expect(productCell).not.toBeNull()
+    if (!productCell) {
+      throw new Error('Expected the product link to be inside a table cell')
+    }
+
+    expect(productCell).toHaveTextContent('SPK-001')
+    expect(productCell).toHaveTextContent('Low Stock')
+    expect(productCell).not.toHaveTextContent('3 on hand')
+    expect(productCell).toContainElement(
+      screen.getByRole('img', { name: `${longName} image placeholder` }),
+    )
+    expect(screen.getByText('Audio')).toBeInTheDocument()
+    expect(screen.getByText('$39.99')).toBeInTheDocument()
+    expect(screen.getByText('$25.00')).toBeInTheDocument()
+    expect(screen.getByText('Active')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: `Edit ${longName}` }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows compact inventory data, reorder level, and secondary columns', () => {
     render(
       <MemoryRouter initialEntries={['/products']}>
         <ProductsListPage />
@@ -244,32 +326,55 @@ describe('ProductsListPage', () => {
     expect(
       screen.getAllByRole('columnheader').map((header) => header.textContent?.trim()),
     ).toEqual([
-      'SKU',
+      '',
       'Product',
+      'On hand',
+      'Reorder',
       'Category',
       'Selling Price',
       'Unit Cost',
-      'On Hand',
-      'Stock Status',
       'Status',
       'Actions',
     ])
     expect(screen.getByText('Audio')).toBeInTheDocument()
     expect(screen.getByText('$39.99')).toBeInTheDocument()
     expect(screen.getByText('$25.00')).toBeInTheDocument()
-    expect(screen.getByText('3')).toBeInTheDocument()
+    const onHandCell = screen.getByRole('cell', { name: '3' })
+    expect(onHandCell).toHaveClass('text-right', 'tabular-nums')
+    expect(within(onHandCell).getByText('3')).toHaveClass(
+      'text-base',
+      'font-semibold',
+      'tabular-nums',
+    )
     expect(screen.getByText('Low Stock')).toBeInTheDocument()
     expect(screen.getByText('Active')).toBeInTheDocument()
-    expect(screen.queryByText('5')).not.toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '5' })).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'Bluetooth Speaker' }),
     ).toHaveAttribute('href', '/products/12')
   })
 
+  it.each([0, 1000000])(
+    'shows the on-hand quantity %s exactly as returned by the API',
+    (quantity) => {
+      mocks.products.data.results[0].quantity_on_hand = quantity
+
+      render(
+        <MemoryRouter initialEntries={['/products']}>
+          <ProductsListPage />
+        </MemoryRouter>,
+      )
+
+      expect(
+        screen.getByRole('cell', { name: String(quantity) }),
+      ).toBeInTheDocument()
+    },
+  )
+
   it.each([
-    ['IN_STOCK', 'In Stock', 'bg-emerald-100'],
-    ['LOW_STOCK', 'Low Stock', 'bg-amber-100'],
-    ['OUT_OF_STOCK', 'Out of Stock', 'bg-red-100'],
+    ['IN_STOCK', 'In Stock', 'bg-in-stock-bg'],
+    ['LOW_STOCK', 'Low Stock', 'bg-low-stock-bg'],
+    ['OUT_OF_STOCK', 'Out of Stock', 'bg-out-of-stock-bg'],
   ])('renders backend stock status %s independently of product status', (status, label, badgeClass) => {
     mocks.products.data.results[0].stock_status = status
     render(
@@ -291,8 +396,8 @@ describe('ProductsListPage', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('Out of Stock')).toHaveClass('bg-red-100')
-    expect(screen.getByText('Inactive')).toHaveClass('bg-red-100')
+    expect(screen.getByText('Out of Stock')).toHaveClass('bg-out-of-stock-bg')
+    expect(screen.getByText('Inactive')).toHaveClass('bg-out-of-stock-bg')
   })
 
   it('renders a small thumbnail when the product has an image', async () => {
@@ -370,9 +475,26 @@ describe('ProductsListPage', () => {
       </MemoryRouter>,
     )
 
-    expect(
-      screen.getByRole('link', { name: 'Edit Bluetooth Speaker' }),
-    ).toHaveAttribute('href', '/products/12/edit')
+    const editAction = screen.getByRole('link', {
+      name: 'Edit Bluetooth Speaker',
+    })
+    const deactivateAction = screen.getByRole('button', {
+      name: 'Deactivate Bluetooth Speaker',
+    })
+
+    expect(editAction).toHaveAttribute('href', '/products/12/edit')
+    expect(editAction).toHaveClass('min-h-8', 'rounded-md', 'border')
+    expect(deactivateAction).toHaveClass(
+      'min-h-8',
+      'rounded-md',
+      'text-out-of-stock',
+    )
+    expect(editAction.parentElement).toHaveClass(
+      'flex',
+      'flex-wrap',
+      'items-center',
+      'gap-1.5',
+    )
   })
 
   it('deactivates an active product only after confirmation', async () => {

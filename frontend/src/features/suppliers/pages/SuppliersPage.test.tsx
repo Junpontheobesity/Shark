@@ -27,6 +27,10 @@ const mocks = vi.hoisted(() => ({
       ],
     },
   },
+  supplierQueryParams: [] as Array<{
+    is_active?: boolean
+    page_size: number
+  }>,
   createMutate: vi.fn(),
   updateMutate: vi.fn(),
 }))
@@ -36,7 +40,10 @@ vi.mock('@/features/auth/useAuth', () => ({
 }))
 
 vi.mock('@/features/suppliers/hooks', () => ({
-  useSuppliers: () => mocks.suppliers,
+  useSuppliers: (params: { is_active?: boolean; page_size: number }) => {
+    mocks.supplierQueryParams.push(params)
+    return mocks.suppliers
+  },
   useCreateSupplier: () => ({
     mutateAsync: mocks.createMutate,
     isPending: false,
@@ -52,6 +59,7 @@ import { SuppliersPage } from './SuppliersPage'
 describe('SuppliersPage', () => {
   beforeEach(() => {
     mocks.role = 'admin'
+    mocks.supplierQueryParams.length = 0
   })
 
   it('shows supplier information and an admin-only add action', () => {
@@ -66,7 +74,7 @@ describe('SuppliersPage', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('SHARK Vendor')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'New' }),
+      screen.getByRole('button', { name: 'New supplier' }),
     ).toBeInTheDocument()
   })
 
@@ -79,7 +87,7 @@ describe('SuppliersPage', () => {
     )
 
     expect(
-      screen.queryByRole('button', { name: 'New' }),
+      screen.queryByRole('button', { name: 'New supplier' }),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Edit SHARK Vendor' }),
@@ -95,7 +103,7 @@ describe('SuppliersPage', () => {
       </MemoryRouter>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'New' }))
+    await user.click(screen.getByRole('button', { name: 'New supplier' }))
     await user.type(screen.getByLabelText('Name'), 'New Vendor')
     await user.type(screen.getByLabelText('Email'), 'vendor@example.com')
     await user.click(screen.getByRole('button', { name: 'Create supplier' }))
@@ -124,4 +132,27 @@ describe('SuppliersPage', () => {
     ).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toHaveValue('SHARK Vendor')
   })
+
+  it.each([
+    ['/suppliers?is_active=true', true],
+    ['/suppliers?is_active=false', false],
+    ['/suppliers', undefined],
+    ['/suppliers?is_active=invalid', undefined],
+  ] as const)(
+    'passes the active filter from %s to the supplier query',
+    (initialEntry, expectedIsActive) => {
+      render(
+        <MemoryRouter initialEntries={[initialEntry]}>
+          <SuppliersPage />
+        </MemoryRouter>,
+      )
+
+      expect(
+        mocks.supplierQueryParams[mocks.supplierQueryParams.length - 1],
+      ).toEqual({
+        is_active: expectedIsActive,
+        page_size: 20,
+      })
+    },
+  )
 })

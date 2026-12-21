@@ -78,7 +78,7 @@ describe('ProductDetailPage', () => {
     expect(
       screen.getByRole('heading', { name: 'Bluetooth Speaker' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('SPK-001')).toBeInTheDocument()
+    expect(screen.getAllByText('SPK-001').length).toBeGreaterThanOrEqual(1)
     expect(
       screen.getByRole('link', { name: 'Back to products' }),
     ).toHaveAttribute('href', '/products')
