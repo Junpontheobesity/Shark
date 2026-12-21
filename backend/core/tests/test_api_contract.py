@@ -15,6 +15,7 @@ from rest_framework.test import APIRequestFactory
 from apps.accounts.models import User
 from core.exceptions import (
     DuplicateSerial,
+    IdempotencyConflict,
     InsufficientStock,
     InvalidStatusTransition,
     OverReceipt,
@@ -109,6 +110,9 @@ class ExceptionHandlerTests(SimpleTestCase):
 
     def test_duplicate_serial(self):
         self.assert_error(DuplicateSerial(), 409, "duplicate_serial")
+
+    def test_idempotency_conflict(self):
+        self.assert_error(IdempotencyConflict(), 409, "idempotency_conflict")
 
     def test_permission_denial_is_logged_without_headers_or_tokens(self):
         user = User(

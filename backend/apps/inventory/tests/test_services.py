@@ -29,7 +29,13 @@ from apps.inventory.models import ProductSerial, StockDocument, StockTransaction
 from apps.inventory import services as inventory_services
 from apps.inventory.services import adjust_stock, issue_stock, receive_stock
 from apps.purchasing.models import PurchaseOrder, PurchaseOrderItem, Supplier
-from core.exceptions import DuplicateSerial, InsufficientStock, InvalidStatusTransition, OverReceipt
+from core.exceptions import (
+    DuplicateSerial,
+    IdempotencyConflict,
+    InsufficientStock,
+    InvalidStatusTransition,
+    OverReceipt,
+)
 
 
 class InventoryServiceTests(TransactionTestCase):
@@ -688,10 +694,11 @@ class InventoryServiceTests(TransactionTestCase):
             actor=self.admin,
             po=po,
             request_key=request_key,
-            lines=[{"po_item": items[0], "quantity": 1}],
+            lines=[{"po_item": items[0], "quantity": 2}],
         )
 
         self.assertEqual(first.id, retry.id)
+        self.assertIsNotNone(first.payload_hash)
         self.assertTrue(first.doc_number.startswith("RCV-"))
         self.assertEqual(
             StockDocument.objects.filter(request_key=request_key).count(),
@@ -705,7 +712,83 @@ class InventoryServiceTests(TransactionTestCase):
         self.assertEqual(items[0].quantity_received, 2)
         self.assert_stock_invariant(self.product)
 
+    def test_request_key_rejects_different_doc_type_or_payload(self):
+        po, items = self.create_po([(self.product, 4, 0, Decimal("87.25"))])
+        request_key = str(uuid.uuid4())
+
+        receive_stock(
+            actor=self.admin,
+            po=po,
+            request_key=request_key,
+            lines=[{"po_item": items[0], "quantity": 2}],
+        )
+
+        with self.assertRaises(IdempotencyConflict):
+            receive_stock(
+                actor=self.admin,
+                po=po,
+                request_key=request_key,
+                lines=[{"po_item": items[0], "quantity": 1}],
+            )
+
+        with self.assertRaises(IdempotencyConflict):
+            issue_stock(
+                actor=self.admin,
+                request_key=request_key,
+                reason_code=StockDocument.ReasonCode.INTERNAL_USE,
+                lines=[{"product": self.product, "quantity": 1}],
+            )
+
+        with self.assertRaises(IdempotencyConflict):
+            adjust_stock(
+                actor=self.admin,
+                request_key=request_key,
+                note="Attempt reuse across ops",
+                lines=[{"product": self.product, "counted_quantity": 5}],
+            )
+
+        self.assertEqual(
+            StockDocument.objects.filter(request_key=request_key).count(),
+            1,
+        )
+        self.assert_stock_invariant(self.product)
+
     def test_concurrent_receipts_with_same_request_key_return_one_document(self):
+        first_po, first_items = self.create_po(
+            [(self.product, 4, 0, Decimal("87.25"))]
+        )
+        request_key = str(uuid.uuid4())
+
+        results = self.run_concurrently(
+            [
+                lambda: receive_stock(
+                    actor=self.admin,
+                    po=first_po,
+                    request_key=request_key,
+                    lines=[{"po_item": first_items[0], "quantity": 2}],
+                ),
+                lambda: receive_stock(
+                    actor=self.admin,
+                    po=first_po,
+                    request_key=request_key,
+                    lines=[{"po_item": first_items[0], "quantity": 2}],
+                ),
+            ]
+        )
+
+        self.assertTrue(all(isinstance(result, StockDocument) for result in results))
+        self.assertEqual(results[0].id, results[1].id)
+        self.assertEqual(
+            StockDocument.objects.filter(request_key=request_key).count(),
+            1,
+        )
+        self.assertEqual(
+            StockTransaction.objects.filter(doc__request_key=request_key).count(),
+            1,
+        )
+        self.assert_stock_invariant(self.product)
+
+    def test_concurrent_receipts_with_same_request_key_and_different_payload_conflict(self):
         second_product = self.create_product("SERVICE-002")
         first_po, first_items = self.create_po(
             [(self.product, 4, 0, Decimal("87.25"))]
@@ -732,14 +815,12 @@ class InventoryServiceTests(TransactionTestCase):
             ]
         )
 
-        self.assertTrue(all(isinstance(result, StockDocument) for result in results))
-        self.assertEqual(results[0].id, results[1].id)
+        documents = [r for r in results if isinstance(r, StockDocument)]
+        conflicts = [r for r in results if isinstance(r, IdempotencyConflict)]
+        self.assertEqual(len(documents), 1)
+        self.assertEqual(len(conflicts), 1)
         self.assertEqual(
             StockDocument.objects.filter(request_key=request_key).count(),
-            1,
-        )
-        self.assertEqual(
-            StockTransaction.objects.filter(doc__request_key=request_key).count(),
             1,
         )
         self.assert_stock_invariant(self.product, second_product)

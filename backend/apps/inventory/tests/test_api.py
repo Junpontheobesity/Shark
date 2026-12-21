@@ -195,6 +195,42 @@ class StockApiTests(TestCase):
             1,
         )
 
+    def test_reusing_request_key_across_endpoints_or_payloads_returns_409(self):
+        self.authenticate(self.admin)
+        request_key = "stock-api-idempotency-collision"
+        first = self.client.post(
+            "/api/v1/stock/issues/",
+            {
+                "request_key": request_key,
+                "reason_code": StockDocument.ReasonCode.INTERNAL_USE,
+                "lines": [{"product": self.product.id, "quantity": 1}],
+            },
+            format="json",
+        )
+        self.assertEqual(first.status_code, 201)
+
+        different_payload = self.client.post(
+            "/api/v1/stock/issues/",
+            {
+                "request_key": request_key,
+                "reason_code": StockDocument.ReasonCode.SALE,
+                "lines": [{"product": self.product.id, "quantity": 1}],
+            },
+            format="json",
+        )
+        self.assert_error(different_payload, 409, "idempotency_conflict")
+
+        different_endpoint = self.client.post(
+            "/api/v1/stock/receipts/",
+            {
+                "po": self.receipt_po.id,
+                "request_key": request_key,
+                "lines": [{"po_item": self.receipt_item.id, "quantity": 1}],
+            },
+            format="json",
+        )
+        self.assert_error(different_endpoint, 409, "idempotency_conflict")
+
     def test_document_list_filters_by_po_and_receipt_type(self):
         self.authenticate(self.admin)
         other_po, other_item = self.create_po(self.other_product, 5)

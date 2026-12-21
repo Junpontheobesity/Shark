@@ -49,6 +49,14 @@ class DuplicateSerial(APIException):
     default_detail = "The serial number is already in use."
 
 
+class IdempotencyConflict(APIException):
+    status_code = 409
+    default_code = "idempotency_conflict"
+    default_detail = (
+        "The request key was already used with a different stock operation or payload."
+    )
+
+
 def _details(detail):
     if isinstance(detail, dict):
         return detail
@@ -75,7 +83,13 @@ def custom_exception_handler(exc, context):
         )
     elif isinstance(
         exc,
-        (InsufficientStock, OverReceipt, InvalidStatusTransition, DuplicateSerial),
+        (
+            InsufficientStock,
+            OverReceipt,
+            InvalidStatusTransition,
+            DuplicateSerial,
+            IdempotencyConflict,
+        ),
     ):
         detail = getattr(exc, "detail", {})
         audit_logger.warning(
@@ -103,7 +117,10 @@ def custom_exception_handler(exc, context):
         code = "invalid_status_transition"
         status_code = 409
         message = "The purchase order status transition is not allowed."
-    elif isinstance(exc, (InsufficientStock, OverReceipt, DuplicateSerial)):
+    elif isinstance(
+        exc,
+        (InsufficientStock, OverReceipt, DuplicateSerial, IdempotencyConflict),
+    ):
         code = exc.default_code
         status_code = 409
         message = str(exc.default_detail)

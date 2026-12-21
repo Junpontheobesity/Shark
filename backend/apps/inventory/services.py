@@ -1,3 +1,6 @@
+import hashlib
+import json
+
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Sum
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -5,7 +8,13 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.accounts.models import User
 from apps.catalog.models import Product
 from apps.purchasing.models import PurchaseOrder, PurchaseOrderItem
-from core.exceptions import DuplicateSerial, InsufficientStock, InvalidStatusTransition, OverReceipt
+from core.exceptions import (
+    DuplicateSerial,
+    IdempotencyConflict,
+    InsufficientStock,
+    InvalidStatusTransition,
+    OverReceipt,
+)
 
 from .models import ProductSerial, StockDocument, StockTransaction
 
@@ -168,25 +177,69 @@ def _lock_products(product_ids):
     return {product.id: product for product in products}
 
 
+def _canonical_serials(serials) -> list[str]:
+    if serials is None:
+        return []
+    if not isinstance(serials, (list, tuple)):
+        return [str(serials)]
+    return [
+        item.strip().upper() if isinstance(item, str) else str(item)
+        for item in serials
+    ]
+
+
+def _hash_payload(payload: dict) -> str:
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode(
+        "utf-8"
+    )
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def _find_request_document(request_key):
     return StockDocument.objects.filter(request_key=request_key).first()
 
 
-def _run_idempotent(request_key, write):
+def _verify_idempotent_match(
+    existing: StockDocument,
+    *,
+    doc_type: str,
+    payload_hash: str,
+) -> StockDocument:
+    if existing.doc_type != doc_type or (
+        existing.payload_hash is not None
+        and existing.payload_hash != payload_hash
+    ):
+        raise IdempotencyConflict()
+    return existing
+
+
+def _run_idempotent(*, request_key: str, doc_type: str, payload_hash: str, write):
     existing = _find_request_document(request_key)
     if existing is not None:
-        return existing
+        return _verify_idempotent_match(
+            existing,
+            doc_type=doc_type,
+            payload_hash=payload_hash,
+        )
 
     try:
         with transaction.atomic():
             existing = _find_request_document(request_key)
             if existing is not None:
-                return existing
+                return _verify_idempotent_match(
+                    existing,
+                    doc_type=doc_type,
+                    payload_hash=payload_hash,
+                )
             return write()
     except IntegrityError:
         existing = _find_request_document(request_key)
         if existing is not None:
-            return existing
+            return _verify_idempotent_match(
+                existing,
+                doc_type=doc_type,
+                payload_hash=payload_hash,
+            )
         raise
 
 
@@ -311,72 +364,91 @@ def issue_stock(
 ) -> StockDocument:
     _require_actor(actor, _STOCK_ROLES)
     _require_request_key(request_key)
-    try:
-        with transaction.atomic():
-            existing = _find_request_document(request_key)
-            if existing is not None:
-                return existing
+    if reason_code not in dict(StockDocument.ReasonCode.choices):
+        raise ValidationError(
+            {"reason_code": ["A valid reason code is required."]}
+        )
 
-            if reason_code not in dict(StockDocument.ReasonCode.choices):
-                raise ValidationError(
-                    {"reason_code": ["A valid reason code is required."]}
+    normalized_lines = _product_lines(lines, "quantity")
+    payload_hash = _hash_payload(
+        {
+            "doc_type": StockDocument.DocumentType.ISSUE,
+            "reason_code": reason_code,
+            "lines": [
+                [product_id, quantity, _canonical_serials(serials)]
+                for product_id, quantity, serials in sorted(
+                    normalized_lines,
+                    key=lambda row: row[0],
                 )
+            ],
+        }
+    )
+    product_ids = sorted(product_id for product_id, _, _ in normalized_lines)
 
-            normalized_lines = _product_lines(lines, "quantity")
-            product_ids = sorted(
-                product_id for product_id, _, _ in normalized_lines
-            )
-            products = _lock_products(product_ids)
-
-            existing = _find_request_document(request_key)
-            if existing is not None:
-                return existing
-
-            for product_id, quantity, serial_numbers in normalized_lines:
-                product = products[product_id]
-                if product.quantity_on_hand < quantity:
-                    raise InsufficientStock(
-                        detail={
-                            "product_id": product_id,
-                            "available": product.quantity_on_hand,
-                            "requested": quantity,
-                        }
-                    )
-                if product.tracks_serial:
-                    normalized_serials = _normalize_serial_numbers(serial_numbers, quantity)
-                    _lock_serials(product_id, normalized_serials)
-
-            document = StockDocument.objects.create(
-                doc_type=StockDocument.DocumentType.ISSUE,
-                reason_code=reason_code,
-                request_key=request_key,
-                created_by=actor,
-            )
-            for product_id, quantity, serial_numbers in normalized_lines:
-                product = products[product_id]
-                balance_after = product.quantity_on_hand - quantity
-                txn = StockTransaction.objects.create(
-                    doc=document,
-                    product=product,
-                    quantity_change=-quantity,
-                    balance_after=balance_after,
-                    unit_cost=product.unit_cost,
-                )
-                if product.tracks_serial:
-                    normalized_serials = _normalize_serial_numbers(serial_numbers, quantity)
-                    serial_entries = _lock_serials(product_id, normalized_serials)
-                    for serial in serial_entries:
-                        serial.status = ProductSerial.Status.OUT
-                        serial.out_txn = txn
-                        serial.save(update_fields=["status", "out_txn", "updated_at"])
-                product.quantity_on_hand = balance_after
-                product.save(update_fields=["quantity_on_hand", "updated_at"])
-            return document
-    except IntegrityError:
+    def write():
+        products = _lock_products(product_ids)
         existing = _find_request_document(request_key)
         if existing is not None:
-            return existing
-        raise
+            return _verify_idempotent_match(
+                existing,
+                doc_type=StockDocument.DocumentType.ISSUE,
+                payload_hash=payload_hash,
+            )
+
+        for product_id, quantity, serial_numbers in normalized_lines:
+            product = products[product_id]
+            if product.quantity_on_hand < quantity:
+                raise InsufficientStock(
+                    detail={
+                        "product_id": product_id,
+                        "available": product.quantity_on_hand,
+                        "requested": quantity,
+                    }
+                )
+            if product.tracks_serial:
+                normalized_serials = _normalize_serial_numbers(
+                    serial_numbers,
+                    quantity,
+                )
+                _lock_serials(product_id, normalized_serials)
+
+        document = StockDocument.objects.create(
+            doc_type=StockDocument.DocumentType.ISSUE,
+            reason_code=reason_code,
+            request_key=request_key,
+            payload_hash=payload_hash,
+            created_by=actor,
+        )
+        for product_id, quantity, serial_numbers in normalized_lines:
+            product = products[product_id]
+            balance_after = product.quantity_on_hand - quantity
+            txn = StockTransaction.objects.create(
+                doc=document,
+                product=product,
+                quantity_change=-quantity,
+                balance_after=balance_after,
+                unit_cost=product.unit_cost,
+            )
+            if product.tracks_serial:
+                normalized_serials = _normalize_serial_numbers(
+                    serial_numbers,
+                    quantity,
+                )
+                serial_entries = _lock_serials(product_id, normalized_serials)
+                for serial in serial_entries:
+                    serial.status = ProductSerial.Status.OUT
+                    serial.out_txn = txn
+                    serial.save(update_fields=["status", "out_txn", "updated_at"])
+            product.quantity_on_hand = balance_after
+            product.save(update_fields=["quantity_on_hand", "updated_at"])
+        return document
+
+    return _run_idempotent(
+        request_key=request_key,
+        doc_type=StockDocument.DocumentType.ISSUE,
+        payload_hash=payload_hash,
+        write=write,
+    )
 
 
 def receive_stock(
@@ -388,140 +460,159 @@ def receive_stock(
 ) -> StockDocument:
     _require_actor(actor, _STOCK_ROLES)
     _require_request_key(request_key)
-    try:
-        with transaction.atomic():
-            existing = _find_request_document(request_key)
-            if existing is not None:
-                return existing
-
-            po_id = _as_id(po, "po")
-            normalized_lines = _receipt_lines(lines)
-            requested_item_ids = [
-                po_item_id for po_item_id, _, _ in normalized_lines
-            ]
-
-            locked_pos = list(
-                PurchaseOrder.objects.select_for_update().filter(id=po_id)
-            )
-            if not locked_pos:
-                raise ValidationError({"po": ["Purchase order not found."]})
-            locked_po = locked_pos[0]
-
-            requested_item_products = dict(
-                PurchaseOrderItem.objects.filter(
-                    id__in=requested_item_ids,
-                    po_id=locked_po.id,
+    po_id = _as_id(po, "po")
+    normalized_lines = _receipt_lines(lines)
+    payload_hash = _hash_payload(
+        {
+            "doc_type": StockDocument.DocumentType.RECEIPT,
+            "po_id": po_id,
+            "lines": [
+                [item_id, quantity, _canonical_serials(serials)]
+                for item_id, quantity, serials in sorted(
+                    normalized_lines,
+                    key=lambda row: row[0],
                 )
-                .order_by("id")
-                .values_list("id", "product_id")
+            ],
+        }
+    )
+    requested_item_ids = [po_item_id for po_item_id, _, _ in normalized_lines]
+
+    def write():
+        locked_pos = list(
+            PurchaseOrder.objects.select_for_update().filter(id=po_id)
+        )
+        if not locked_pos:
+            raise ValidationError({"po": ["Purchase order not found."]})
+        locked_po = locked_pos[0]
+
+        requested_item_products = dict(
+            PurchaseOrderItem.objects.filter(
+                id__in=requested_item_ids,
+                po_id=locked_po.id,
             )
-            if len(requested_item_products) != len(requested_item_ids):
-                raise ValidationError(
-                    {"lines": ["All lines must belong to this purchase order."]}
-                )
-
-            products = _lock_products(
-                sorted(set(requested_item_products.values()))
+            .order_by("id")
+            .values_list("id", "product_id")
+        )
+        if len(requested_item_products) != len(requested_item_ids):
+            raise ValidationError(
+                {"lines": ["All lines must belong to this purchase order."]}
             )
-            po_items = list(
-                PurchaseOrderItem.objects.select_for_update()
-                .filter(po_id=locked_po.id)
-                .order_by("id")
-            )
-            item_map = {item.id: item for item in po_items}
-            existing = _find_request_document(request_key)
-            if existing is not None:
-                return existing
 
-            allowed_statuses = (
-                PurchaseOrder.Status.ORDERED,
-                PurchaseOrder.Status.PARTIALLY_RECEIVED,
-            )
-            if locked_po.status not in allowed_statuses:
-                raise InvalidStatusTransition(
-                    current_status=locked_po.status,
-                    requested_action="receive",
-                )
-
-            for item_id, quantity, serial_numbers in normalized_lines:
-                item = item_map[item_id]
-                outstanding = item.quantity_ordered - item.quantity_received
-                if quantity > outstanding:
-                    raise OverReceipt(
-                        detail={
-                            "po_item_id": item_id,
-                            "outstanding": outstanding,
-                            "requested": quantity,
-                        }
-                    )
-                product = products[item.product_id]
-                if product.tracks_serial:
-                    normalized_serials = _normalize_serial_numbers(serial_numbers, quantity)
-                    if ProductSerial.objects.filter(
-                        serial_number__in=normalized_serials
-                    ).exists():
-                        raise DuplicateSerial()
-
-            all_receipt_serials = []
-            for item_id, quantity, serial_numbers in normalized_lines:
-                item = item_map[item_id]
-                product = products[item.product_id]
-                if product.tracks_serial:
-                    all_receipt_serials.extend(
-                        _normalize_serial_numbers(serial_numbers, quantity)
-                    )
-            if len(all_receipt_serials) != len(set(all_receipt_serials)):
-                raise DuplicateSerial()
-
-            document = StockDocument.objects.create(
-                doc_type=StockDocument.DocumentType.RECEIPT,
-                po=locked_po,
-                request_key=request_key,
-                created_by=actor,
-            )
-            for item_id, quantity, serial_numbers in normalized_lines:
-                item = item_map[item_id]
-                product = products[item.product_id]
-                balance_after = product.quantity_on_hand + quantity
-                txn = StockTransaction.objects.create(
-                    doc=document,
-                    product=product,
-                    quantity_change=quantity,
-                    balance_after=balance_after,
-                    unit_cost=item.unit_cost,
-                    po_item=item,
-                )
-                if product.tracks_serial:
-                    normalized_serials = _normalize_serial_numbers(serial_numbers, quantity)
-                    for serial_number in normalized_serials:
-                        ProductSerial.objects.create(
-                            product=product,
-                            serial_number=serial_number,
-                            status=ProductSerial.Status.IN_STOCK,
-                            in_txn=txn,
-                        )
-                product.quantity_on_hand = balance_after
-                product.unit_cost = item.unit_cost
-                product.save(
-                    update_fields=["quantity_on_hand", "unit_cost", "updated_at"]
-                )
-                item.quantity_received += quantity
-                item.save(update_fields=["quantity_received"])
-
-            if all(
-                item.quantity_received == item.quantity_ordered
-                for item in po_items
-            ):
-                locked_po.status = PurchaseOrder.Status.RECEIVED
-            else:
-                locked_po.status = PurchaseOrder.Status.PARTIALLY_RECEIVED
-            locked_po.save(update_fields=["status", "updated_at"])
-            return document
-    except IntegrityError:
+        products = _lock_products(
+            sorted(set(requested_item_products.values()))
+        )
+        po_items = list(
+            PurchaseOrderItem.objects.select_for_update()
+            .filter(po_id=locked_po.id)
+            .order_by("id")
+        )
+        item_map = {item.id: item for item in po_items}
         existing = _find_request_document(request_key)
         if existing is not None:
-            return existing
-        raise
+            return _verify_idempotent_match(
+                existing,
+                doc_type=StockDocument.DocumentType.RECEIPT,
+                payload_hash=payload_hash,
+            )
+
+        allowed_statuses = (
+            PurchaseOrder.Status.ORDERED,
+            PurchaseOrder.Status.PARTIALLY_RECEIVED,
+        )
+        if locked_po.status not in allowed_statuses:
+            raise InvalidStatusTransition(
+                current_status=locked_po.status,
+                requested_action="receive",
+            )
+
+        for item_id, quantity, serial_numbers in normalized_lines:
+            item = item_map[item_id]
+            outstanding = item.quantity_ordered - item.quantity_received
+            if quantity > outstanding:
+                raise OverReceipt(
+                    detail={
+                        "po_item_id": item_id,
+                        "outstanding": outstanding,
+                        "requested": quantity,
+                    }
+                )
+            product = products[item.product_id]
+            if product.tracks_serial:
+                normalized_serials = _normalize_serial_numbers(
+                    serial_numbers,
+                    quantity,
+                )
+                if ProductSerial.objects.filter(
+                    serial_number__in=normalized_serials
+                ).exists():
+                    raise DuplicateSerial()
+
+        all_receipt_serials = []
+        for item_id, quantity, serial_numbers in normalized_lines:
+            item = item_map[item_id]
+            product = products[item.product_id]
+            if product.tracks_serial:
+                all_receipt_serials.extend(
+                    _normalize_serial_numbers(serial_numbers, quantity)
+                )
+        if len(all_receipt_serials) != len(set(all_receipt_serials)):
+            raise DuplicateSerial()
+
+        document = StockDocument.objects.create(
+            doc_type=StockDocument.DocumentType.RECEIPT,
+            po=locked_po,
+            request_key=request_key,
+            payload_hash=payload_hash,
+            created_by=actor,
+        )
+        for item_id, quantity, serial_numbers in normalized_lines:
+            item = item_map[item_id]
+            product = products[item.product_id]
+            balance_after = product.quantity_on_hand + quantity
+            txn = StockTransaction.objects.create(
+                doc=document,
+                product=product,
+                quantity_change=quantity,
+                balance_after=balance_after,
+                unit_cost=item.unit_cost,
+                po_item=item,
+            )
+            if product.tracks_serial:
+                normalized_serials = _normalize_serial_numbers(
+                    serial_numbers,
+                    quantity,
+                )
+                for serial_number in normalized_serials:
+                    ProductSerial.objects.create(
+                        product=product,
+                        serial_number=serial_number,
+                        status=ProductSerial.Status.IN_STOCK,
+                        in_txn=txn,
+                    )
+            product.quantity_on_hand = balance_after
+            product.unit_cost = item.unit_cost
+            product.save(
+                update_fields=["quantity_on_hand", "unit_cost", "updated_at"]
+            )
+            item.quantity_received += quantity
+            item.save(update_fields=["quantity_received"])
+
+        if all(
+            item.quantity_received == item.quantity_ordered
+            for item in po_items
+        ):
+            locked_po.status = PurchaseOrder.Status.RECEIVED
+        else:
+            locked_po.status = PurchaseOrder.Status.PARTIALLY_RECEIVED
+        locked_po.save(update_fields=["status", "updated_at"])
+        return document
+
+    return _run_idempotent(
+        request_key=request_key,
+        doc_type=StockDocument.DocumentType.RECEIPT,
+        payload_hash=payload_hash,
+        write=write,
+    )
 
 
 def adjust_stock(
@@ -533,20 +624,35 @@ def adjust_stock(
 ) -> StockDocument:
     _require_actor(actor, (User.Role.ADMIN,))
     _require_request_key(request_key)
-    existing = _find_request_document(request_key)
-    if existing is not None:
-        return existing
     if not isinstance(note, str) or not note.strip() or len(note) > 500:
         raise ValidationError({"note": ["A note of at most 500 characters is required."]})
 
     normalized_lines = _adjustment_lines(lines)
+    clean_note = note.strip()
+    payload_hash = _hash_payload(
+        {
+            "doc_type": StockDocument.DocumentType.ADJUSTMENT,
+            "note": clean_note,
+            "lines": [
+                [product_id, counted_quantity, _canonical_serials(serials)]
+                for product_id, counted_quantity, serials in sorted(
+                    normalized_lines,
+                    key=lambda row: row[0],
+                )
+            ],
+        }
+    )
     product_ids = sorted(product_id for product_id, _, _ in normalized_lines)
 
     def write():
         products = _lock_products(product_ids)
         existing_document = _find_request_document(request_key)
         if existing_document is not None:
-            return existing_document
+            return _verify_idempotent_match(
+                existing_document,
+                doc_type=StockDocument.DocumentType.ADJUSTMENT,
+                payload_hash=payload_hash,
+            )
 
         changes = []
         for product_id, counted_quantity, serial_numbers in normalized_lines:
@@ -598,8 +704,9 @@ def adjust_stock(
 
         document = StockDocument.objects.create(
             doc_type=StockDocument.DocumentType.ADJUSTMENT,
-            note=note.strip(),
+            note=clean_note,
             request_key=request_key,
+            payload_hash=payload_hash,
             created_by=actor,
         )
         for product, counted_quantity, quantity_change, normalized_serials, serial_entries in changes:
@@ -627,4 +734,9 @@ def adjust_stock(
             product.save(update_fields=["quantity_on_hand", "updated_at"])
         return document
 
-    return _run_idempotent(request_key, write)
+    return _run_idempotent(
+        request_key=request_key,
+        doc_type=StockDocument.DocumentType.ADJUSTMENT,
+        payload_hash=payload_hash,
+        write=write,
+    )
