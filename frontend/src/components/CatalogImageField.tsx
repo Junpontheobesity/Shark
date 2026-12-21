@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { ImagePlus, Trash2, Upload } from 'lucide-react'
 import { apiClient } from '@/features/auth/api'
+import { Button } from '@/components/ui/button'
 
 interface CatalogImageFieldProps {
   existingUrl?: string | null
@@ -16,6 +18,7 @@ const acceptedTypes = new Set([
   'image/png',
   'image/webp',
 ])
+const maxImageSize = 5 * 1024 * 1024
 
 export function CatalogImageField({
   existingUrl,
@@ -35,6 +38,8 @@ export function CatalogImageField({
     url: string
   } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!existingUrl || clearImage || value) {
@@ -75,7 +80,7 @@ export function CatalogImageField({
       setError('Choose a JPEG, PNG, or WebP image.')
       return
     }
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > maxImageSize) {
       setError('Image must be 5 MB or smaller.')
       return
     }
@@ -93,6 +98,18 @@ export function CatalogImageField({
     }
     onChange(file)
     onClear(false)
+  }
+
+  function openFilePicker() {
+    if (!disabled) fileInputRef.current?.click()
+  }
+
+  function handleDrop(event: DragEvent<HTMLButtonElement>) {
+    event.preventDefault()
+    event.stopPropagation()
+    setIsDragging(false)
+    if (disabled) return
+    handleFileChange(event.dataTransfer.files?.[0] ?? null)
   }
 
   function removeImage() {
@@ -113,21 +130,11 @@ export function CatalogImageField({
 
   return (
     <div className="space-y-2">
-      <label className="block text-sm font-medium text-slate-700">
+      <label className="block text-sm font-medium text-secondary">
         Image
       </label>
-      {previewUrl ? (
-        <img
-          src={previewUrl}
-          alt={value?.name ?? existingName ?? 'Catalog image'}
-          className="h-32 w-32 rounded-md border border-slate-200 object-cover"
-        />
-      ) : (
-        <div className="flex h-32 w-32 items-center justify-center rounded-md border border-dashed border-slate-300 text-xs text-slate-500">
-          {existingName && !clearImage ? existingName : 'No image'}
-        </div>
-      )}
       <input
+        ref={fileInputRef}
         aria-label="Catalog image"
         type="file"
         accept="image/jpeg,image/png,image/webp"
@@ -135,19 +142,86 @@ export function CatalogImageField({
         onChange={(event) =>
           handleFileChange(event.currentTarget.files?.[0] ?? null)
         }
-        className="block w-full text-sm text-slate-700"
+        className="hidden"
       />
-      {(existingName || existingUrl || value) && !clearImage ? (
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={removeImage}
-          className="text-sm font-medium text-red-700 hover:underline"
-        >
-          Remove image
-        </button>
-      ) : null}
-      {error ? <p className="text-sm text-red-700">{error}</p> : null}
+      {previewUrl ? (
+        <div className="space-y-2">
+          <div className="relative h-32 w-32 overflow-hidden rounded-md border border-border bg-surface">
+            <img
+              src={previewUrl}
+              alt={value?.name ?? existingName ?? 'Catalog image'}
+              className="h-full w-full object-cover"
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={disabled}
+              onClick={openFilePicker}
+              aria-label="Replace catalog image"
+            >
+              <Upload className="size-4" aria-hidden="true" />
+              Replace
+            </Button>
+            {(existingName || existingUrl || value) && !clearImage ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={disabled}
+                onClick={removeImage}
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+                Remove image
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <button
+            type="button"
+            aria-label="Choose catalog image"
+            disabled={disabled}
+            onClick={openFilePicker}
+            onDragEnter={(event) => {
+              event.preventDefault()
+              if (!disabled) setIsDragging(true)
+            }}
+            onDragOver={(event) => event.preventDefault()}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+            className={[
+              'flex h-32 w-full max-w-md flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed px-4 text-center transition-colors',
+              isDragging
+                ? 'border-primary bg-primary/5'
+                : 'border-border-strong bg-surface-hover text-muted',
+              disabled ? 'cursor-not-allowed opacity-50' : 'hover:border-primary hover:bg-primary/5',
+            ].join(' ')}
+          >
+            <span className="flex size-9 items-center justify-center rounded-full border border-border bg-surface shadow-sm">
+              <ImagePlus className="size-5 text-secondary" aria-hidden="true" />
+            </span>
+            <span className="text-sm font-medium text-secondary">Choose image or drop here</span>
+            <span className="text-xs text-muted">JPEG, PNG, or WebP · 5 MB maximum</span>
+          </button>
+          {(existingName || existingUrl || value) && !clearImage ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={disabled}
+              onClick={removeImage}
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+              Remove image
+            </Button>
+          ) : null}
+        </div>
+      )}
+      {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
     </div>
   )
 }

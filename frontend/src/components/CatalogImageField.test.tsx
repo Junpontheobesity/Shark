@@ -113,4 +113,72 @@ describe('CatalogImageField', () => {
       delete (URL as { revokeObjectURL?: unknown }).revokeObjectURL
     }
   })
+
+  it('accepts a supported image dropped onto the upload area', () => {
+    const onChange = vi.fn()
+    const onClear = vi.fn()
+
+    render(
+      <CatalogImageField
+        value={null}
+        clearImage={false}
+        onChange={onChange}
+        onClear={onClear}
+      />,
+    )
+
+    const file = new File(['image'], 'dropped.webp', {
+      type: 'image/webp',
+    })
+    fireEvent.drop(screen.getByRole('button', {
+      name: 'Choose catalog image',
+    }), {
+      dataTransfer: { files: [file] },
+    })
+
+    expect(onChange).toHaveBeenCalledWith(file)
+    expect(onClear).toHaveBeenCalledWith(false)
+  })
+
+  it('rejects an image larger than 5 MB', () => {
+    const onChange = vi.fn()
+    const onClear = vi.fn()
+
+    render(
+      <CatalogImageField
+        value={null}
+        clearImage={false}
+        onChange={onChange}
+        onClear={onClear}
+      />,
+    )
+
+    const oversized = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'large.png', {
+      type: 'image/png',
+    })
+    fireEvent.change(screen.getByLabelText('Catalog image'), {
+      target: { files: [oversized] },
+    })
+
+    expect(onChange).not.toHaveBeenCalled()
+    expect(onClear).not.toHaveBeenCalled()
+    expect(screen.getByText('Image must be 5 MB or smaller.')).toBeTruthy()
+  })
+
+  it('does not expose an interactive upload area while disabled', () => {
+    render(
+      <CatalogImageField
+        value={null}
+        clearImage={false}
+        onChange={vi.fn()}
+        onClear={vi.fn()}
+        disabled
+      />,
+    )
+
+    expect(screen.getByLabelText('Catalog image')).toBeDisabled()
+    expect(screen.getByRole('button', {
+      name: 'Choose catalog image',
+    })).toBeDisabled()
+  })
 })
