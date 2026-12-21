@@ -8,7 +8,6 @@ Regenerate it from the repository root:
 
 ```powershell
 .\.venv\Scripts\python.exe backend\manage.py spectacular --file docs\api\openapi.yml
-Copy-Item docs\api\openapi.yml backend\schema.yml -Force
 ```
 
 Swagger UI is available from the running backend at `http://127.0.0.1:8000/api/docs/`.
@@ -36,7 +35,7 @@ Authorization: Bearer {{accessToken}}
 Regenerate the collection from the current OpenAPI export:
 
 ```powershell
-.\.venv\Scripts\python.exe backend\scripts\export_postman.py
+.\.venv\Scripts\python.exe scripts\export_postman.py
 ```
 
 The generated collection contains no real passwords, Oracle credentials, JWT secrets, or access tokens.

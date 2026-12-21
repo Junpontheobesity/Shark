@@ -28,13 +28,13 @@ cd Shark
 In SQL Developer:
 
 1. Connect as an appropriately privileged PDB administrator or account that can create application users.
-2. Open `backend/scripts/sql/01_create_shark_user.sql`.
+2. Open `scripts/oracle/01_create_shark_user.sql`.
 3. Review it and confirm it targets the intended PDB.
 4. Run it in SQL Developer.
 
 Do not run the script in `CDB$ROOT` and do not use it with `SYS` or `SYSTEM`.
 
-To configure Oracle Data Pump later, open `backend/scripts/sql/02_backup_directory.sql` as a DBA/PDB administrator and follow the script prompts. Data Pump setup is optional for running the application.
+To configure Oracle Data Pump later, open `scripts/oracle/02_backup_directory.sql` as a DBA/PDB administrator and follow the script prompts. Data Pump setup is optional for running the application.
 
 ## 3. Create the Python environment
 
@@ -186,7 +186,7 @@ cd backend
 ..\.venv\Scripts\python.exe manage.py test core.tests.test_api_contract apps.accounts.tests.test_permission_matrix
 ```
 
-Django tests use Oracle test objects. Django creates and removes a separate test user and tablespaces for a full Oracle test run. It does not use SQLite. The configured SHARK application account needs the Oracle privileges documented in `backend/scripts/sql/01_create_shark_user.sql`.
+Django tests use Oracle test objects. Django creates and removes a separate test user and tablespaces for a full Oracle test run. It does not use SQLite. The configured SHARK application account needs the Oracle privileges documented in `scripts/oracle/01_create_shark_user.sql`.
 
 Do not run tests against application data unless you intentionally configure Django to do so. Repeated full test runs may require cleanup of stale test objects; a DBA should review database objects before cleanup.
 

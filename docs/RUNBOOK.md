@@ -21,7 +21,7 @@ The application account must not run DBA-level setup. A privileged DBA operator 
 In SQL Developer:
 
 1. Connect to the intended PDB using a DBA or appropriately privileged account.
-2. Open `backend/scripts/sql/02_backup_directory.sql`.
+2. Open `scripts/oracle/02_backup_directory.sql`.
 3. Review the database-server directory path and SHARK schema name.
 4. Run the script with **Run Script** (`F5`).
 5. Enter the existing Windows directory path, for example:
@@ -38,7 +38,7 @@ The script does not run expdp or impdp and does not contain a password.
 Run this command from the repository root in Windows Command Prompt:
 
 ```cmd
-backend\scripts\backup_shark.cmd SCHEMA=SHARK USER=SHARK CONNECT=localhost:1521/FREEPDB1 DIRECTORY=SHARK_BACKUPS DUMP_PATH=C:\Oracle\backups\SHARK
+scripts\backup_shark.cmd SCHEMA=SHARK USER=SHARK CONNECT=localhost:1521/FREEPDB1 DIRECTORY=SHARK_BACKUPS DUMP_PATH=C:\Oracle\backups\SHARK
 ```
 
 Replace the connect string and dump path with the intended PDB and server directory.
@@ -82,7 +82,7 @@ Restore is destructive. Before starting:
 Run the restore from the repository root in Windows Command Prompt:
 
 ```cmd
-backend\scripts\restore_shark.cmd DUMPFILE=SHARK_20261217_120000.dmp SCHEMA=SHARK SOURCE_SCHEMA=SHARK USER=SHARK CONNECT=localhost:1521/FREEPDB1 DIRECTORY=SHARK_BACKUPS DUMP_PATH=C:\Oracle\backups\SHARK --confirm
+scripts\restore_shark.cmd DUMPFILE=SHARK_20261217_120000.dmp SCHEMA=SHARK SOURCE_SCHEMA=SHARK USER=SHARK CONNECT=localhost:1521/FREEPDB1 DIRECTORY=SHARK_BACKUPS DUMP_PATH=C:\Oracle\backups\SHARK --confirm
 ```
 
 Replace the values with the tested dump and intended PDB. The script prompts securely for the Oracle password.

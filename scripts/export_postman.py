@@ -5,7 +5,7 @@ from pathlib import Path
 import yaml
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "docs" / "api" / "openapi.yml"
 OUTPUT_PATH = ROOT / "docs" / "api" / "postman_collection.json"
 
