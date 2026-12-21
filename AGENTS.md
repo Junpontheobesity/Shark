@@ -37,7 +37,7 @@ Out of scope for v1:
 - multiple warehouses or locations
 - revenue or profit charts
 - change history on products and users (the stock ledger is the only audit trail)
-- recording sales (undecided, see section 8)
+- recording sales, customers, invoices, or payments (SHARK is not a POS)
 - Docker
 
 ---
@@ -49,8 +49,7 @@ For every implementation request:
 1. Read `AGENTS.md`.
 2. Read the skills explicitly mentioned by the user.
 3. Read clearly needed supporting skills from the installed skills (section 3).
-4. Read the approved SHARK design docs relevant to the task (business rules, database design, backend and frontend architecture, API docs). They live in `docs/`. If the request conflicts with an approved doc, flag it instead of silently deviating.
-   - Before frontend implementation work, read `docs/FRONTEND-IMPLEMENTATION-PLAN.md` and `docs/IMPLEMENTATION-PROGRESS.md`; follow the next checkpoint and its review gate, record a checkpoint as active once its start is approved, and mark it complete only after review and approval.
+4. Read docs/DESIGN.md and docs/api/README.md for approved business rules, Oracle schema, architecture, and API contracts. If a request conflicts with an approved doc, flag it instead of silently deviating.
 5. Inspect relevant code.
 6. Ask a focused question only if the task has meaningful ambiguity.
 7. Create a detailed prompt file in `prompts/`.
@@ -233,14 +232,14 @@ Core tables:
 - purchasing: `purchase_orders`, `purchase_order_items`
 - stock: `stock_documents`, `stock_transactions`, `product_serials`
 
-Column-level details live in the approved database design doc. Do not invent columns or tables.
+Column-level details live in `docs/DESIGN.md`. Do not invent columns or tables.
 
 Rules:
 
 - Products carry a cost price and a selling price.
 - Each model or configuration is its own product. No variants.
 - Serial numbers are tracked only for products with the serial-tracking flag, stored in `product_serials`.
-- Schema changes go through Django models and migrations, and must update the database design doc in the same change. Verify the result in SQL Developer before testing.
+- Schema changes go through Django models and migrations, and must update `docs/DESIGN.md` in the same change. Verify the result in SQL Developer before testing.
 - Do not add, rename, or drop tables or columns without approval.
 
 ---
@@ -270,11 +269,11 @@ These are approved. Do not change them or work around them. If a request conflic
 
 - Purchase orders and stock adjustments are admin-only.
 - Storekeepers are read-only on categories, products, and suppliers.
-- Check the approved functional requirements for who may post a receipt before implementing receiving.
+- Both Admin and Storekeeper may receive stock against open POs and issue stock.
 
 **Sales**
 
-- It is undecided whether SHARK records sales or only stock leaving. Do not build or assume sales recording. Ask first.
+- SHARK is an inventory system, not a POS: no sales records, customers, invoices, payments, or revenue/profit reporting.
 
 ---
 
