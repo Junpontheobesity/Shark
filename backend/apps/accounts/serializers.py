@@ -2,6 +2,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
+from core.mixins import RejectUnknownFieldsMixin
+
 from .models import User
 
 
@@ -57,7 +59,7 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class CreateUserSerializer(serializers.ModelSerializer):
+class CreateUserSerializer(RejectUnknownFieldsMixin, serializers.ModelSerializer):
     password = serializers.CharField(write_only=True)
 
     class Meta:
@@ -77,17 +79,6 @@ class CreateUserSerializer(serializers.ModelSerializer):
             "is_active": {"required": False, "default": True},
         }
 
-    def to_internal_value(self, data):
-        unknown_fields = set(data.keys()) - set(self.fields.keys())
-        if unknown_fields:
-            raise serializers.ValidationError(
-                {
-                    field: ["This field is not allowed."]
-                    for field in sorted(unknown_fields)
-                }
-            )
-        return super().to_internal_value(data)
-
     def validate_username(self, value):
         return value.strip()
 
@@ -106,7 +97,7 @@ class CreateUserSerializer(serializers.ModelSerializer):
         return User.objects.create_user(password=password, **validated_data)
 
 
-class UpdateUserSerializer(serializers.ModelSerializer):
+class UpdateUserSerializer(RejectUnknownFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = User
         fields = (
@@ -115,17 +106,6 @@ class UpdateUserSerializer(serializers.ModelSerializer):
             "role",
             "is_active",
         )
-
-    def to_internal_value(self, data):
-        unknown_fields = set(data.keys()) - set(self.fields.keys())
-        if unknown_fields:
-            raise serializers.ValidationError(
-                {
-                    field: ["This field is not allowed."]
-                    for field in sorted(unknown_fields)
-                }
-            )
-        return super().to_internal_value(data)
 
     def validate(self, attrs):
         if not attrs:

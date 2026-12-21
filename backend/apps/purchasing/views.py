@@ -1,11 +1,11 @@
 from django_filters.rest_framework import DjangoFilterBackend
-from django.http import Http404, HttpResponse
 from django.db.models import Prefetch
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from core.mixins import CatalogImageViewMixin
 from core.permissions import IsActiveUser, IsAdmin
 from apps.catalog.models import Product
 
@@ -21,7 +21,7 @@ from .services import cancel, create_po, mark_ordered, update_po
 
 
 @extend_schema(tags=["suppliers"])
-class SupplierViewSet(viewsets.ModelViewSet):
+class SupplierViewSet(CatalogImageViewMixin, viewsets.ModelViewSet):
     queryset = Supplier.objects.defer("image").order_by("name", "id")
     serializer_class = SupplierSerializer
     permission_classes = (IsActiveUser,)
@@ -98,22 +98,13 @@ class SupplierViewSet(viewsets.ModelViewSet):
     def partial_update(self, request, *args, **kwargs):
         return super().partial_update(request, *args, **kwargs)
 
-    @action(detail=True, methods=["get"], url_path="image", url_name="image")
-    def image(self, request, pk=None):
-        supplier = self.get_object()
-        if not supplier.image or not supplier.image_content_type:
-            raise Http404
-        return HttpResponse(
-            bytes(supplier.image),
-            content_type=supplier.image_content_type,
-        )
-
 
 @extend_schema(tags=["purchase-orders"])
 class PurchaseOrderViewSet(viewsets.ModelViewSet):
     queryset = (
         PurchaseOrder.objects.all()
         .select_related("supplier", "created_by")
+        .defer("supplier__image")
         .prefetch_related(
             Prefetch(
                 "items__product",

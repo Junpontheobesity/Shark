@@ -269,6 +269,7 @@ class StockTransactionListView(generics.ListAPIView):
                 "product",
                 "po_item",
             )
+            .defer("product__image")
             .order_by("-created_at", "-id")
         )
         if "product" in filters:
@@ -312,5 +313,6 @@ class ProductHistoryView(generics.ListAPIView):
         return (
             StockTransaction.objects.filter(product=product)
             .select_related("doc", "product", "po_item")
+            .defer("product__image")
             .order_by("-created_at", "-id")
         )

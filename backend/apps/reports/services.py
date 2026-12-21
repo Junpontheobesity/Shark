@@ -26,6 +26,7 @@ def get_stock_on_hand(category_id=None):
     queryset = (
         Product.objects.filter(is_active=True)
         .select_related("category")
+        .defer("image", "category__image")
         .order_by("sku", "id")
     )
     if category_id is not None:
@@ -74,6 +75,7 @@ def get_low_stock(category_id=None):
         )
         .filter(quantity_on_hand__lte=F("reorder_level"))
         .select_related("category")
+        .defer("image", "category__image")
     )
     if category_id is not None:
         queryset = queryset.filter(category_id=category_id)
@@ -259,9 +261,13 @@ def get_dashboard_low_stock():
         for row in on_order_rows
     }
 
-    products = Product.objects.filter(
-        is_active=True,
-    ).filter(quantity_on_hand__lte=F("reorder_level"))
+    products = (
+        Product.objects.filter(
+            is_active=True,
+        )
+        .filter(quantity_on_hand__lte=F("reorder_level"))
+        .defer("image")
+    )
     result = []
     for product in products:
         shortfall = product.reorder_level - product.quantity_on_hand
@@ -289,8 +295,10 @@ def get_dashboard_open_purchase_orders():
     business_today = timezone.now().astimezone(business_timezone).date()
     result = []
 
-    for po in PurchaseOrder.objects.filter(status__in=open_statuses).select_related(
-        "supplier"
+    for po in (
+        PurchaseOrder.objects.filter(status__in=open_statuses)
+        .select_related("supplier")
+        .defer("supplier__image")
     ):
         item_totals = po.items.aggregate(
             outstanding_quantity=Sum(

@@ -3,6 +3,7 @@ from rest_framework import serializers
 from apps.accounts.models import User
 from apps.catalog.models import Product
 from apps.purchasing.models import PurchaseOrder, PurchaseOrderItem
+from core.mixins import RejectUnknownFieldsMixin
 
 from .models import ProductSerial, StockDocument, StockTransaction
 
@@ -20,20 +21,6 @@ class ProductSerialSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = fields
-
-
-class RejectUnknownFieldsMixin:
-    def to_internal_value(self, data):
-        if hasattr(data, "keys"):
-            unknown_fields = set(data.keys()) - set(self.fields.keys())
-            if unknown_fields:
-                raise serializers.ValidationError(
-                    {
-                        field: ["This field is not allowed."]
-                        for field in sorted(unknown_fields)
-                    }
-                )
-        return super().to_internal_value(data)
 
 
 class ReceiptLineInputSerializer(
