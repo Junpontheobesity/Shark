@@ -962,3 +962,125 @@ class InventoryServiceTests(TransactionTestCase):
                 initial_products[product.id],
             )
         self.assert_stock_invariant(self.product, second_product)
+
+    def test_concurrent_duplicate_serial_across_distinct_requests_raises_duplicate_serial(self):
+        first_tracked = self.create_product("SER-RACE-001")
+        first_tracked.tracks_serial = 1
+        first_tracked.save(update_fields=["tracks_serial", "updated_at"])
+        second_tracked = self.create_product("SER-RACE-002")
+        second_tracked.tracks_serial = 1
+        second_tracked.save(update_fields=["tracks_serial", "updated_at"])
+
+        first_po, first_items = self.create_po(
+            [(first_tracked, 1, 0, Decimal("100.00"))]
+        )
+        second_po, second_items = self.create_po(
+            [(second_tracked, 1, 0, Decimal("100.00"))]
+        )
+        key_one = str(uuid.uuid4())
+        key_two = str(uuid.uuid4())
+        insert_barrier = threading.Barrier(2)
+        original_create_serials = inventory_services._create_serials
+
+        def synchronized_create_serials(*, product, serial_numbers, in_txn):
+            insert_barrier.wait(timeout=10)
+            return original_create_serials(
+                product=product,
+                serial_numbers=serial_numbers,
+                in_txn=in_txn,
+            )
+
+        with patch(
+            "apps.inventory.services._create_serials",
+            side_effect=synchronized_create_serials,
+        ):
+            results = self.run_concurrently(
+                [
+                    lambda: receive_stock(
+                        actor=self.admin,
+                        po=first_po,
+                        request_key=key_one,
+                        lines=[
+                            {
+                                "po_item": first_items[0],
+                                "quantity": 1,
+                                "serials": ["RACE-SERIAL-001"],
+                            }
+                        ],
+                    ),
+                    lambda: receive_stock(
+                        actor=self.admin,
+                        po=second_po,
+                        request_key=key_two,
+                        lines=[
+                            {
+                                "po_item": second_items[0],
+                                "quantity": 1,
+                                "serials": ["race-serial-001"],
+                            }
+                        ],
+                    ),
+                ]
+            )
+
+        documents = [r for r in results if isinstance(r, StockDocument)]
+        duplicates = [r for r in results if isinstance(r, DuplicateSerial)]
+        self.assertEqual(len(documents), 1)
+        self.assertEqual(len(duplicates), 1)
+        self.assertEqual(
+            ProductSerial.objects.filter(serial_number="RACE-SERIAL-001").count(),
+            1,
+        )
+        self.assertEqual(
+            StockDocument.objects.filter(request_key__in=[key_one, key_two]).count(),
+            1,
+        )
+        self.assert_stock_invariant(first_tracked, second_tracked)
+
+    def test_serials_rejected_on_non_serialized_products(self):
+        self.seed_stock(self.product, 3)
+        po, items = self.create_po([(self.product, 2, 0, Decimal("50.00"))])
+
+        with self.assertRaises(ValidationError):
+            receive_stock(
+                actor=self.admin,
+                po=po,
+                request_key=str(uuid.uuid4()),
+                lines=[
+                    {
+                        "po_item": items[0],
+                        "quantity": 1,
+                        "serials": ["UNTRACKED-SN-1"],
+                    }
+                ],
+            )
+
+        with self.assertRaises(ValidationError):
+            issue_stock(
+                actor=self.admin,
+                request_key=str(uuid.uuid4()),
+                reason_code=StockDocument.ReasonCode.SALE,
+                lines=[
+                    {
+                        "product": self.product,
+                        "quantity": 1,
+                        "serials": ["UNTRACKED-SN-1"],
+                    }
+                ],
+            )
+
+        with self.assertRaises(ValidationError):
+            adjust_stock(
+                actor=self.admin,
+                request_key=str(uuid.uuid4()),
+                note="Untracked serial attempt",
+                lines=[
+                    {
+                        "product": self.product,
+                        "counted_quantity": 4,
+                        "serials": ["UNTRACKED-SN-1"],
+                    }
+                ],
+            )
+
+        self.assert_stock_invariant(self.product)

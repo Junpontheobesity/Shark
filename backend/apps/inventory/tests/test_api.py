@@ -534,3 +534,22 @@ class StockApiTests(TestCase):
             )
             self.assertEqual(document_response.status_code, 405)
             self.assertEqual(transaction_response.status_code, 405)
+
+    def test_non_serialized_product_rejects_non_empty_serials_with_400(self):
+        self.authenticate(self.admin)
+        response = self.client.post(
+            "/api/v1/stock/issues/",
+            {
+                "request_key": "stock-api-untracked-serials",
+                "reason_code": StockDocument.ReasonCode.INTERNAL_USE,
+                "lines": [
+                    {
+                        "product": self.product.id,
+                        "quantity": 1,
+                        "serials": ["SN-NOT-ALLOWED"],
+                    }
+                ],
+            },
+            format="json",
+        )
+        self.assert_error(response, 400, "validation_error")

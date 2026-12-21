@@ -143,6 +143,33 @@ def _normalize_serial_numbers(serials, expected_count):
     return normalized
 
 
+def _reject_serials_on_untracked(serials):
+    if serials is None:
+        return
+    if not isinstance(serials, (list, tuple)) or len(serials) > 0:
+        raise ValidationError(
+            {
+                "serials": [
+                    "Serial numbers are not allowed for non-serialized products."
+                ]
+            }
+        )
+
+
+def _create_serials(*, product: Product, serial_numbers: list[str], in_txn: StockTransaction):
+    for serial_number in serial_numbers:
+        try:
+            with transaction.atomic():
+                ProductSerial.objects.create(
+                    product=product,
+                    serial_number=serial_number,
+                    status=ProductSerial.Status.IN_STOCK,
+                    in_txn=in_txn,
+                )
+        except IntegrityError as exc:
+            raise DuplicateSerial() from exc
+
+
 def _lock_serials(product_id, serial_numbers):
     serials = list(
         ProductSerial.objects.select_for_update()
@@ -306,7 +333,7 @@ def verify_stock_cache(*, repair: bool = False) -> list[dict]:
             Product.objects.select_for_update()
             .filter(id__in=mismatch_ids)
             .order_by("id")
-            .only("id", "sku", "quantity_on_hand")
+            .only("id", "sku", "quantity_on_hand", "tracks_serial")
         )
         for product in products:
             ledger_quantity = (
@@ -395,6 +422,7 @@ def issue_stock(
                 payload_hash=payload_hash,
             )
 
+        prepared_lines = []
         for product_id, quantity, serial_numbers in normalized_lines:
             product = products[product_id]
             if product.quantity_on_hand < quantity:
@@ -405,12 +433,16 @@ def issue_stock(
                         "requested": quantity,
                     }
                 )
+            serial_entries = None
             if product.tracks_serial:
                 normalized_serials = _normalize_serial_numbers(
                     serial_numbers,
                     quantity,
                 )
-                _lock_serials(product_id, normalized_serials)
+                serial_entries = _lock_serials(product_id, normalized_serials)
+            else:
+                _reject_serials_on_untracked(serial_numbers)
+            prepared_lines.append((product, quantity, serial_entries))
 
         document = StockDocument.objects.create(
             doc_type=StockDocument.DocumentType.ISSUE,
@@ -419,8 +451,7 @@ def issue_stock(
             payload_hash=payload_hash,
             created_by=actor,
         )
-        for product_id, quantity, serial_numbers in normalized_lines:
-            product = products[product_id]
+        for product, quantity, serial_entries in prepared_lines:
             balance_after = product.quantity_on_hand - quantity
             txn = StockTransaction.objects.create(
                 doc=document,
@@ -429,12 +460,7 @@ def issue_stock(
                 balance_after=balance_after,
                 unit_cost=product.unit_cost,
             )
-            if product.tracks_serial:
-                normalized_serials = _normalize_serial_numbers(
-                    serial_numbers,
-                    quantity,
-                )
-                serial_entries = _lock_serials(product_id, normalized_serials)
+            if serial_entries is not None:
                 for serial in serial_entries:
                     serial.status = ProductSerial.Status.OUT
                     serial.out_txn = txn
@@ -525,6 +551,8 @@ def receive_stock(
                 requested_action="receive",
             )
 
+        prepared_lines = []
+        all_receipt_serials = []
         for item_id, quantity, serial_numbers in normalized_lines:
             item = item_map[item_id]
             outstanding = item.quantity_ordered - item.quantity_received
@@ -537,24 +565,21 @@ def receive_stock(
                     }
                 )
             product = products[item.product_id]
+            normalized_serials = None
             if product.tracks_serial:
                 normalized_serials = _normalize_serial_numbers(
                     serial_numbers,
                     quantity,
                 )
+                all_receipt_serials.extend(normalized_serials)
                 if ProductSerial.objects.filter(
                     serial_number__in=normalized_serials
                 ).exists():
                     raise DuplicateSerial()
+            else:
+                _reject_serials_on_untracked(serial_numbers)
+            prepared_lines.append((item, product, quantity, normalized_serials))
 
-        all_receipt_serials = []
-        for item_id, quantity, serial_numbers in normalized_lines:
-            item = item_map[item_id]
-            product = products[item.product_id]
-            if product.tracks_serial:
-                all_receipt_serials.extend(
-                    _normalize_serial_numbers(serial_numbers, quantity)
-                )
         if len(all_receipt_serials) != len(set(all_receipt_serials)):
             raise DuplicateSerial()
 
@@ -565,9 +590,7 @@ def receive_stock(
             payload_hash=payload_hash,
             created_by=actor,
         )
-        for item_id, quantity, serial_numbers in normalized_lines:
-            item = item_map[item_id]
-            product = products[item.product_id]
+        for item, product, quantity, normalized_serials in prepared_lines:
             balance_after = product.quantity_on_hand + quantity
             txn = StockTransaction.objects.create(
                 doc=document,
@@ -577,18 +600,12 @@ def receive_stock(
                 unit_cost=item.unit_cost,
                 po_item=item,
             )
-            if product.tracks_serial:
-                normalized_serials = _normalize_serial_numbers(
-                    serial_numbers,
-                    quantity,
+            if normalized_serials is not None:
+                _create_serials(
+                    product=product,
+                    serial_numbers=normalized_serials,
+                    in_txn=txn,
                 )
-                for serial_number in normalized_serials:
-                    ProductSerial.objects.create(
-                        product=product,
-                        serial_number=serial_number,
-                        status=ProductSerial.Status.IN_STOCK,
-                        in_txn=txn,
-                    )
             product.quantity_on_hand = balance_after
             product.unit_cost = item.unit_cost
             product.save(
@@ -678,6 +695,8 @@ def adjust_stock(
                     serial_number__in=normalized_serials
                 ).exists():
                     raise DuplicateSerial()
+            else:
+                _reject_serials_on_untracked(serial_numbers)
             changes.append((
                 product,
                 counted_quantity,
@@ -723,13 +742,11 @@ def adjust_stock(
                     serial.out_txn = txn
                     serial.save(update_fields=["status", "out_txn", "updated_at"])
             elif product.tracks_serial:
-                for serial_number in normalized_serials:
-                    ProductSerial.objects.create(
-                        product=product,
-                        serial_number=serial_number,
-                        status=ProductSerial.Status.IN_STOCK,
-                        in_txn=txn,
-                    )
+                _create_serials(
+                    product=product,
+                    serial_numbers=normalized_serials,
+                    in_txn=txn,
+                )
             product.quantity_on_hand = counted_quantity
             product.save(update_fields=["quantity_on_hand", "updated_at"])
         return document
