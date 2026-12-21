@@ -36,7 +36,7 @@ if not exist "%DUMP_PATH%" (
   exit /b 2
 )
 
-for /f "usebackq delims=" %%T in (`powershell -NoProfile -Command "Get-Date -AsUTC -Format 'yyyyMMdd_HHmmss'"`) do set "STAMP=%%T"
+for /f "usebackq delims=" %%T in (`powershell -NoProfile -Command "[DateTime]::UtcNow.ToString('yyyyMMdd_HHmmss')"`) do set "STAMP=%%T"
 if "%STAMP%"=="" (
   echo [ERROR] Could not generate a UTC timestamp.
   exit /b 2
@@ -70,12 +70,12 @@ if not exist "%DUMP_PATH%\%DUMP_NAME%" (
 )
 
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$keep = [int]'%KEEP%'; $pattern = Join-Path '%DUMP_PATH%' 'SHARK_*.dmp'; $dumps = Get-ChildItem -Path $pattern -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending; foreach ($dump in @($dumps | Select-Object -Skip $keep)) { $log = [System.IO.Path]::ChangeExtension($dump.FullName, '.log'); Remove-Item -LiteralPath $dump.FullName -Force; if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -Force } }"
+  "$keep = [int]'%KEEP%'; $pattern = Join-Path '%DUMP_PATH%' 'SHARK_*.dmp'; $dumps = @(Get-ChildItem -Path $pattern -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending); foreach ($dump in @($dumps | Select-Object -Skip $keep)) { $log = [System.IO.Path]::ChangeExtension($dump.FullName, '.log'); Remove-Item -LiteralPath $dump.FullName -Force; if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -Force } }"
 
 echo [BACKUP] Completed successfully.
 echo [BACKUP] Retention target: newest %KEEP% dump sets.
 
 powershell -NoProfile -Command ^
-  "$dumps = Get-ChildItem -Path (Join-Path '%DUMP_PATH%' 'SHARK_*.dmp') -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending; Write-Output ('[BACKUP] Retained dump count: ' + $dumps.Count); $dumps | ForEach-Object { Write-Output ('[BACKUP] ' + $_.Name) }"
+  "$dumps = @(Get-ChildItem -Path (Join-Path '%DUMP_PATH%' 'SHARK_*.dmp') -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending); Write-Output ('[BACKUP] Retained dump count: ' + $dumps.Count); $dumps | ForEach-Object { Write-Output ('[BACKUP] ' + $_.Name) }"
 
 exit /b 0
