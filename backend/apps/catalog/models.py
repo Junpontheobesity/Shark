@@ -73,6 +73,7 @@ class Product(models.Model):
         ]
         indexes = [
             models.Index(fields=["name"], name="catalog_product_name_idx"),
+            models.Index(fields=["is_active"], name="catalog_product_active_idx"),
         ]
 
     def save(self, *args, **kwargs):

@@ -203,6 +203,16 @@ class PurchasingModelTests(TestCase):
         with self.assertRaises(ProtectedError):
             self.supplier.delete()
 
+    def test_expected_date_before_order_date_rejected(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                PurchaseOrder.objects.create(
+                    supplier=self.supplier,
+                    created_by=self.admin,
+                    order_date="2026-12-20",
+                    expected_date="2026-12-19",
+                )
+
 
 class ConcurrentPurchaseOrderNumberTests(TransactionTestCase):
     reset_sequences = True

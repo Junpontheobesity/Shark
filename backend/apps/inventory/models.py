@@ -35,6 +35,7 @@ class StockDocument(models.Model):
     )
     note = models.CharField(max_length=500, blank=True, null=True)
     request_key = models.CharField(max_length=64, unique=True)
+    payload_hash = models.CharField(max_length=64, blank=True, null=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -74,9 +75,19 @@ class StockDocument(models.Model):
                 | models.Q(reason_code__isnull=True),
                 name="inv_doc_reason_valid",
             ),
+            models.CheckConstraint(
+                condition=models.Q(doc_type="RECEIPT") | models.Q(po__isnull=True),
+                name="inv_doc_non_receipt_no_po",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(doc_type="ISSUE")
+                | models.Q(reason_code__isnull=True),
+                name="inv_doc_non_issue_no_reason",
+            ),
         ]
         indexes = [
             models.Index(fields=["doc_type", "created_at"], name="inv_doc_type_created"),
+            models.Index(fields=["created_at"], name="inv_doc_created_idx"),
         ]
 
     def save(self, *args, **kwargs):

@@ -80,9 +80,21 @@ class PurchaseOrder(models.Model):
                 ),
                 name="purch_po_status_valid",
             ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(order_date__isnull=True)
+                    | models.Q(expected_date__isnull=True)
+                    | models.Q(expected_date__gte=models.F("order_date"))
+                ),
+                name="purch_po_expected_gte_order",
+            ),
         ]
         indexes = [
             models.Index(fields=["status"], name="purch_po_status_idx"),
+            models.Index(
+                fields=["status", "expected_date"],
+                name="purch_po_status_exp_idx",
+            ),
         ]
 
     def save(self, *args, **kwargs):

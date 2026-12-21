@@ -66,3 +66,14 @@ class UserDatabaseTests(TestCase):
                     password="strong-password",
                     role="INVALID_ROLE",
                 )
+
+    def test_user_populates_created_and_updated_timestamps(self):
+        user = User.objects.create_user(
+            username="timestamp-user",
+            full_name="Timestamp User",
+            password="strong-password",
+            role=User.Role.STOREKEEPER,
+        )
+
+        self.assertIsNotNone(user.created_at)
+        self.assertIsNotNone(user.updated_at)

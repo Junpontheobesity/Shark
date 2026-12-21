@@ -131,6 +131,34 @@ class InventoryModelTests(TestCase):
                     reason_code="UNKNOWN",
                 )
 
+    def test_non_receipt_cannot_have_purchase_order(self):
+        for doc_type, extra in (
+            ("ISSUE", {"reason_code": "SALE"}),
+            ("ADJUSTMENT", {"note": "Count fix"}),
+        ):
+            with self.subTest(doc_type=doc_type):
+                with self.assertRaises(IntegrityError):
+                    with transaction.atomic():
+                        self.create_document(
+                            doc_type=doc_type,
+                            po=self.purchase_order,
+                            **extra,
+                        )
+
+    def test_non_issue_cannot_have_reason_code(self):
+        for doc_type, extra in (
+            ("RECEIPT", {"po": self.purchase_order}),
+            ("ADJUSTMENT", {"po": None, "note": "Count fix"}),
+        ):
+            with self.subTest(doc_type=doc_type):
+                with self.assertRaises(IntegrityError):
+                    with transaction.atomic():
+                        self.create_document(
+                            doc_type=doc_type,
+                            reason_code="SALE",
+                            **extra,
+                        )
+
     def test_quantity_change_zero_rejected(self):
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
