@@ -44,12 +44,13 @@
   - Restored `:root { font-size: 100%; }`, added `--color-surface-muted` token, and set `index.html` title to `SHARK — Inventory Management`.
   - Configured `QueryClient` defaults (`src/lib/queryClient.ts`: `staleTime: 30s`, `gcTime: 5m`, no 4xx retries, no focus refetch), centralized `src/lib/queryKeys.ts` and `src/lib/formatters.ts`, and moved `src/types/*` into feature `types.ts` + `lib/apiClient.ts`.
   - Moved shared components into `src/components/shared/`, added `Spinner`, `Skeleton`, `PageHeader`, `StatCard`, inlined `CleanMinimalSignIn` into `LoginPage`, deleted `xevrion-loader-set` and `clean-minimal-sign-in`, replaced `motion` with CSS transitions in `AppLayout`/`DesktopSidebar`, removed `lib/animationTiming.ts`, and uninstalled `motion`.
-- [ ] **Phase 4 — App Shell, Router & Dashboard** *(NEXT)*
-  - Split 775L `AppLayout.tsx` into `AppLayout`, `Sidebar` (CSS transitions, rail + tablet drawer), `TopBar` (single user menu, remove duplicate sidebar menu & always-on notification polling).
-  - Group nav cleanly (`Overview`, `Inventory`, `Operations`, `Insights`, `Admin`; move `Issue Stock` under `Operations`).
-  - Add `*` 404 route and redirect authenticated users away from `/login`.
-  - Streamline `DashboardPage`: 4 KPIs + 2 charts (cut redundant `LowStockGapChart` & `OpenPurchaseOrderCommitmentChart`) + 2 tables + Recent Activity; wire `7/30/90d` period switcher to both summary and movement; clear chart Fast Refresh lint warnings.
-- [ ] **Phase 5 — Catalog (Products, Categories, Suppliers)**
+- [x] **Phase 4 — App Shell, Router & Dashboard** (`7b800e2..9cfe678`)
+  - Reorganized sidebar groups into `Overview`, `Inventory`, `Operations` (including `Purchase orders`, `Issue stock`, `Adjust stock`, `Stock history`), `Insights`, and `Admin` (`navigationConfig.ts`).
+  - Split 807L `AppLayout.tsx` into `AppLayout.tsx` (131L), `Sidebar.tsx` (collapsible desktop rail `lg:flex` at `5rem`/`14rem` + tablet/mobile drawer below `1024px`, truncated labels), and `TopBar.tsx` (single user menu, removed duplicate sidebar menu and always-on notification polling, design-token search/focus states, `min-w-0` / `overflow-x-clip` shell guards).
+  - Added `GuestRoute` redirecting authenticated users away from `/login` to `/dashboard` and catch-all `*` `NotFoundPage`.
+  - Extracted chart helper modules (`stockMovementChartUtils.ts`, `inventoryValueChartUtils.ts`) clearing all dashboard Fast Refresh lint warnings (down to 2 pre-existing warnings in `PurchaseOrderReceiveForm.tsx`).
+  - Streamlined and split `DashboardPage.tsx` (195L) into `DashboardQuickActions`, `DashboardAttentionBanner`, and `DashboardKpiRow`; removed redundant `LowStockGapChart`, `OpenPurchaseOrderCommitmentChart`, and `KpiCard`; used `PageHeader` and `StatCard`; wired period switcher (`7/30/90 days`) to both `useDashboardSummary` and `useDashboardMovement`; kept out-of-stock sorted first with non-wrapping `Out`/`Low` badges; wrapped tables in `DashboardWidget` with `min-w-0 overflow-x-auto`.
+- [ ] **Phase 5 — Catalog (Products, Categories, Suppliers)** *(NEXT)*
   - Fix broken URL-synced pagination on `CategoriesPage` and `SuppliersPage`.
   - Standardize on `PageHeader`, `FilterBar`, `DataTable`, `has_image` thumbnails.
   - Add paginated Serials tab (`IN_STOCK`/`OUT` filter) to `ProductDetailPage` for tracked products.
@@ -83,4 +84,4 @@
 
 ## 7. Known Notes
 - Legacy pre-2b `StockDocument` rows have `payload_hash = NULL`; `_verify_idempotent_match` enforces `doc_type` on legacy rows and `doc_type + payload_hash` on all new rows.
-- Frontend `oxlint` currently has 14 pre-existing warnings (13 `only-export-components` in dashboard charts + receive form, 1 `form.watch()` in `PurchaseOrderReceiveForm`); cleared in Phases 4 and 6.
+- Frontend `oxlint` currently has 2 pre-existing warnings (1 `only-export-components` and 1 `form.watch()` in `PurchaseOrderReceiveForm.tsx`); cleared in Phase 6.
