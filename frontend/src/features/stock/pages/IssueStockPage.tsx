@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { PageHeader } from '@/components/shared/PageHeader'
 import { Spinner } from '@/components/shared/Spinner'
 import { Button } from '@/components/ui/button'
 import { useProductSearch } from '@/features/products/hooks'
@@ -146,14 +147,10 @@ export function IssueStockPage() {
 
   return (
     <section className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-          Issue stock
-        </h1>
-        <p className="mt-0.5 text-sm text-secondary">
-          Record outbound stock leaving the warehouse with a mandatory reason
-        </p>
-      </div>
+      <PageHeader
+        title="Issue stock"
+        description="Record outbound stock leaving the warehouse with a mandatory reason"
+      />
 
       <form
         aria-label="Issue stock form"
@@ -268,7 +265,7 @@ export function IssueStockPage() {
             disabled={pending}
             aria-busy={pending || undefined}
             aria-label={pending ? 'Issuing stock...' : 'Issue stock'}
-            className="h-10 w-36 rounded-md bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
+            className="inline-flex h-10 min-w-36 items-center justify-center whitespace-nowrap rounded-md bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
           >
             {pending ? (
               <span className="inline-flex items-center justify-center gap-2" role="status" aria-label="Issuing stock...">

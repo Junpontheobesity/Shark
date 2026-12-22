@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { PageHeader } from '@/components/shared/PageHeader'
 import { Spinner } from '@/components/shared/Spinner'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -152,20 +153,16 @@ export function AdjustStockPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            Adjust stock
-          </h1>
-          <p className="mt-0.5 text-sm text-secondary">
-            Admin-only correction workflow using physical counted quantities
-          </p>
-        </div>
-        <div className="inline-flex items-center gap-1.5 rounded-md border border-po-ordered-border bg-po-ordered-bg px-2.5 py-1 text-xs font-medium text-po-ordered">
-          <Lock aria-hidden="true" className="size-3.5" />
-          Appends signed ledger entries
-        </div>
-      </div>
+      <PageHeader
+        title="Adjust stock"
+        description="Admin-only correction workflow using physical counted quantities"
+        actions={
+          <div className="inline-flex items-center gap-1.5 rounded-md border border-po-ordered-border bg-po-ordered-bg px-2.5 py-1 text-xs font-medium text-po-ordered">
+            <Lock aria-hidden="true" className="size-3.5" />
+            Appends signed ledger entries
+          </div>
+        }
+      />
 
       <div className="rounded-lg border border-border bg-surface-subtle px-3.5 py-2.5 text-xs text-secondary">
         Past ledger rows are immutable and cannot be edited or reversed. Posting an
@@ -289,7 +286,7 @@ export function AdjustStockPage() {
             disabled={pending}
             aria-busy={pending || undefined}
             aria-label={pending ? 'Posting adjustment...' : 'Post adjustment'}
-            className="h-10 w-44 rounded-md bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
+            className="inline-flex h-10 min-w-44 items-center justify-center whitespace-nowrap rounded-md bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
           >
             {pending ? (
               <span

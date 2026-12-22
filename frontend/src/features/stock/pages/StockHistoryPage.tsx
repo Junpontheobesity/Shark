@@ -1,8 +1,11 @@
 import { useState } from 'react'
-import { Lock } from 'lucide-react'
+import { Lock, X } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
+import { PageHeader } from '@/components/shared/PageHeader'
+import { ProductPicker } from '@/components/shared/ProductPicker'
 import { StatusBadge } from '@/components/shared/StatusBadge'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -13,7 +16,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useAuth } from '@/features/auth/useAuth'
-import { useProducts } from '@/features/products/hooks'
+import { useProduct, useProductSearch } from '@/features/products/hooks'
+import type { Product } from '@/features/products/types'
 import {
   useStockDocuments,
   useStockTransactions,
@@ -34,6 +38,9 @@ export function StockHistoryPage() {
   const { role } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const [tab, setTab] = useState<'ledger' | 'documents'>('ledger')
+  const [productSearch, setProductSearch] = useState('')
+  const [selectedProductOverride, setSelectedProductOverride] =
+    useState<Product | null>(null)
   const pageSize = 20
   const page = positivePage(searchParams.get('page'))
   const productValue = searchParams.get('product')
@@ -69,8 +76,16 @@ export function StockHistoryPage() {
     },
     { enabled: tab === 'documents' },
   )
-  const products = useProducts({ page_size: 100 })
-  const productOptions = products.data?.results ?? []
+  const productResults = useProductSearch(productSearch)
+  const productDetail = useProduct(productId ?? 0)
+  const productOptions = productResults.data?.results ?? []
+  const selectedProduct: Product | null = productId
+    ? (selectedProductOverride?.id === productId
+        ? selectedProductOverride
+        : (productDetail.data ??
+          productOptions.find((product) => product.id === productId) ??
+          null))
+    : null
 
   function setFilter(key: 'product' | 'type' | 'date_from' | 'date_to', value: string) {
     setSearchParams(
@@ -221,63 +236,73 @@ export function StockHistoryPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-              Stock history
-            </h1>
-            <span className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-subtle px-2 py-0.5 text-[0.6875rem] font-medium text-muted">
+      <PageHeader
+        title="Stock history"
+        description="Read-only audit trail of every stock receipt, issue, and adjustment"
+        actions={
+          <>
+            <span className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-subtle px-2 py-1 text-[0.6875rem] font-medium text-muted">
               <Lock aria-hidden="true" className="size-3" />
               Immutable ledger
             </span>
-          </div>
-          <p className="mt-0.5 text-sm text-secondary">
-            Read-only audit trail of every stock receipt, issue, and adjustment
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to="/stock/issue"
-            className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            Issue stock
-          </Link>
-          {role === 'admin' && (
             <Link
-              to="/stock/adjust"
-              className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              to="/stock/issue"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              Adjust stock
+              Issue stock
             </Link>
-          )}
-        </div>
-      </div>
+            {role === 'admin' && (
+              <Link
+                to="/stock/adjust"
+                className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                Adjust stock
+              </Link>
+            )}
+          </>
+        }
+      />
 
       <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:flex-wrap sm:items-end">
-        <div className="min-w-44">
+        <div className="min-w-56">
           <Label htmlFor="history-product" className="text-xs font-medium text-secondary">
             Product
           </Label>
-          <Select
-            value={productId ? String(productId) : ''}
-            onValueChange={(value) => setFilter('product', value)}
-          >
-            <SelectTrigger
-              id="history-product"
-              aria-label="Product"
-              className="mt-1"
-            >
-              <SelectValue placeholder="All products" />
-            </SelectTrigger>
-            <SelectContent>
-              {productOptions.map((product) => (
-                <SelectItem key={product.id} value={String(product.id)}>
-                  {product.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="mt-1 flex items-center gap-1.5">
+            <div className="min-w-0 flex-1">
+              <ProductPicker
+                id="history-product"
+                ariaLabel="Product"
+                placeholder="All products"
+                products={productOptions}
+                value={selectedProduct}
+                search={productSearch}
+                onSearchChange={setProductSearch}
+                onValueChange={(product) => {
+                  setSelectedProductOverride(product)
+                  setFilter('product', String(product.id))
+                }}
+                isLoading={productResults.isLoading}
+                error={productResults.error}
+              />
+            </div>
+            {productId !== undefined && (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Clear product filter"
+                onClick={() => {
+                  setSelectedProductOverride(null)
+                  setProductSearch('')
+                  setFilter('product', '')
+                }}
+                className="size-10 shrink-0"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </Button>
+            )}
+          </div>
         </div>
         <div className="min-w-40">
           <Label htmlFor="history-type" className="text-xs font-medium text-secondary">

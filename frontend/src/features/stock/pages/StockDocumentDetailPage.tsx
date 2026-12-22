@@ -1,6 +1,7 @@
-import { ArrowLeft, Lock } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { Lock } from 'lucide-react'
+import { useParams } from 'react-router-dom'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
+import { PageHeader } from '@/components/shared/PageHeader'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { useStockDocument } from '../hooks'
 import type { StockTransaction } from '../types'
@@ -96,25 +97,20 @@ export function StockDocumentDetailPage() {
 
   return (
     <section className="space-y-4">
-      <Link
-        to="/stock/history"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary underline-offset-4 hover:text-foreground hover:underline"
-      >
-        <ArrowLeft aria-hidden="true" className="size-3.5" />
-        Back to stock history
-      </Link>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="font-mono text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            {document.data.doc_number}
-          </h1>
-          <StatusBadge status={document.data.doc_type} />
-        </div>
-        <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-2.5 py-1 text-xs font-medium text-muted">
-          <Lock aria-hidden="true" className="size-3.5" />
-          Immutable record
-        </span>
-      </div>
+      <PageHeader
+        title={document.data.doc_number}
+        backTo="/stock/history"
+        backLabel="Back to stock history"
+        actions={
+          <>
+            <StatusBadge status={document.data.doc_type} />
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-2.5 py-1 text-xs font-medium text-muted">
+              <Lock aria-hidden="true" className="size-3.5" />
+              Immutable record
+            </span>
+          </>
+        }
+      />
 
       <dl className="grid gap-x-6 gap-y-4 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-3">
         {[

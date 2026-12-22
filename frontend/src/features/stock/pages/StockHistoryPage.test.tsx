@@ -87,15 +87,39 @@ const mocks = vi.hoisted(() => {
     stockTransactions: createStockTransactions(),
     stockDocuments: createStockDocuments(),
     products: {
+      isLoading: false,
+      error: null as Error | null,
       data: {
-        results: [{ id: 12, name: 'Bluetooth Speaker' }],
+        results: [
+          {
+            id: 12,
+            sku: 'AUD-SPK-012',
+            name: 'Bluetooth Speaker',
+            unit_cost: '25.00',
+            quantity_on_hand: 3,
+            is_active: true,
+            tracks_serial: 0,
+          },
+        ],
+      },
+    },
+    productDetail: {
+      data: {
+        id: 12,
+        sku: 'AUD-SPK-012',
+        name: 'Bluetooth Speaker',
+        unit_cost: '25.00',
+        quantity_on_hand: 3,
+        is_active: true,
+        tracks_serial: 0,
       },
     },
     createStockTransactions,
     createStockDocuments,
     useStockTransactions: vi.fn(),
     useStockDocuments: vi.fn(),
-    useProducts: vi.fn(),
+    useProductSearch: vi.fn(),
+    useProduct: vi.fn(),
   }
 })
 
@@ -109,12 +133,20 @@ vi.mock('@/features/stock/hooks', () => ({
 }))
 
 vi.mock('@/features/products/hooks', () => ({
-  useProducts: mocks.useProducts,
+  useProductSearch: mocks.useProductSearch,
+  useProduct: mocks.useProduct,
 }))
 
 import { StockHistoryPage } from './StockHistoryPage'
 
 beforeAll(() => {
+  if (!globalThis.ResizeObserver) {
+    globalThis.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver
+  }
   if (!Element.prototype.scrollIntoView) {
     Object.defineProperty(Element.prototype, 'scrollIntoView', {
       value: vi.fn(),
@@ -158,7 +190,8 @@ describe('StockHistoryPage', () => {
 
     mocks.useStockTransactions.mockReturnValue(mocks.stockTransactions)
     mocks.useStockDocuments.mockReturnValue(mocks.stockDocuments)
-    mocks.useProducts.mockReturnValue(mocks.products)
+    mocks.useProductSearch.mockReturnValue(mocks.products)
+    mocks.useProduct.mockReturnValue(mocks.productDetail)
   })
 
   it('renders the required ledger and document columns, signed quantities, names, and links', async () => {
@@ -219,7 +252,7 @@ describe('StockHistoryPage', () => {
     const productControl = screen.getByRole('combobox', {
       name: 'Product',
     })
-    const filterBar = productControl.parentElement?.parentElement
+    const filterBar = productControl.closest('div.flex-col')
 
     expect(filterBar).toHaveClass('gap-3', 'sm:items-end')
     expect(filterBar).not.toHaveClass('gap-2')
@@ -374,6 +407,27 @@ describe('StockHistoryPage', () => {
       },
       { enabled: false },
     )
+  })
+
+  it('selects and clears a product filter via ProductPicker', async () => {
+    const user = userEvent.setup()
+    renderHistoryPage('/stock/history?page=2&keep=unchanged')
+
+    await user.click(screen.getByRole('combobox', { name: 'Product' }))
+    await user.click(await screen.findByRole('option', { name: /AUD-SPK-012.*Bluetooth Speaker/ }))
+
+    await waitFor(() => {
+      expect(getLocationParams().get('product')).toBe('12')
+      expect(getLocationParams().has('page')).toBe(false)
+      expect(getLocationParams().get('keep')).toBe('unchanged')
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Clear product filter' }))
+
+    await waitFor(() => {
+      expect(getLocationParams().has('product')).toBe(false)
+      expect(getLocationParams().get('keep')).toBe('unchanged')
+    })
   })
 
   it.each(['ledger', 'documents'] as const)(
