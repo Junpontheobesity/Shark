@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { Button } from '@/components/ui/button'
@@ -7,12 +8,31 @@ import type { Category } from '../types'
 import { useCategories } from '../hooks'
 import { CategoryDialog } from '../components/CategoryDialog'
 
+function parsePositivePage(value: string | null): number {
+  const page = Number(value ?? '1')
+  return Number.isInteger(page) && page > 0 ? page : 1
+}
+
 export function CategoriesPage() {
   const { role } = useAuth()
-  const categories = useCategories({ page_size: 20 })
+  const [searchParams, setSearchParams] = useSearchParams()
+  const page = parsePositivePage(searchParams.get('page'))
+  const pageSize = 20
+  const categories = useCategories({ page, page_size: pageSize })
   const [dialogOpen, setDialogOpen] = useState(false)
   const [selectedCategory, setSelectedCategory] =
     useState<Category | null>(null)
+
+  function changePage(nextPage: number) {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.set('page', String(nextPage))
+        return next
+      },
+      { replace: true },
+    )
+  }
 
   function openCreate() {
     setSelectedCategory(null)
@@ -83,11 +103,11 @@ export function CategoriesPage() {
         columns={columns}
         rows={categories.data?.results ?? []}
         getRowId={(category) => category.id}
-        page={1}
-        pageSize={20}
+        page={page}
+        pageSize={pageSize}
         total={categories.data?.count ?? 0}
         sort={null}
-        onPageChange={() => undefined}
+        onPageChange={changePage}
         onSortChange={() => undefined}
         isLoading={categories.isLoading}
         onRetry={() => void categories.refetch()}

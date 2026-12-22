@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -23,6 +23,10 @@ const mocks = vi.hoisted(() => ({
       ],
     },
   },
+  categoryQueryParams: [] as Array<{
+    page: number
+    page_size: number
+  }>,
   createMutate: vi.fn(),
   updateMutate: vi.fn(),
 }))
@@ -32,7 +36,10 @@ vi.mock('@/features/auth/useAuth', () => ({
 }))
 
 vi.mock('@/features/categories/hooks', () => ({
-  useCategories: () => mocks.categories,
+  useCategories: (params: { page: number; page_size: number }) => {
+    mocks.categoryQueryParams.push(params)
+    return mocks.categories
+  },
   useCreateCategory: () => ({
     mutateAsync: mocks.createMutate,
     isPending: false,
@@ -45,9 +52,16 @@ vi.mock('@/features/categories/hooks', () => ({
 
 import { CategoriesPage } from './CategoriesPage'
 
+function LocationOutput() {
+  const location = useLocation()
+  return <output data-testid="location-search">{location.search}</output>
+}
+
 describe('CategoriesPage', () => {
   beforeEach(() => {
     mocks.role = 'admin'
+    mocks.categories.data.count = 1
+    mocks.categoryQueryParams.length = 0
   })
 
   it('shows an admin-only add action and category rows', () => {
@@ -118,5 +132,61 @@ describe('CategoriesPage', () => {
       screen.getByRole('heading', { name: 'Edit category' }),
     ).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toHaveValue('Audio')
+  })
+
+  it.each([
+    ['/categories?page=2', 2],
+    ['/categories?page=0', 1],
+    ['/categories?page=abc', 1],
+    ['/categories', 1],
+  ] as const)(
+    'reads page query param from %s safely',
+    (initialEntry, expectedPage) => {
+      render(
+        <MemoryRouter initialEntries={[initialEntry]}>
+          <CategoriesPage />
+        </MemoryRouter>,
+      )
+
+      expect(
+        mocks.categoryQueryParams[mocks.categoryQueryParams.length - 1],
+      ).toEqual({
+        page: expectedPage,
+        page_size: 20,
+      })
+    },
+  )
+
+  it('syncs pagination controls with the URL so records past page 1 are reachable', async () => {
+    mocks.categories.data.count = 25
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/categories']}>
+        <CategoriesPage />
+        <LocationOutput />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next page' }))
+
+    expect(screen.getByTestId('location-search')).toHaveTextContent('?page=2')
+    expect(
+      mocks.categoryQueryParams[mocks.categoryQueryParams.length - 1],
+    ).toEqual({
+      page: 2,
+      page_size: 20,
+    })
+    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Previous page' }))
+
+    expect(screen.getByTestId('location-search')).toHaveTextContent('?page=1')
+    expect(
+      mocks.categoryQueryParams[mocks.categoryQueryParams.length - 1],
+    ).toEqual({
+      page: 1,
+      page_size: 20,
+    })
   })
 })

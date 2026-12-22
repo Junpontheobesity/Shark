@@ -15,16 +15,38 @@ const statusFilters: Array<{ value: string; label: string }> = [
   { value: 'false', label: 'Inactive' },
 ]
 
+function parsePositivePage(value: string | null): number {
+  const page = Number(value ?? '1')
+  return Number.isInteger(page) && page > 0 ? page : 1
+}
+
 export function SuppliersPage() {
   const { role } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const status = searchParams.get('is_active') ?? ''
   const isActive =
     status === 'true' ? true : status === 'false' ? false : undefined
-  const suppliers = useSuppliers({ is_active: isActive, page_size: 20 })
+  const page = parsePositivePage(searchParams.get('page'))
+  const pageSize = 20
+  const suppliers = useSuppliers({
+    is_active: isActive,
+    page,
+    page_size: pageSize,
+  })
   const [dialogOpen, setDialogOpen] = useState(false)
   const [selectedSupplier, setSelectedSupplier] =
     useState<Supplier | null>(null)
+
+  function changePage(nextPage: number) {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.set('page', String(nextPage))
+        return next
+      },
+      { replace: true },
+    )
+  }
 
   function openCreate() {
     setSelectedSupplier(null)
@@ -42,6 +64,7 @@ export function SuppliersPage() {
         const next = new URLSearchParams(current)
         if (value) next.set('is_active', value)
         else next.delete('is_active')
+        next.delete('page')
         return next
       },
       { replace: true },
@@ -156,11 +179,11 @@ export function SuppliersPage() {
         columns={columns}
         rows={suppliers.data?.results ?? []}
         getRowId={(supplier) => supplier.id}
-        page={1}
-        pageSize={20}
+        page={page}
+        pageSize={pageSize}
         total={suppliers.data?.count ?? 0}
         sort={null}
-        onPageChange={() => undefined}
+        onPageChange={changePage}
         onSortChange={() => undefined}
         isLoading={suppliers.isLoading}
         onRetry={() => void suppliers.refetch()}

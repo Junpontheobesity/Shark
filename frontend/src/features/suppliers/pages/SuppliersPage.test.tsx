@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   },
   supplierQueryParams: [] as Array<{
     is_active?: boolean
+    page: number
     page_size: number
   }>,
   createMutate: vi.fn(),
@@ -40,7 +41,11 @@ vi.mock('@/features/auth/useAuth', () => ({
 }))
 
 vi.mock('@/features/suppliers/hooks', () => ({
-  useSuppliers: (params: { is_active?: boolean; page_size: number }) => {
+  useSuppliers: (params: {
+    is_active?: boolean
+    page: number
+    page_size: number
+  }) => {
     mocks.supplierQueryParams.push(params)
     return mocks.suppliers
   },
@@ -56,9 +61,15 @@ vi.mock('@/features/suppliers/hooks', () => ({
 
 import { SuppliersPage } from './SuppliersPage'
 
+function LocationOutput() {
+  const location = useLocation()
+  return <output data-testid="location-search">{location.search}</output>
+}
+
 describe('SuppliersPage', () => {
   beforeEach(() => {
     mocks.role = 'admin'
+    mocks.suppliers.data.count = 1
     mocks.supplierQueryParams.length = 0
   })
 
@@ -151,8 +162,81 @@ describe('SuppliersPage', () => {
         mocks.supplierQueryParams[mocks.supplierQueryParams.length - 1],
       ).toEqual({
         is_active: expectedIsActive,
+        page: 1,
         page_size: 20,
       })
     },
   )
+
+  it.each([
+    ['/suppliers?is_active=true&page=2', true, 2],
+    ['/suppliers?page=0', undefined, 1],
+    ['/suppliers?page=abc', undefined, 1],
+  ] as const)(
+    'reads page and active filter from %s',
+    (initialEntry, expectedIsActive, expectedPage) => {
+      render(
+        <MemoryRouter initialEntries={[initialEntry]}>
+          <SuppliersPage />
+        </MemoryRouter>,
+      )
+
+      expect(
+        mocks.supplierQueryParams[mocks.supplierQueryParams.length - 1],
+      ).toEqual({
+        is_active: expectedIsActive,
+        page: expectedPage,
+        page_size: 20,
+      })
+    },
+  )
+
+  it('syncs pagination controls with the URL while preserving active filter', async () => {
+    mocks.suppliers.data.count = 25
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/suppliers?is_active=true']}>
+        <SuppliersPage />
+        <LocationOutput />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next page' }))
+
+    const nextSearch = screen.getByTestId('location-search').textContent
+    expect(nextSearch).toContain('is_active=true')
+    expect(nextSearch).toContain('page=2')
+    expect(
+      mocks.supplierQueryParams[mocks.supplierQueryParams.length - 1],
+    ).toEqual({
+      is_active: true,
+      page: 2,
+      page_size: 20,
+    })
+  })
+
+  it('resets page to 1 when changing the status filter', async () => {
+    mocks.suppliers.data.count = 25
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/suppliers?page=2']}>
+        <SuppliersPage />
+        <LocationOutput />
+      </MemoryRouter>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Active' }))
+
+    const search = screen.getByTestId('location-search').textContent
+    expect(search).toContain('is_active=true')
+    expect(search).not.toContain('page=')
+    expect(
+      mocks.supplierQueryParams[mocks.supplierQueryParams.length - 1],
+    ).toEqual({
+      is_active: true,
+      page: 1,
+      page_size: 20,
+    })
+  })
 })
