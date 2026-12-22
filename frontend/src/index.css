@@ -9,6 +9,7 @@
   --color-background: #f6f8fa;
   --color-surface: #ffffff;
   --color-surface-subtle: #f8fafc;
+  --color-surface-muted: #f1f5f9;
   --color-surface-hover: #f1f5f9;
   --color-glass-surface: rgba(255, 255, 255, 0.78);
   --color-glass-popover: rgba(255, 255, 255, 0.90);
@@ -66,7 +67,7 @@
 }
 
 :root {
-  font-size: 75%;
+  font-size: 100%;
   font-family: var(--font-sans);
   color: var(--color-foreground);
   background: var(--color-background);
