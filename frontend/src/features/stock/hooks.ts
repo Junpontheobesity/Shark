@@ -8,6 +8,7 @@ import {
   dashboardKeys,
   productKeys,
   purchaseOrderKeys,
+  reportKeys,
   stockKeys,
 } from '@/lib/queryKeys'
 import {
@@ -37,6 +38,7 @@ export function invalidateStockSuccess(
   void queryClient.invalidateQueries({ queryKey: stockKeys.all })
   void queryClient.invalidateQueries({ queryKey: productKeys.all })
   void queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
+  void queryClient.invalidateQueries({ queryKey: reportKeys.all })
 
   if (kind === 'receipt') {
     void queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all })
