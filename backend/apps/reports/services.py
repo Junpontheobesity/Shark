@@ -3,7 +3,21 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
-from django.db.models import Count, DecimalField, ExpressionWrapper, F, Min, Q, Sum
+from django.db.models import (
+    Case,
+    Count,
+    DecimalField,
+    ExpressionWrapper,
+    F,
+    IntegerField,
+    Min,
+    OuterRef,
+    Q,
+    Subquery,
+    Sum,
+    Value,
+    When,
+)
 from django.db.models.functions import Abs, Coalesce
 from django.utils import timezone
 
@@ -13,7 +27,7 @@ from apps.inventory.models import StockDocument, StockTransaction
 from apps.purchasing.models import PurchaseOrder, PurchaseOrderItem
 
 
-MONEY_FIELD = DecimalField(max_digits=12, decimal_places=2)
+MONEY_FIELD = DecimalField(max_digits=18, decimal_places=2)
 ZERO_MONEY = Decimal("0.00")
 
 
@@ -23,7 +37,28 @@ def _money(value):
     return Decimal(value).quantize(Decimal("0.01"))
 
 
-def get_stock_on_hand(category_id=None):
+def _open_on_order_subquery():
+    open_statuses = (
+        PurchaseOrder.Status.ORDERED,
+        PurchaseOrder.Status.PARTIALLY_RECEIVED,
+    )
+    return (
+        PurchaseOrderItem.objects.filter(
+            po__status__in=open_statuses,
+            product_id=OuterRef("pk"),
+        )
+        .values("product_id")
+        .annotate(
+            total=Sum(
+                F("quantity_ordered") - F("quantity_received"),
+                output_field=IntegerField(),
+            )
+        )
+        .values("total")
+    )
+
+
+def get_stock_on_hand_queryset(category_id=None):
     queryset = (
         Product.objects.filter(is_active=True)
         .select_related("category")
@@ -32,69 +67,73 @@ def get_stock_on_hand(category_id=None):
     )
     if category_id is not None:
         queryset = queryset.filter(category_id=category_id)
-
-    result = []
-    for product in queryset:
-        stock_value = _money(
-            Decimal(product.quantity_on_hand) * product.unit_cost
-        )
-        result.append(
-            {
-                "product_id": product.pk,
-                "sku": product.sku,
-                "name": product.name,
-                "category_id": product.category_id,
-                "category_name": product.category.name,
-                "quantity_on_hand": product.quantity_on_hand,
-                "unit_cost": format(_money(product.unit_cost), ".2f"),
-                "stock_value": format(stock_value, ".2f"),
-                "reorder_level": product.reorder_level,
-            }
-        )
-    return result
+    return queryset
 
 
-def get_low_stock(category_id=None):
-    open_statuses = (
-        PurchaseOrder.Status.ORDERED,
-        PurchaseOrder.Status.PARTIALLY_RECEIVED,
-    )
-    on_order_rows = (
-        PurchaseOrderItem.objects.filter(po__status__in=open_statuses)
-        .values("product_id")
-        .annotate(on_order=Sum(F("quantity_ordered") - F("quantity_received")))
-    )
-    on_order = {
-        row["product_id"]: row["on_order"] or 0
-        for row in on_order_rows
+def serialize_stock_on_hand_row(product: Product) -> dict:
+    stock_value = _money(Decimal(product.quantity_on_hand) * product.unit_cost)
+    return {
+        "product_id": product.pk,
+        "sku": product.sku,
+        "name": product.name,
+        "category_id": product.category_id,
+        "category_name": product.category.name,
+        "quantity_on_hand": product.quantity_on_hand,
+        "unit_cost": format(_money(product.unit_cost), ".2f"),
+        "stock_value": format(stock_value, ".2f"),
+        "reorder_level": product.reorder_level,
     }
 
+
+def get_stock_on_hand(category_id=None):
+    return [
+        serialize_stock_on_hand_row(product)
+        for product in get_stock_on_hand_queryset(category_id)
+    ]
+
+
+def get_low_stock_queryset(category_id=None):
     queryset = (
         Product.objects.filter(LOW_STOCK_Q)
         .select_related("category")
         .defer("image", "category__image")
+        .annotate(
+            shortfall=ExpressionWrapper(
+                F("reorder_level") - F("quantity_on_hand"),
+                output_field=IntegerField(),
+            ),
+            on_order=Coalesce(
+                Subquery(_open_on_order_subquery(), output_field=IntegerField()),
+                Value(0),
+                output_field=IntegerField(),
+            ),
+        )
+        .order_by("-shortfall", "sku", "id")
     )
     if category_id is not None:
         queryset = queryset.filter(category_id=category_id)
+    return queryset
 
-    result = []
-    for product in queryset:
-        shortfall = product.reorder_level - product.quantity_on_hand
-        result.append(
-            {
-                "product_id": product.pk,
-                "sku": product.sku,
-                "name": product.name,
-                "category_id": product.category_id,
-                "category_name": product.category.name,
-                "quantity_on_hand": product.quantity_on_hand,
-                "reorder_level": product.reorder_level,
-                "shortfall": shortfall,
-                "on_order": on_order.get(product.pk, 0),
-            }
-        )
-    result.sort(key=lambda row: (-row["shortfall"], row["sku"]))
-    return result
+
+def serialize_low_stock_row(product: Product) -> dict:
+    return {
+        "product_id": product.pk,
+        "sku": product.sku,
+        "name": product.name,
+        "category_id": product.category_id,
+        "category_name": product.category.name,
+        "quantity_on_hand": product.quantity_on_hand,
+        "reorder_level": product.reorder_level,
+        "shortfall": product.shortfall,
+        "on_order": product.on_order,
+    }
+
+
+def get_low_stock(category_id=None):
+    return [
+        serialize_low_stock_row(product)
+        for product in get_low_stock_queryset(category_id)
+    ]
 
 
 def get_business_window(period_days):
@@ -240,50 +279,39 @@ def get_dashboard_value_by_category():
 
 
 def get_dashboard_low_stock():
-    open_statuses = (
-        PurchaseOrder.Status.ORDERED,
-        PurchaseOrder.Status.PARTIALLY_RECEIVED,
-    )
-    on_order_rows = (
-        PurchaseOrderItem.objects.filter(po__status__in=open_statuses)
-        .values("product_id")
-        .annotate(
-            on_order=Sum(
-                F("quantity_ordered") - F("quantity_received")
-            )
-        )
-    )
-    on_order = {
-        row["product_id"]: row["on_order"] or 0
-        for row in on_order_rows
-    }
-
     products = (
         Product.objects.filter(LOW_STOCK_Q | OUT_OF_STOCK_Q)
         .defer("image")
-    )
-    result = []
-    for product in products:
-        shortfall = product.reorder_level - product.quantity_on_hand
-        result.append(
-            {
-                "product_id": product.pk,
-                "sku": product.sku,
-                "name": product.name,
-                "quantity_on_hand": product.quantity_on_hand,
-                "reorder_level": product.reorder_level,
-                "shortfall": shortfall,
-                "on_order": on_order.get(product.pk, 0),
-            }
+        .annotate(
+            is_out=Case(
+                When(quantity_on_hand=0, then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            ),
+            shortfall=ExpressionWrapper(
+                F("reorder_level") - F("quantity_on_hand"),
+                output_field=IntegerField(),
+            ),
+            on_order=Coalesce(
+                Subquery(_open_on_order_subquery(), output_field=IntegerField()),
+                Value(0),
+                output_field=IntegerField(),
+            ),
         )
-    result.sort(
-        key=lambda row: (
-            0 if row["quantity_on_hand"] == 0 else 1,
-            -row["shortfall"],
-            row["sku"],
-        )
+        .order_by("is_out", "-shortfall", "sku", "id")
     )
-    return result
+    return [
+        {
+            "product_id": product.pk,
+            "sku": product.sku,
+            "name": product.name,
+            "quantity_on_hand": product.quantity_on_hand,
+            "reorder_level": product.reorder_level,
+            "shortfall": product.shortfall,
+            "on_order": product.on_order,
+        }
+        for product in products
+    ]
 
 
 def get_dashboard_open_purchase_orders():
@@ -295,20 +323,24 @@ def get_dashboard_open_purchase_orders():
     business_today = timezone.now().astimezone(business_timezone).date()
     result = []
 
-    for po in (
+    orders = (
         PurchaseOrder.objects.filter(status__in=open_statuses)
         .select_related("supplier")
         .defer("supplier__image")
-    ):
-        item_totals = po.items.aggregate(
-            outstanding_quantity=Sum(
-                F("quantity_ordered") - F("quantity_received")
+        .annotate(
+            outstanding_quantity=Coalesce(
+                Sum(
+                    F("items__quantity_ordered") - F("items__quantity_received"),
+                    output_field=IntegerField(),
+                ),
+                Value(0),
+                output_field=IntegerField(),
             ),
             outstanding_value=Coalesce(
                 Sum(
                     ExpressionWrapper(
-                        (F("quantity_ordered") - F("quantity_received"))
-                        * F("unit_cost"),
+                        (F("items__quantity_ordered") - F("items__quantity_received"))
+                        * F("items__unit_cost"),
                         output_field=MONEY_FIELD,
                     )
                 ),
@@ -316,6 +348,9 @@ def get_dashboard_open_purchase_orders():
                 output_field=MONEY_FIELD,
             ),
         )
+    )
+
+    for po in orders:
         is_overdue = bool(
             po.expected_date is not None
             and po.expected_date < business_today
@@ -332,9 +367,9 @@ def get_dashboard_open_purchase_orders():
                     else None
                 ),
                 "is_overdue": is_overdue,
-                "outstanding_quantity": item_totals["outstanding_quantity"] or 0,
+                "outstanding_quantity": po.outstanding_quantity or 0,
                 "outstanding_value": format(
-                    _money(item_totals["outstanding_value"]),
+                    _money(po.outstanding_value),
                     ".2f",
                 ),
             }
@@ -362,17 +397,19 @@ def get_dashboard_recent_activity():
                 distinct=True,
             ),
             product_name=Min("transactions__product__name"),
+            units=Coalesce(
+                Sum(
+                    Abs("transactions__quantity_change"),
+                    output_field=IntegerField(),
+                ),
+                Value(0),
+                output_field=IntegerField(),
+            ),
         )
         .order_by("-created_at", "-id")[:10]
     )
     for document in documents:
         product_name = document.product_name or None
-        units = document.transactions.aggregate(
-            units=Coalesce(
-                Sum(Abs("quantity_change")),
-                0,
-            )
-        )["units"]
         created_at = document.created_at
         if timezone.is_aware(created_at):
             created_at_text = timezone.localtime(created_at).isoformat()
@@ -393,7 +430,7 @@ def get_dashboard_recent_activity():
                     if document.product_count > 1
                     else product_name
                 ),
-                "units": units or 0,
+                "units": document.units or 0,
                 "created_by": document.created_by.username,
                 "created_at": created_at_text,
             }
@@ -437,7 +474,17 @@ def get_dashboard_summary(period_days):
         PurchaseOrder.Status.ORDERED,
         PurchaseOrder.Status.PARTIALLY_RECEIVED,
     )
-    open_orders = PurchaseOrder.objects.filter(status__in=open_statuses)
+    business_timezone = ZoneInfo(settings.BUSINESS_TIME_ZONE)
+    business_today = timezone.now().astimezone(business_timezone).date()
+    open_order_counts = PurchaseOrder.objects.filter(
+        status__in=open_statuses
+    ).aggregate(
+        open_count=Count("id"),
+        overdue_count=Count(
+            "id",
+            filter=Q(expected_date__lt=business_today),
+        ),
+    )
     open_items = PurchaseOrderItem.objects.filter(po__status__in=open_statuses)
     outstanding = open_items.aggregate(
         value=Coalesce(
@@ -454,11 +501,12 @@ def get_dashboard_summary(period_days):
     )
 
     period_start, period_end = get_business_window(period_days)
-    damage_loss = StockTransaction.objects.filter(
+    losses = StockTransaction.objects.filter(
         created_at__gte=period_start,
         created_at__lt=period_end,
-        doc__doc_type="ISSUE",
-        doc__reason_code="DAMAGED_LOST",
+    ).filter(
+        Q(doc__doc_type="ISSUE", doc__reason_code="DAMAGED_LOST")
+        | Q(doc__doc_type="ADJUSTMENT", quantity_change__lt=0)
     ).aggregate(
         amount=Coalesce(
             Sum(
@@ -471,29 +519,6 @@ def get_dashboard_summary(period_days):
             output_field=MONEY_FIELD,
         )
     )
-    adjustment_loss = StockTransaction.objects.filter(
-        created_at__gte=period_start,
-        created_at__lt=period_end,
-        doc__doc_type="ADJUSTMENT",
-        quantity_change__lt=0,
-    ).aggregate(
-        amount=Coalesce(
-            Sum(
-                ExpressionWrapper(
-                    Abs("quantity_change") * F("unit_cost"),
-                    output_field=MONEY_FIELD,
-                )
-            ),
-            ZERO_MONEY,
-            output_field=MONEY_FIELD,
-        )
-    )
-
-    business_timezone = ZoneInfo(settings.BUSINESS_TIME_ZONE)
-    business_today = timezone.now().astimezone(business_timezone).date()
-    overdue_count = open_orders.filter(
-        expected_date__lt=business_today,
-    ).count()
 
     return {
         "period_days": period_days,
@@ -504,7 +529,7 @@ def get_dashboard_summary(period_days):
         "low_stock_count": product_totals["low_count"] or 0,
         "out_of_stock_count": product_totals["out_count"] or 0,
         "open_purchase_orders": {
-            "count": open_orders.count(),
+            "count": open_order_counts["open_count"] or 0,
             "outstanding_value": format(
                 _money(outstanding["value"]),
                 ".2f",
@@ -512,13 +537,12 @@ def get_dashboard_summary(period_days):
         },
         "losses": {
             "amount": format(
-                _money(damage_loss["amount"])
-                + _money(adjustment_loss["amount"]),
+                _money(losses["amount"]),
                 ".2f",
             ),
         },
         "alert_counts": {
             "out_of_stock": product_totals["out_count"] or 0,
-            "overdue_purchase_orders": overdue_count,
+            "overdue_purchase_orders": open_order_counts["overdue_count"] or 0,
         },
     }

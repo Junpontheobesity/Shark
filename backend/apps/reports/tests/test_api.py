@@ -1300,3 +1300,152 @@ class LowStockRuleParityTests(TestCase):
                 self.low_equal.pk,
             ],
         )
+
+
+class ReportQueryCountAndPrecisionTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = User.objects.create_user(
+            username="perf-admin",
+            full_name="Perf Admin",
+            password="Strong-perf-admin-42",
+            role=User.Role.ADMIN,
+        )
+        access = RefreshToken.for_user(self.admin).access_token
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        self.category = Category.objects.create(
+            name="Perf Category",
+            image=b"cat-blob-bytes",
+            image_name="cat.png",
+            image_content_type="image/png",
+        )
+        self.supplier = Supplier.objects.create(
+            name="Perf Supplier",
+            image=b"sup-blob-bytes",
+            image_name="sup.png",
+            image_content_type="image/png",
+        )
+
+    def _seed_batch(self, prefix: str, count: int):
+        for idx in range(count):
+            product = Product.objects.create(
+                sku=f"{prefix}-P-{idx:03d}",
+                name=f"{prefix} Product {idx}",
+                category=self.category,
+                unit_cost="12.50",
+                selling_price="20.00",
+                reorder_level=10,
+                quantity_on_hand=3,
+                image=b"prod-blob-bytes",
+                image_name="prod.png",
+                image_content_type="image/png",
+            )
+            po = PurchaseOrder.objects.create(
+                po_number=f"{prefix}-PO-{idx:03d}",
+                supplier=self.supplier,
+                status=PurchaseOrder.Status.ORDERED,
+                created_by=self.admin,
+            )
+            PurchaseOrderItem.objects.create(
+                po=po,
+                product=product,
+                quantity_ordered=5,
+                quantity_received=1,
+                unit_cost="12.50",
+            )
+            doc = StockDocument.objects.create(
+                doc_number=f"{prefix}-DOC-{idx:03d}",
+                doc_type=StockDocument.DocumentType.ISSUE,
+                reason_code=StockDocument.ReasonCode.SALE,
+                request_key=f"{prefix}-req-{idx:03d}",
+                created_by=self.admin,
+            )
+            StockTransaction.objects.create(
+                doc=doc,
+                product=product,
+                quantity_change=-1,
+                balance_after=2,
+                unit_cost="12.50",
+            )
+
+    def test_dashboard_and_report_query_counts_are_constant_and_defer_blobs(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self._seed_batch("SMALL", 2)
+        small_counts = {}
+        endpoints = (
+            "/api/v1/dashboard/summary",
+            "/api/v1/dashboard/movement?period=30",
+            "/api/v1/dashboard/value-by-category",
+            "/api/v1/dashboard/low-stock",
+            "/api/v1/dashboard/open-purchase-orders",
+            "/api/v1/dashboard/recent-activity",
+            "/api/v1/reports/stock-on-hand?page=1&page_size=2",
+            "/api/v1/reports/low-stock?page=1&page_size=2",
+        )
+        # Warm auth / contenttypes caches if any
+        self.client.get("/api/v1/dashboard/summary")
+
+        for path in endpoints:
+            with CaptureQueriesContext(connection) as captured:
+                response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            small_counts[path] = len(captured)
+            for query in captured:
+                self.assertNotIn('.IMAGE"', query["sql"].upper())
+
+        self._seed_batch("LARGE", 12)
+        for path in endpoints:
+            with self.subTest(path=path):
+                with CaptureQueriesContext(connection) as captured:
+                    response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(len(captured), small_counts[path])
+                self.assertLessEqual(len(captured), 5)
+
+        with CaptureQueriesContext(connection) as report_captured:
+            page_resp = self.client.get(
+                "/api/v1/reports/stock-on-hand?page=2&page_size=3"
+            )
+        self.assertEqual(page_resp.status_code, 200)
+        self.assertEqual(page_resp.data["count"], 14)
+        self.assertEqual(len(page_resp.data["results"]), 3)
+        data_queries = [
+            q["sql"].upper()
+            for q in report_captured
+            if "CATALOG_PRODUCT" in q["sql"].upper()
+            and "COUNT(" not in q["sql"].upper()
+        ]
+        self.assertEqual(len(data_queries), 1)
+        self.assertTrue(
+            "FETCH FIRST" in data_queries[0] or "ROWNUM" in data_queries[0],
+            f"Expected DB pagination clause in SQL: {data_queries[0]}",
+        )
+
+    def test_large_decimal_sums_exceeding_twelve_digits_do_not_overflow(self):
+        for idx in range(3):
+            Product.objects.create(
+                sku=f"BIG-{idx}",
+                name=f"Big Value {idx}",
+                category=self.category,
+                unit_cost="5000000000.00",
+                selling_price="8000000000.00",
+                reorder_level=1,
+                quantity_on_hand=100,
+            )
+
+        summary = self.client.get("/api/v1/dashboard/summary")
+        self.assertEqual(summary.status_code, 200)
+        self.assertEqual(
+            summary.data["stock_value"]["cost"],
+            "1500000000000.00",
+        )
+        self.assertEqual(
+            summary.data["stock_value"]["retail"],
+            "2400000000000.00",
+        )
+
+        by_cat = self.client.get("/api/v1/dashboard/value-by-category")
+        self.assertEqual(by_cat.status_code, 200)
+        self.assertEqual(by_cat.data[0]["value"], "1500000000000.00")

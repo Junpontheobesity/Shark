@@ -11,14 +11,17 @@ from .serializers import (
     DashboardSummaryPeriodSerializer,
     ReportCategorySerializer,
 )
-from .services import get_dashboard_movement, get_dashboard_summary
 from .services import (
     get_dashboard_low_stock,
+    get_dashboard_movement,
     get_dashboard_open_purchase_orders,
     get_dashboard_recent_activity,
+    get_dashboard_summary,
     get_dashboard_value_by_category,
-    get_low_stock,
-    get_stock_on_hand,
+    get_low_stock_queryset,
+    get_stock_on_hand_queryset,
+    serialize_low_stock_row,
+    serialize_stock_on_hand_row,
 )
 from core.pagination import StandardPagination
 
@@ -199,10 +202,11 @@ class ReportStockOnHandView(APIView):
     )
     def get(self, request):
         category_id = _validated_report_category(request)
-        queryset = get_stock_on_hand(category_id)
+        queryset = get_stock_on_hand_queryset(category_id)
         paginator = StandardPagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
-        return paginator.get_paginated_response(page)
+        rows = [serialize_stock_on_hand_row(product) for product in page]
+        return paginator.get_paginated_response(rows)
 
 
 class ReportLowStockView(APIView):
@@ -230,7 +234,8 @@ class ReportLowStockView(APIView):
     )
     def get(self, request):
         category_id = _validated_report_category(request)
-        queryset = get_low_stock(category_id)
+        queryset = get_low_stock_queryset(category_id)
         paginator = StandardPagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
-        return paginator.get_paginated_response(page)
+        rows = [serialize_low_stock_row(product) for product in page]
+        return paginator.get_paginated_response(rows)
