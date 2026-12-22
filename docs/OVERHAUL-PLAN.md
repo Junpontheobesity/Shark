@@ -34,16 +34,16 @@
 - [x] **Phase 1 — Snapshot, Repo Cleanup & Structure** (`02eef59..5e4a55c`)
 - [x] **Phase 2a — BLOB N+1 Fix & Shared Mixins** (`022dbb7`)
 - [x] **Phase 2b — Stock Service Fixes & Migrations** (`535ad39..e9288b8`)
-- [ ] **Phase 2c — Reports/API Enrichment & Ops Fixes** *(NEXT)*
-  - Fix `reports/services.py`: eliminate N+1 aggregates, DB-level pagination, `DecimalField(18, 2)` sums, unify low-stock (`0 < qty <= reorder_level`), add trailing slashes on `/dashboard/*/` and `/reports/*/`, add CSV export for Stock on Hand & Low Stock.
-  - Enrich PO list (`supplier_name`, `line_count`, `outstanding_quantity`, `total_cost`) and Stock Documents/Transactions (`created_by_name`, `product_sku`, `product_name`); paginate `GET /products/{id}/serials/` with `?status=`.
-  - Fix `core/exceptions.py` (preserve `Retry-After` on 429, proper 405/415 codes).
-  - Fix ops: `wsgi.py`/`asgi.py` default to `config.settings.prod`, `prod.py` `SECURE_HSTS_INCLUDE_SUBDOMAINS` typo + `STATIC_ROOT`, `scripts/restore_shark.cmd` `SCHEMAS=%SOURCE_SCHEMA%`, `create_admin` password validation, `verify_stock` non-zero exit on mismatch, enrich `seed_demo` with serialized products + adjustments.
-- [ ] **Phase 3 — Frontend Foundations & Shared Components**
+- [x] **Phase 2c — Reports/API Enrichment & Ops Fixes** (`072df02..1fabb98`)
+  - Fixed `reports/services.py`: eliminated N+1 aggregates, DB-level pagination, `DecimalField(18, 2)` sums, unified `LOW_STOCK_Q` (`0 < qty <= reorder_level`) & `OUT_OF_STOCK_Q` (`qty == 0`, with dashboard low-stock widget returning out-of-stock first + low-stock), added trailing slashes on `/dashboard/*/` and `/reports/*/` (backend + frontend), and added streamed UTF-8 BOM CSV export for Stock on Hand & Low Stock.
+  - Enriched PO list (`supplier_name`, `line_count`, `outstanding_quantity`, `total_cost`) and Stock Documents/Transactions (`created_by_name`, `product_sku`, `product_name`); paginated `GET /products/{id}/serials/` with `?status=`.
+  - Fixed `core/exceptions.py` (preserve `Retry-After` on 429, proper 405/406/415 codes).
+  - Fixed ops: `wsgi.py`/`asgi.py` default to `config.settings.prod`, `prod.py` `SECURE_HSTS_INCLUDE_SUBDOMAINS` typo + `STATIC_ROOT`, `scripts/restore_shark.cmd` `SCHEMAS=%SOURCE_SCHEMA%`, `create_admin` password validation, `verify_stock` non-zero exit on mismatch, stage-idempotent `seed_demo` with serialized products + adjustments.
+- [ ] **Phase 3 — Frontend Foundations & Shared Components** *(NEXT)*
   - Remove `motion`, delete `components/ui/xevrion-loader-set.tsx` and `clean-minimal-sign-in.tsx`, set `index.html` title (`SHARK — Inventory Management`).
   - Restore `:root { font-size: 100%; }` in `index.css` and apply v2 slate/navy + semantic stock/PO tokens with compact padding (no rem-scale hack).
   - Move Axios client to `src/lib/apiClient.ts` with in-flight 401 refresh deduplication; configure `QueryClient` defaults (`staleTime`, no 4xx retry); centralize `src/lib/queryKeys.ts` and `src/lib/formatters.ts`.
-  - Move `src/types/*` into feature `types.ts`; align trailing slashes on dashboard/report API calls.
+  - Move `src/types/*` into feature `types.ts` (trailing slashes on dashboard/report API calls already aligned in Phase 2c).
   - Separate `components/ui/` (pure shadcn) from `components/shared/` (`PageHeader`, `DataTable`, `FilterBar`, `StatusBadge`, `StatCard`, `FormField`, `ConfirmDialog`, `EmptyState`, `QueryState`, `Spinner`/`Skeleton`, `ProductPicker`, `LineItemsEditor`, `SerialInput`, `CatalogImage*`).
 - [ ] **Phase 4 — App Shell, Router & Dashboard**
   - Split 775L `AppLayout.tsx` into `AppLayout`, `Sidebar` (CSS transitions, rail + tablet drawer), `TopBar` (single user menu, remove duplicate sidebar menu & always-on notification polling).
