@@ -1,108 +1,72 @@
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
-import {
-  LineItemsEditor,
-  type LineItemValue,
-} from '@/components/shared/LineItemsEditor'
+import { Spinner } from '@/components/shared/Spinner'
+import { Button } from '@/components/ui/button'
 import { useProductSearch } from '@/features/products/hooks'
 import { ApiError } from '@/lib/apiClient'
+import { IssueLineRow } from '../components/IssueLineRow'
 import { mapStockApiError } from '../errorMapper'
 import { useIssueStock } from '../hooks'
-import { issueStockSchema } from '../schemas'
+import {
+  issueStockSchema,
+  type IssueStockFormInput,
+  type IssueStockFormValues,
+} from '../schemas'
 import { useRequestKey } from '../useRequestKey'
-import { Spinner } from '@/components/shared/Spinner'
 
-interface IssueReasonFormValues {
-  reason_code: string
-}
-
-function initialLine(): LineItemValue {
-  return { key: 'issue-line-1', product: null, quantity: 1 }
+function createInitialLine(): IssueStockFormInput['lines'][number] {
+  return { product: null, quantity: 1, serials: [] }
 }
 
 export function IssueStockPage() {
   const [search, setSearch] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [lineErrors, setLineErrors] = useState<Record<number, string>>({})
-  const [lineValidationError, setLineValidationError] = useState('')
-  const [lines, setLines] = useState<LineItemValue[]>([initialLine()])
   const productSearch = useProductSearch(search)
   const issue = useIssueStock()
   const { requestKey, regenerateRequestKey } = useRequestKey()
-  const form = useForm<IssueReasonFormValues>({
+  const form = useForm<IssueStockFormInput, unknown, IssueStockFormValues>({
+    resolver: zodResolver(issueStockSchema),
     defaultValues: {
       reason_code: '',
+      lines: [createInitialLine()],
     },
   })
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: 'lines',
+  })
+  const watchedLines = useWatch({ control: form.control, name: 'lines' }) ?? []
   const products = productSearch.data?.results ?? []
+  const pending = issue.isPending || submitting
 
-  function updateLines(nextLines: LineItemValue[]) {
-    setLineErrors({})
-    setLineValidationError('')
-    setLines(nextLines)
-  }
-
-  async function submit(values: IssueReasonFormValues) {
-    if (issue.isPending || submitting) return
-
-    form.clearErrors()
-    setLineErrors({})
-    setLineValidationError('')
-
-    const validation = issueStockSchema.safeParse({
-      reason_code: values.reason_code,
-      lines,
-    })
-    if (!validation.success) {
-      for (const issue of validation.error.issues) {
-        if (issue.path[0] === 'reason_code') {
-          form.setError('reason_code', {
-            type: 'validation',
-            message: issue.message,
-          })
-        } else if (issue.path[0] === 'lines') {
-          if (typeof issue.path[1] === 'number') {
-            setLineErrors((current) => ({
-              ...current,
-              [issue.path[1] as number]: issue.message,
-            }))
-          } else {
-            setLineValidationError(issue.message)
-          }
-        }
-      }
-      return
-    }
+  async function submit(values: IssueStockFormValues) {
+    if (pending) return
 
     setSubmitting(true)
     try {
       await issue.mutateAsync({
         request_key: requestKey,
-        reason_code: validation.data.reason_code,
-        lines: lines
-          .filter((line) => line.product !== null)
-          .map((line) => {
-            const product = line.product!
-            return {
-              product: product.id,
-              quantity: line.quantity,
-              ...(product.tracks_serial === 1
-                ? {
-                    serials: (line.serials ?? [])
-                      .map((serial) => serial.trim().toUpperCase())
-                      .filter(Boolean),
-                  }
-                : {}),
-            }
-          }),
+        reason_code: values.reason_code,
+        lines: values.lines.map((line) => ({
+          product: line.product.id,
+          quantity: line.quantity,
+          ...(line.product.tracks_serial === 1
+            ? {
+                serials: (line.serials ?? [])
+                  .map((serial) => serial.trim().toUpperCase())
+                  .filter(Boolean),
+              }
+            : {}),
+        })),
       })
       regenerateRequestKey()
       toast.success('Stock issued.')
       form.reset({
         reason_code: '',
+        lines: [createInitialLine()],
       })
-      setLines([initialLine()])
       setSearch('')
     } catch (error) {
       if (error instanceof ApiError) {
@@ -119,19 +83,19 @@ export function IssueStockPage() {
 
         if (error.code === 'insufficient_stock') {
           const productId = Number(error.details.product_id)
-          const lineIndex = lines.findIndex(
-            (line) => line.product?.id === productId,
+          const lineIndex = values.lines.findIndex(
+            (line) => line.product.id === productId,
           )
-          setLineErrors({
-            [lineIndex >= 0 ? lineIndex : 0]:
-              mapping.fieldErrors.lines,
+          form.setError(`lines.${lineIndex >= 0 ? lineIndex : 0}.quantity`, {
+            type: 'server',
+            message: mapping.fieldErrors.lines,
           })
         } else {
           for (const [field, message] of Object.entries(mapping.fieldErrors)) {
             if (field === 'reason_code') {
               form.setError('reason_code', { type: 'server', message })
             } else if (field === 'lines') {
-              setLineValidationError(message)
+              form.setError('lines', { type: 'server', message })
             }
           }
         }
@@ -146,6 +110,10 @@ export function IssueStockPage() {
       setSubmitting(false)
     }
   }
+
+  const linesRootError =
+    form.formState.errors.lines?.root?.message ??
+    form.formState.errors.lines?.message
 
   return (
     <section className="space-y-4">
@@ -162,7 +130,7 @@ export function IssueStockPage() {
         aria-label="Issue stock form"
         onSubmit={(event) => void form.handleSubmit(submit)(event)}
         noValidate
-        aria-busy={issue.isPending || submitting}
+        aria-busy={pending}
         className="space-y-4 rounded-lg border border-border bg-surface p-4 sm:p-5"
       >
         <div className="max-w-md space-y-1.5">
@@ -175,7 +143,7 @@ export function IssueStockPage() {
           <select
             id="issue-reason"
             aria-label="Reason"
-            disabled={issue.isPending || submitting}
+            disabled={pending}
             className="h-10 w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15"
             {...form.register('reason_code')}
           >
@@ -194,21 +162,72 @@ export function IssueStockPage() {
 
         <div className="space-y-2">
           <h2 className="text-sm font-semibold text-foreground">Line items</h2>
-          <LineItemsEditor
-            value={lines}
-            onChange={updateLines}
-            products={products}
-            search={search}
-            onSearchChange={setSearch}
-            isLoading={productSearch.isLoading}
-            error={productSearch.error}
-            showOnHand
-            lineErrors={lineErrors}
-            disabled={issue.isPending || submitting}
-          />
-          {lineValidationError && (
+          <div className="space-y-3">
+            {fields.map((field, index) => {
+              const line = watchedLines[index]
+              const lineError = form.formState.errors.lines?.[index]
+              return (
+                <IssueLineRow
+                  key={field.id}
+                  index={index}
+                  product={line?.product ?? null}
+                  quantity={line?.quantity ?? 1}
+                  serials={line?.serials ?? []}
+                  products={products}
+                  search={search}
+                  isLoading={productSearch.isLoading}
+                  error={productSearch.error}
+                  disabled={pending}
+                  productError={lineError?.product?.message}
+                  quantityError={lineError?.quantity?.message}
+                  serialsError={lineError?.serials?.message}
+                  onSearchChange={setSearch}
+                  onProductChange={(product) => {
+                    form.setValue(`lines.${index}.product`, product, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
+                    form.setValue(`lines.${index}.serials`, [], {
+                      shouldDirty: true,
+                    })
+                    form.clearErrors('lines')
+                  }}
+                  onQuantityChange={(quantity) => {
+                    form.setValue(`lines.${index}.quantity`, quantity, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
+                    form.clearErrors('lines')
+                  }}
+                  onSerialsChange={(serials) => {
+                    form.setValue(`lines.${index}.serials`, serials, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
+                    form.clearErrors('lines')
+                  }}
+                  onRemove={() => {
+                    remove(index)
+                    form.clearErrors('lines')
+                  }}
+                />
+              )
+            })}
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={pending}
+                onClick={() => append(createInitialLine())}
+              >
+                Add item
+              </Button>
+            </div>
+          </div>
+          {linesRootError && (
             <p role="alert" className="text-xs font-medium text-destructive">
-              {lineValidationError}
+              {linesRootError}
             </p>
           )}
         </div>
@@ -216,12 +235,12 @@ export function IssueStockPage() {
         <div className="flex justify-end border-t border-border pt-4">
           <button
             type="submit"
-            disabled={issue.isPending || submitting}
-            aria-busy={issue.isPending || submitting || undefined}
-            aria-label={issue.isPending || submitting ? 'Issuing stock...' : 'Issue stock'}
+            disabled={pending}
+            aria-busy={pending || undefined}
+            aria-label={pending ? 'Issuing stock...' : 'Issue stock'}
             className="h-10 w-36 rounded-md bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
           >
-            {issue.isPending || submitting ? (
+            {pending ? (
               <span className="inline-flex items-center justify-center gap-2" role="status" aria-label="Issuing stock...">
                 <Spinner decorative className="size-4 text-white" />
                 <span>Issuing stock...</span>

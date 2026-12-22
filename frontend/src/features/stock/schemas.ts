@@ -1,26 +1,37 @@
 import { z } from 'zod'
 import type { Product } from '@/features/products/types'
 
+const ISSUE_REASON_CODES = [
+  'SALE',
+  'DAMAGED_LOST',
+  'RETURN_TO_SUPPLIER',
+  'INTERNAL_USE',
+] as const
+
+type IssueReasonCode = (typeof ISSUE_REASON_CODES)[number]
+
+function isProduct(value: unknown): value is Product {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as Product).id === 'number'
+  )
+}
+
 export const issueStockSchema = z
   .object({
-    reason_code: z.enum(
-      [
-        'SALE',
-        'DAMAGED_LOST',
-        'RETURN_TO_SUPPLIER',
-        'INTERNAL_USE',
-      ],
-      { error: 'Select a reason' },
-    ),
+    reason_code: z
+      .string()
+      .refine(
+        (value): value is IssueReasonCode =>
+          ISSUE_REASON_CODES.includes(value as IssueReasonCode),
+        'Select a reason',
+      ),
     lines: z.array(
       z.object({
-        product: z.custom<Product>(
-          (value): value is Product =>
-            typeof value === 'object'
-            && value !== null
-            && typeof (value as Product).id === 'number',
-          'Select a product',
-        ),
+        product: z
+          .custom<Product | null>()
+          .refine(isProduct, 'Select a product'),
         quantity: z
           .number()
           .int('Quantity must be a whole number')
@@ -30,7 +41,11 @@ export const issueStockSchema = z
     ).min(1, 'At least one line is required'),
   })
   .superRefine((values, context) => {
-    const productIds = values.lines.map((line) => line.product.id)
+    const validLines = values.lines.filter(
+      (line): line is typeof line & { product: Product } =>
+        isProduct(line.product),
+    )
+    const productIds = validLines.map((line) => line.product.id)
     if (new Set(productIds).size !== productIds.length) {
       context.addIssue({
         code: 'custom',
@@ -41,6 +56,7 @@ export const issueStockSchema = z
 
     const allSerials: string[] = []
     values.lines.forEach((line, index) => {
+      if (!isProduct(line.product)) return
       const normalizedSerials = (line.serials ?? [])
         .map((serial) => serial.trim().toUpperCase())
         .filter(Boolean)
@@ -73,6 +89,7 @@ export const issueStockSchema = z
     }
   })
 
+export type IssueStockFormInput = z.input<typeof issueStockSchema>
 export type IssueStockFormValues = z.infer<typeof issueStockSchema>
 
 export const adjustStockSchema = z
