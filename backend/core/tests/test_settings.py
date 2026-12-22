@@ -59,7 +59,7 @@ class AuthenticationSettingsTests(SimpleTestCase):
     @override_settings(
         SECURE_SSL_REDIRECT=True,
         SECURE_HSTS_SECONDS=31536000,
-        SECURE_HSTS_INCLUDE_SUBDOMINS=True,
+        SECURE_HSTS_INCLUDE_SUBDOMAINS=True,
         SECURE_HSTS_PRELOAD=True,
         SECURE_CONTENT_TYPE_NOSNIFF=True,
         SECURE_REFERRER_POLICY="same-origin",
@@ -70,7 +70,7 @@ class AuthenticationSettingsTests(SimpleTestCase):
     def test_production_security_headers_are_explicit(self):
         self.assertTrue(settings.SECURE_SSL_REDIRECT)
         self.assertEqual(settings.SECURE_HSTS_SECONDS, 31536000)
-        self.assertTrue(settings.SECURE_HSTS_INCLUDE_SUBDOMINS)
+        self.assertTrue(settings.SECURE_HSTS_INCLUDE_SUBDOMAINS)
         self.assertTrue(settings.SECURE_HSTS_PRELOAD)
         self.assertTrue(settings.SECURE_CONTENT_TYPE_NOSNIFF)
         self.assertEqual(settings.SECURE_REFERRER_POLICY, "same-origin")
@@ -93,3 +93,25 @@ class AuthenticationSettingsTests(SimpleTestCase):
         self.assertEqual(prod.ALLOWED_HOSTS, ["shark.example.com"])
         self.assertEqual(prod.CORS_ALLOWED_ORIGINS, ["https://shark.example.com"])
         self.assertFalse(prod.CORS_ALLOW_ALL_ORIGINS)
+        self.assertTrue(prod.SECURE_HSTS_INCLUDE_SUBDOMAINS)
+        self.assertFalse(hasattr(prod, "SECURE_HSTS_INCLUDE_SUBDOMINS"))
+        self.assertEqual(prod.STATIC_ROOT, prod.BASE_DIR / "staticfiles")
+
+    def test_wsgi_and_asgi_default_to_prod_settings(self):
+        for module_name, getter_path in (
+            ("config.wsgi", "django.core.wsgi.get_wsgi_application"),
+            ("config.asgi", "django.core.asgi.get_asgi_application"),
+        ):
+            with self.subTest(module=module_name):
+                clean_env = dict(os.environ)
+                clean_env.pop("DJANGO_SETTINGS_MODULE", None)
+                with (
+                    patch.dict(os.environ, clean_env, clear=True),
+                    patch(getter_path, return_value=object()),
+                ):
+                    module = importlib.import_module(module_name)
+                    importlib.reload(module)
+                    self.assertEqual(
+                        os.environ["DJANGO_SETTINGS_MODULE"],
+                        "config.settings.prod",
+                    )
