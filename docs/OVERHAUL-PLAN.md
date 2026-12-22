@@ -69,11 +69,11 @@
   - Updated `UsersPage` to use `PageHeader` and normalize invalid `?page=` query params to page 1 (`07f8dba`).
   - Added independent **Export CSV** buttons on `ReportsPage` (with `PageHeader`), `CORS_EXPOSE_HEADERS = ["Content-Disposition"]` in `base.py`, `Content-Disposition` filename parsing, and async `Blob` JSON error decoding in `apiClient.ts` (`8c34b1c`). Confirmed backend `_safe_csv_cell` already escapes formula prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`).
   - Added `/profile` Change Password page (`ProfilePage`) wired to `POST /api/v1/auth/change-password/`, lazy route under `<ProtectedRoute>` for both roles, and `Profile` link in the `TopBar` account menu (`8b89599`). Skipped `LoginHeader` extraction, `UserDialog` form split, error-mapping dedupe, and optional polish per user scope.
-- [ ] **Phase 9 — Polish & Full Verification** *(NEXT)*
-  - Replace remaining hardcoded Tailwind palette colors with design tokens.
-  - Regenerate `docs/api/openapi.yml` and `docs/api/postman_collection.json` via `scripts/export_postman.py`.
-  - Verify desktop (1440px) + tablet (768px) and Admin vs Storekeeper flows; reach 0 lint warnings/errors and full green checks.
-- [ ] **Phase 10 — `AGENTS.md`, `README.md` & `docs/ARCHITECTURE.md`**
+- [x] **Phase 9 — Polish & Full Verification** (`81ef407..8daa620`)
+  - Fixed `ProductPicker` `CommandItem` click-to-close (`data-[disabled=true]` in `command.tsx`) and `ConfirmDialog` confirm button wrapping (`whitespace-nowrap sm:w-auto sm:min-w-44`).
+  - Added schema-only `@extend_schema` summary + binary `200` response on `CatalogImageViewMixin.image` (`d0e4cf9`) and regenerated `docs/api/openapi.yml` (`--validate --fail-on-warn`) and `docs/api/postman_collection.json` (49 requests, no real tokens/passwords) (`8daa620`).
+  - All backend (`check`, `makemigrations --check --dry-run`, 262 tests, `verify_stock`) and frontend (`typecheck`, `lint` 0 warnings/0 errors, 74 files / 452 tests, `build`) checks green. Optional visual polish skipped; manual 1440px/768px Admin vs Storekeeper click-through ready for user verification.
+- [ ] **Phase 10 — `AGENTS.md`, `README.md` & `docs/ARCHITECTURE.md`** *(NEXT)*
   - Rewrite `AGENTS.md` (~120 lines, accurate v2 map/rules/commands/never-do).
   - Rewrite `README.md` (local Oracle setup, `seed_demo`, `verify_stock`, `--keepdb`).
   - Write `docs/ARCHITECTURE.md` (single source of truth; fold security checklist + lasting notes), then delete `docs/OVERHAUL-PLAN.md` and the `AGENTS.md` pointer line.
