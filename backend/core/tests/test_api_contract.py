@@ -3,10 +3,13 @@ from django.test import SimpleTestCase
 from django.test import RequestFactory
 from rest_framework.exceptions import (
     AuthenticationFailed,
+    MethodNotAllowed,
+    NotAcceptable,
     NotAuthenticated,
     NotFound,
     PermissionDenied,
     Throttled,
+    UnsupportedMediaType,
     ValidationError,
 )
 from rest_framework.request import Request
@@ -91,6 +94,31 @@ class ExceptionHandlerTests(SimpleTestCase):
 
     def test_throttled(self):
         self.assert_error(Throttled(), 429, "throttled")
+
+    def test_throttled_preserves_retry_after_header(self):
+        response = custom_exception_handler(Throttled(wait=42.2), {})
+
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.data["code"], "throttled")
+        self.assertEqual(response["Retry-After"], "43")
+
+    def test_method_not_allowed_not_acceptable_and_unsupported_media_type(self):
+        with self.assertNoLogs("core.exceptions", level="ERROR"):
+            self.assert_error(
+                MethodNotAllowed("DELETE"),
+                405,
+                "method_not_allowed",
+            )
+            self.assert_error(
+                NotAcceptable(),
+                406,
+                "not_acceptable",
+            )
+            self.assert_error(
+                UnsupportedMediaType("text/plain"),
+                415,
+                "unsupported_media_type",
+            )
 
     def test_invalid_status_transition(self):
         self.assert_error(

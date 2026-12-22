@@ -2,14 +2,18 @@ import logging
 
 from django.http import Http404
 from rest_framework.exceptions import (
+    APIException,
     AuthenticationFailed,
+    MethodNotAllowed,
+    NotAcceptable,
     NotAuthenticated,
     NotFound,
+    ParseError,
     PermissionDenied,
     Throttled,
+    UnsupportedMediaType,
     ValidationError,
 )
-from rest_framework.exceptions import APIException
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
@@ -113,6 +117,9 @@ def custom_exception_handler(exc, context):
             getattr(request, "path", "-"),
         )
 
+    drf_response = exception_handler(exc, context)
+    headers = dict(drf_response.headers) if drf_response is not None else {}
+
     if isinstance(exc, InvalidStatusTransition):
         code = "invalid_status_transition"
         status_code = 409
@@ -124,7 +131,7 @@ def custom_exception_handler(exc, context):
         code = exc.default_code
         status_code = 409
         message = str(exc.default_detail)
-    elif isinstance(exc, (ValidationError,)):
+    elif isinstance(exc, (ValidationError, ParseError)):
         code = "validation_error"
         status_code = 400
         message = "Validation error."
@@ -140,47 +147,57 @@ def custom_exception_handler(exc, context):
         code = "not_found"
         status_code = 404
         message = "The requested resource was not found."
+    elif isinstance(exc, MethodNotAllowed):
+        code = "method_not_allowed"
+        status_code = 405
+        message = "Method not allowed."
+    elif isinstance(exc, NotAcceptable):
+        code = "not_acceptable"
+        status_code = 406
+        message = "Could not satisfy the request Accept header."
+    elif isinstance(exc, UnsupportedMediaType):
+        code = "unsupported_media_type"
+        status_code = 415
+        message = "Unsupported media type in request."
     elif isinstance(exc, Throttled):
         code = "throttled"
         status_code = 429
         message = "Request limit exceeded."
-    else:
-        response = exception_handler(exc, context)
-        if response is not None:
-            status_code = response.status_code
-            if status_code == 400:
-                code = "validation_error"
-                message = "Validation error."
-            elif status_code == 401:
-                code = "not_authenticated"
-                message = "Authentication credentials were not provided or are invalid."
-            elif status_code == 403:
-                code = "permission_denied"
-                message = "You do not have permission to perform this action."
-            elif status_code == 404:
-                code = "not_found"
-                message = "The requested resource was not found."
-            elif status_code == 429:
-                code = "throttled"
-                message = "Request limit exceeded."
-            else:
-                code = "unexpected_error"
-                message = "An unexpected error occurred."
-                logger.exception("Unhandled API exception", exc_info=exc)
+    elif drf_response is not None:
+        status_code = drf_response.status_code
+        if status_code == 400:
+            code = "validation_error"
+            message = "Validation error."
+        elif status_code == 401:
+            code = "not_authenticated"
+            message = "Authentication credentials were not provided or are invalid."
+        elif status_code == 403:
+            code = "permission_denied"
+            message = "You do not have permission to perform this action."
+        elif status_code == 404:
+            code = "not_found"
+            message = "The requested resource was not found."
+        elif status_code == 405:
+            code = "method_not_allowed"
+            message = "Method not allowed."
+        elif status_code == 406:
+            code = "not_acceptable"
+            message = "Could not satisfy the request Accept header."
+        elif status_code == 415:
+            code = "unsupported_media_type"
+            message = "Unsupported media type in request."
+        elif status_code == 429:
+            code = "throttled"
+            message = "Request limit exceeded."
         else:
             code = "unexpected_error"
-            status_code = 500
             message = "An unexpected error occurred."
             logger.exception("Unhandled API exception", exc_info=exc)
-
-        return Response(
-            {
-                "code": code,
-                "message": message,
-                "details": _details(getattr(exc, "detail", {})),
-            },
-            status=status_code,
-        )
+    else:
+        code = "unexpected_error"
+        status_code = 500
+        message = "An unexpected error occurred."
+        logger.exception("Unhandled API exception", exc_info=exc)
 
     response_detail = getattr(exc, "detail", {})
     return Response(
@@ -190,4 +207,5 @@ def custom_exception_handler(exc, context):
             "details": _details(response_detail),
         },
         status=status_code,
+        headers=headers or None,
     )
