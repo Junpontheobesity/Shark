@@ -34,3 +34,16 @@ class CheckOracleConnectionCommandTests(TestCase):
 
         self.assertIn("Oracle connection failed", str(raised.exception))
         self.assertNotIn(secret, str(raised.exception))
+
+    def test_restore_script_uses_source_schema_when_remapping(self):
+        from pathlib import Path
+
+        repo_root = Path(__file__).resolve().parents[3]
+        script_text = (repo_root / "scripts" / "restore_shark.cmd").read_text(
+            encoding="utf-8"
+        )
+        _, else_branch = script_text.split(") else (", 1)
+        remap_block, _ = else_branch.split(")", 1)
+        self.assertIn("SCHEMAS=%SOURCE_SCHEMA%", remap_block)
+        self.assertIn("REMAP_SCHEMA=%SOURCE_SCHEMA%:%SCHEMA%", remap_block)
+        self.assertNotIn("SCHEMAS=%SCHEMA%", remap_block)
