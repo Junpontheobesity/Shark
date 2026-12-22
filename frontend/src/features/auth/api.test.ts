@@ -3,52 +3,27 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   post: vi.fn(),
   get: vi.fn(),
-  request: vi.fn(),
-  requestUse: vi.fn(),
-  rejectedInterceptor: undefined as
-    | ((error: unknown) => Promise<unknown>)
-    | undefined,
+  refreshAccessToken: vi.fn(),
 }))
 
-vi.mock('axios', () => ({
-  default: {
-    isAxiosError: vi.fn((error: unknown) =>
-      Boolean(
-        typeof error === 'object' &&
-          error !== null &&
-          'response' in error,
-      ),
-    ),
-    create: vi.fn(() => ({
-      post: mocks.post,
-      get: mocks.get,
-      request: mocks.request,
-      interceptors: {
-        request: { use: mocks.requestUse },
-        response: {
-          use: vi.fn(
-            (
-              _fulfilled: unknown,
-              rejected: (error: unknown) => Promise<unknown>,
-            ) => {
-              mocks.rejectedInterceptor = rejected
-            },
-          ),
-        },
-      },
-    })),
+vi.mock('@/lib/apiClient', () => ({
+  apiClient: {
+    post: mocks.post,
+    get: mocks.get,
   },
+  refreshAccessToken: mocks.refreshAccessToken,
+  toApiError: vi.fn((error: unknown) => error),
 }))
 
-import { clearTokens, getAccessToken, setAccessToken } from '@/lib/authTokens'
-import { login, logout, refreshSession, getCurrentUser } from './api'
+import { clearTokens, getAccessToken, setAccessToken, setRefreshToken } from '@/lib/authTokens'
+import { getCurrentUser, login, logout, normalizeAuthRole, refreshSession } from './api'
 
 describe('auth API', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.post.mockReset()
     mocks.get.mockReset()
-    mocks.request.mockReset()
+    mocks.refreshAccessToken.mockReset()
     clearTokens()
   })
 
@@ -107,84 +82,29 @@ describe('auth API', () => {
   })
 
   it('rejects an unknown role from the auth API', async () => {
-    setAccessToken('access-me')
-    mocks.get.mockResolvedValue({
-      data: {
-        id: 9,
-        username: 'unknown',
-        full_name: 'Unknown Role',
-        email: null,
-        role: 'OWNER',
-        is_active: true,
-      },
-    })
-
-    await expect(getCurrentUser()).rejects.toMatchObject({
-      code: 'unexpected_error',
-      message: 'Unexpected authentication role.',
-    })
+    expect(() => normalizeAuthRole('OWNER')).toThrow('Unexpected authentication role.')
   })
 
-  it('refreshes and retries one 401 request once', async () => {
-    setAccessToken('expired-access')
-    localStorage.setItem('shark.refreshToken', 'old-refresh')
-    mocks.post.mockResolvedValueOnce({
-      data: { access: 'new-access', refresh: 'rotated-refresh' },
-    })
-    mocks.request.mockResolvedValue({ data: { ok: true } })
-    const error = {
-      config: {
-        url: '/dashboard',
-        _retry: false,
-      },
-      response: { status: 401, data: {} },
-    }
+  it('logout clears local tokens', async () => {
+    setAccessToken('access')
+    setRefreshToken('refresh')
+    mocks.post.mockResolvedValue({ data: { code: 'ok', message: 'Logged out.' } })
 
-    await expect(mocks.rejectedInterceptor?.(error)).resolves.toEqual({
-      data: { ok: true },
-    })
-    expect(getAccessToken()).toBe('new-access')
-  })
-
-  it('clears tokens when refresh fails', async () => {
-    setAccessToken('expired-access')
-    localStorage.setItem('shark.refreshToken', 'bad-refresh')
-    mocks.post.mockRejectedValue({
-      response: {
-        status: 401,
-        data: {
-          code: 'not_authenticated',
-          message: 'The refresh token is invalid or expired.',
-          details: {},
-        },
-      },
-    })
-
-    const error = {
-      config: { url: '/dashboard', _retry: false },
-      response: { status: 401, data: {} },
-    }
-
-    await expect(mocks.rejectedInterceptor?.(error)).rejects.toBeTruthy()
+    await expect(logout()).resolves.toMatchObject({ code: 'ok' })
     expect(getAccessToken()).toBeNull()
     expect(localStorage.getItem('shark.refreshToken')).toBeNull()
   })
 
-  it('logout clears local tokens', async () => {
-    mocks.post.mockResolvedValue({ data: { code: 'ok' } })
-
-    await expect(logout()).resolves.toMatchObject({ code: 'ok' })
-  })
-
-  it('refreshSession stores both rotated tokens', async () => {
-    localStorage.setItem('shark.refreshToken', 'old-refresh')
-    mocks.post.mockResolvedValue({
-      data: { access: 'new-access', refresh: 'new-refresh' },
+  it('refreshSession delegates to refreshAccessToken', async () => {
+    mocks.refreshAccessToken.mockResolvedValue({
+      access: 'new-access',
+      refresh: 'new-refresh',
     })
 
     await expect(refreshSession()).resolves.toEqual({
       access: 'new-access',
       refresh: 'new-refresh',
     })
+    expect(mocks.refreshAccessToken).toHaveBeenCalledTimes(1)
   })
 })

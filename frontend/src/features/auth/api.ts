@@ -1,47 +1,14 @@
-import axios, { type AxiosError, type AxiosRequestConfig } from 'axios'
-import {
-  clearTokens,
-  getAccessToken,
-  getRefreshToken,
-  setAccessToken,
-  setRefreshToken,
-} from '@/lib/authTokens'
+import { apiClient, refreshAccessToken, toApiError } from '@/lib/apiClient'
+import { clearTokens, getRefreshToken } from '@/lib/authTokens'
 import {
   ApiError,
-  type AuthRole,
-  type ApiErrorShape,
   type AuthLoginResponse,
   type AuthRefreshResponse,
+  type AuthRole,
   type AuthUser,
 } from '@/types/auth'
 
-interface RetriableConfig extends AxiosRequestConfig {
-  _retry?: boolean
-}
-
-const baseURL =
-  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1'
-
-export function toApiError(error: unknown): ApiError {
-  if (axios.isAxiosError(error)) {
-    const data = error.response?.data as Partial<ApiErrorShape> | undefined
-    return new ApiError({
-      code: data?.code ?? 'unexpected_error',
-      message:
-        data?.message ??
-        (error.response?.status === 401
-          ? 'Authentication credentials were not provided or are invalid.'
-          : 'An unexpected error occurred.'),
-      details: data?.details ?? {},
-    })
-  }
-
-  return new ApiError({
-    code: 'unexpected_error',
-    message: 'An unexpected error occurred.',
-    details: {},
-  })
-}
+export { apiClient, toApiError }
 
 export function normalizeAuthRole(role: string): AuthRole {
   if (role === 'ADMIN' || role === 'admin') return 'admin'
@@ -55,56 +22,6 @@ export function normalizeAuthRole(role: string): AuthRole {
   })
 }
 
-const plainAxios = axios.create({ baseURL })
-
-export const apiClient = axios.create({ baseURL })
-
-apiClient.interceptors.request.use((config) => {
-  const accessToken = getAccessToken()
-  if (accessToken) {
-    config.headers.Authorization = `Bearer ${accessToken}`
-  }
-  return config
-})
-
-apiClient.interceptors.response.use(
-  (response) => response,
-  async (error: AxiosError) => {
-    const config = error.config as RetriableConfig | undefined
-    const status = error.response?.status
-    const url = config?.url ?? ''
-    const excluded =
-      url.includes('/auth/login/') ||
-      url.includes('/auth/refresh/') ||
-      url.includes('/auth/logout/')
-
-    if (status !== 401 || !config || config._retry || excluded) {
-      throw toApiError(error)
-    }
-
-    const refreshToken = getRefreshToken()
-    if (!refreshToken) {
-      clearTokens()
-      window.dispatchEvent(new Event('shark:auth-logout'))
-      throw toApiError(error)
-    }
-
-    config._retry = true
-    try {
-      const refreshed = await refreshSession()
-      setAccessToken(refreshed.access)
-      setRefreshToken(refreshed.refresh)
-      config.headers ??= {}
-      config.headers.Authorization = `Bearer ${refreshed.access}`
-      return await apiClient.request(config)
-    } catch {
-      clearTokens()
-      window.dispatchEvent(new Event('shark:auth-logout'))
-      throw toApiError(error)
-    }
-  },
-)
-
 export async function login(input: {
   username: string
   password: string
@@ -117,20 +34,7 @@ export async function login(input: {
 }
 
 export async function refreshSession(): Promise<AuthRefreshResponse> {
-  const refresh = getRefreshToken()
-  if (!refresh) {
-    throw new ApiError({
-      code: 'not_authenticated',
-      message: 'The refresh token is missing.',
-      details: {},
-    })
-  }
-
-  const response = await plainAxios.post<AuthRefreshResponse>(
-    '/auth/refresh/',
-    { refresh },
-  )
-  return response.data
+  return refreshAccessToken()
 }
 
 export async function getCurrentUser(): Promise<AuthUser> {

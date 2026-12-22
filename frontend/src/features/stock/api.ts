@@ -1,4 +1,4 @@
-import { apiClient } from '@/features/auth/api'
+import { apiClient } from '@/lib/apiClient'
 import type {
   AdjustmentInput,
   IssueInput,

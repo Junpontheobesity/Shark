@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { ImagePlus, Trash2, Upload } from 'lucide-react'
-import { apiClient } from '@/features/auth/api'
+import { apiClient } from '@/lib/apiClient'
 import { Button } from '@/components/ui/button'
 
 interface CatalogImageFieldProps {

@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
 }))
 
-vi.mock('@/features/auth/api', () => ({
+vi.mock('@/lib/apiClient', () => ({
   apiClient: {
     get: mocks.get,
   },

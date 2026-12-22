@@ -47,7 +47,7 @@ const mocks = vi.hoisted(() => ({
   productParams: undefined as Record<string, unknown> | undefined,
 }))
 
-vi.mock('@/features/auth/api', () => ({
+vi.mock('@/lib/apiClient', () => ({
   apiClient: { get: mocks.imageGet },
 }))
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ImageIcon } from 'lucide-react'
-import { apiClient } from '@/features/auth/api'
+import { apiClient } from '@/lib/apiClient'
 
 interface CatalogImageProps {
   imageUrl: string | null | undefined

@@ -27,16 +27,19 @@ export interface ApiErrorShape {
   code: string
   message: string
   details: ApiErrorDetails
+  status?: number
 }
 
 export class ApiError extends Error implements ApiErrorShape {
   code: string
   details: ApiErrorDetails
+  status?: number
 
   constructor(shape: ApiErrorShape) {
     super(shape.message)
     this.name = 'ApiError'
     this.code = shape.code
     this.details = shape.details
+    this.status = shape.status
   }
 }

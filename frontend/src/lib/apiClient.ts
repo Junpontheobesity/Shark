@@ -1,0 +1,125 @@
+import axios, { type AxiosError, type AxiosRequestConfig } from 'axios'
+import {
+  clearTokens,
+  getAccessToken,
+  getRefreshToken,
+  setAccessToken,
+  setRefreshToken,
+} from '@/lib/authTokens'
+import {
+  ApiError,
+  type ApiErrorShape,
+  type AuthRefreshResponse,
+} from '@/types/auth'
+
+interface RetriableConfig extends AxiosRequestConfig {
+  _retry?: boolean
+}
+
+const baseURL =
+  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1'
+
+export function toApiError(error: unknown): ApiError {
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status
+    const data = error.response?.data as Partial<ApiErrorShape> | undefined
+    return new ApiError({
+      code: data?.code ?? 'unexpected_error',
+      message:
+        data?.message ??
+        (status === 401
+          ? 'Authentication credentials were not provided or are invalid.'
+          : 'An unexpected error occurred.'),
+      details: data?.details ?? {},
+      status,
+    })
+  }
+
+  return new ApiError({
+    code: 'unexpected_error',
+    message: 'An unexpected error occurred.',
+    details: {},
+  })
+}
+
+const plainAxios = axios.create({ baseURL })
+
+export const apiClient = axios.create({ baseURL })
+
+let refreshPromise: Promise<AuthRefreshResponse> | null = null
+
+export async function refreshAccessToken(): Promise<AuthRefreshResponse> {
+  if (refreshPromise) {
+    return refreshPromise
+  }
+
+  const refresh = getRefreshToken()
+  if (!refresh) {
+    throw new ApiError({
+      code: 'not_authenticated',
+      message: 'The refresh token is missing.',
+      details: {},
+    })
+  }
+
+  refreshPromise = plainAxios
+    .post<AuthRefreshResponse>('/auth/refresh/', { refresh })
+    .then((response) => {
+      setAccessToken(response.data.access)
+      setRefreshToken(response.data.refresh)
+      return response.data
+    })
+    .catch((refreshError: unknown) => {
+      clearTokens()
+      window.dispatchEvent(new Event('shark:auth-logout'))
+      throw toApiError(refreshError)
+    })
+    .finally(() => {
+      refreshPromise = null
+    })
+
+  return refreshPromise
+}
+
+apiClient.interceptors.request.use((config) => {
+  const accessToken = getAccessToken()
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`
+  }
+  return config
+})
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const config = error.config as RetriableConfig | undefined
+    const status = error.response?.status
+    const url = config?.url ?? ''
+    const excluded =
+      url.includes('/auth/login/') ||
+      url.includes('/auth/refresh/') ||
+      url.includes('/auth/logout/')
+
+    if (status !== 401 || !config || config._retry || excluded) {
+      throw toApiError(error)
+    }
+
+    if (!getRefreshToken()) {
+      clearTokens()
+      window.dispatchEvent(new Event('shark:auth-logout'))
+      throw toApiError(error)
+    }
+
+    config._retry = true
+    let refreshed: AuthRefreshResponse
+    try {
+      refreshed = await refreshAccessToken()
+    } catch {
+      throw toApiError(error)
+    }
+
+    config.headers ??= {}
+    config.headers.Authorization = `Bearer ${refreshed.access}`
+    return await apiClient.request(config)
+  },
+)
