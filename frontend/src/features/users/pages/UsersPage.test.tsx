@@ -266,4 +266,17 @@ describe('UsersPage', () => {
       )
     })
   })
+
+  it('normalizes invalid page query params to page 1', () => {
+    for (const raw of ['abc', '0', '-3', '1.5']) {
+      mocks.queryParams.length = 0
+      const view = render(
+        <MemoryRouter initialEntries={[`/users?page=${raw}`]}>
+          <UsersPage />
+        </MemoryRouter>,
+      )
+      expect(mocks.queryParams.at(-1)).toEqual({ page: 1, page_size: 20 })
+      view.unmount()
+    }
+  })
 })

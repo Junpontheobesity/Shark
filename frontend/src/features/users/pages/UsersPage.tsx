@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
+import { PageHeader } from '@/components/shared/PageHeader'
 import { RoleBadge } from '@/components/shared/RoleBadge'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -11,10 +12,15 @@ import { useUsers } from '../hooks'
 import { UserDialog } from '../components/UserDialog'
 import { UserRowActions } from '../components/UserRowActions'
 
+function positivePage(value: string | null): number {
+  const page = Number(value ?? '1')
+  return Number.isInteger(page) && page > 0 ? page : 1
+}
+
 export function UsersPage() {
   const { role } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
-  const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1)
+  const page = positivePage(searchParams.get('page'))
   const pageSize = 20
   const users = useUsers({ page, page_size: pageSize })
   const [createOpen, setCreateOpen] = useState(false)
@@ -68,22 +74,18 @@ export function UsersPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            Users
-          </h1>
-          <p className="mt-0.5 text-sm text-secondary">
-            Admin and storekeeper accounts with role-based permissions
-          </p>
-        </div>
-        {role === 'admin' && (
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus aria-hidden="true" className="size-4" />
-            New user
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Users"
+        description="Admin and storekeeper accounts with role-based permissions"
+        actions={
+          role === 'admin' ? (
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus aria-hidden="true" className="size-4" />
+              New user
+            </Button>
+          ) : undefined
+        }
+      />
       <DataTable
         columns={columns}
         rows={users.data?.results ?? []}
@@ -93,9 +95,14 @@ export function UsersPage() {
         total={users.data?.count ?? 0}
         sort={null}
         onPageChange={(nextPage) => {
-          const next = new URLSearchParams(searchParams)
-          next.set('page', String(nextPage))
-          setSearchParams(next)
+          setSearchParams(
+            (current) => {
+              const next = new URLSearchParams(current)
+              next.set('page', String(nextPage))
+              return next
+            },
+            { replace: true },
+          )
         }}
         onSortChange={() => undefined}
         isLoading={users.isLoading}
