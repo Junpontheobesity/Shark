@@ -32,7 +32,11 @@ export function UserRowActions({ user }: UserRowActionsProps) {
       )
     } catch (error) {
       if (error instanceof ApiError) {
-        toast.error(detailMessage(error.details.detail) ?? error.message)
+        toast.error(
+          detailMessage(error.details.detail) ??
+            detailMessage(error.details.is_active) ??
+            error.message,
+        )
       } else {
         toast.error(`Could not ${action.toLowerCase()} ${user.full_name}.`)
       }

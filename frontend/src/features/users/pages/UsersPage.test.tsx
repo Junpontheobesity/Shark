@@ -239,4 +239,31 @@ describe('UsersPage', () => {
       )
     })
   })
+
+  it('shows is_active error message for self-deactivation attempts', async () => {
+    mocks.updateMutate.mockRejectedValue(
+      new ApiError({
+        code: 'validation_error',
+        message: 'Validation error.',
+        details: {
+          is_active: ['An admin cannot deactivate themselves.'],
+        },
+      }),
+    )
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <UsersPage />
+      </MemoryRouter>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Deactivate Warehouse Keeper' }))
+    await user.click(screen.getByRole('button', { name: 'Deactivate' }))
+
+    await waitFor(() => {
+      expect(mocks.toastError).toHaveBeenCalledWith(
+        'An admin cannot deactivate themselves.',
+      )
+    })
+  })
 })

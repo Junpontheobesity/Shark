@@ -138,4 +138,65 @@ describe('UserDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Creating user' }))
     expect(mocks.createMutate).not.toHaveBeenCalled()
   })
+
+  it('toasts error message when create returns an ApiError with empty details', async () => {
+    mocks.createMutate.mockRejectedValue(
+      new ApiError({
+        code: 'permission_denied',
+        message: 'You do not have permission to perform this action.',
+        details: {},
+        status: 403,
+      }),
+    )
+    const user = userEvent.setup()
+    render(
+      <UserDialog open onOpenChange={vi.fn()} user={null} />,
+    )
+
+    await user.type(screen.getByLabelText(/Username/), 'keeper')
+    await user.type(screen.getByLabelText(/Full name/), 'Warehouse Keeper')
+    await user.type(screen.getByLabelText(/^Password/), 'Strong-password-42')
+    await user.type(screen.getByLabelText(/^Confirm password/), 'Strong-password-42')
+    await user.click(screen.getByRole('button', { name: 'Create user' }))
+
+    await vi.waitFor(() =>
+      expect(mocks.toastError).toHaveBeenCalledWith(
+        'You do not have permission to perform this action.',
+      ),
+    )
+  })
+
+  it('toasts error message when edit returns an ApiError with empty details', async () => {
+    mocks.updateMutate.mockRejectedValue(
+      new ApiError({
+        code: 'unexpected_error',
+        message: 'Server temporarily unavailable.',
+        details: {},
+        status: 500,
+      }),
+    )
+    const user = userEvent.setup()
+    render(
+      <UserDialog
+        open
+        onOpenChange={vi.fn()}
+        user={{
+          id: 8,
+          username: 'keeper',
+          full_name: 'Warehouse Keeper',
+          email: 'keeper@example.com',
+          role: 'STOREKEEPER',
+          is_active: true,
+        }}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    await vi.waitFor(() =>
+      expect(mocks.toastError).toHaveBeenCalledWith(
+        'Server temporarily unavailable.',
+      ),
+    )
+  })
 })

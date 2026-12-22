@@ -100,6 +100,7 @@ export function UserDialog({
       onOpenChange(false)
     } catch (error) {
       if (error instanceof ApiError) {
+        let mapped = false
         let unmapped = false
         for (const [field, messages] of Object.entries(error.details)) {
           if (
@@ -109,6 +110,7 @@ export function UserDialog({
             field === 'password' ||
             field === 'role'
           ) {
+            mapped = true
             createForm.setError(field as keyof CreateUserFormValues, {
               message: Array.isArray(messages) ? messages[0] : messages,
             })
@@ -116,11 +118,11 @@ export function UserDialog({
             unmapped = true
           }
         }
-        if (unmapped) {
+        const detail = detailMessage(error.details.detail)
+        if (detail) {
+          toast.error(detail)
+        } else if (unmapped || !mapped) {
           toast.error(error.message)
-        } else {
-          const detail = detailMessage(error.details.detail)
-          if (detail) toast.error(detail)
         }
       } else {
         toast.error('The user could not be created.')
@@ -140,6 +142,7 @@ export function UserDialog({
       onOpenChange(false)
     } catch (error) {
       if (error instanceof ApiError) {
+        let mapped = false
         let unmapped = false
         for (const [field, messages] of Object.entries(error.details)) {
           if (
@@ -147,6 +150,7 @@ export function UserDialog({
             field === 'email' ||
             field === 'role'
           ) {
+            mapped = true
             updateForm.setError(field as keyof UpdateUserFormValues, {
               message: Array.isArray(messages) ? messages[0] : messages,
             })
@@ -154,11 +158,11 @@ export function UserDialog({
             unmapped = true
           }
         }
-        if (unmapped) {
+        const detail = detailMessage(error.details.detail)
+        if (detail) {
+          toast.error(detail)
+        } else if (unmapped || !mapped) {
           toast.error(error.message)
-        } else {
-          const detail = detailMessage(error.details.detail)
-          if (detail) toast.error(detail)
         }
       } else {
         toast.error('The user could not be updated.')
