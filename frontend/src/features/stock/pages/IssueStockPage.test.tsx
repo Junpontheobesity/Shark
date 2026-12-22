@@ -116,8 +116,17 @@ describe('IssueStockPage', () => {
     await user.type(within(row).getByRole('spinbutton', { name: 'Quantity for line item 1' }), '2')
 
     await user.click(screen.getByRole('button', { name: 'Issue stock' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Confirm stock issue?')).toBeInTheDocument()
+    expect(within(dialog).getByText(/Issue 1 line \(2 units\) for Internal use\?/)).toBeInTheDocument()
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm issue' }))
     await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(1))
+    expect(mocks.regenerateRequestKey).not.toHaveBeenCalled()
+
     await user.click(screen.getByRole('button', { name: 'Issue stock' }))
+    const retryDialog = await screen.findByRole('dialog')
+    await user.click(within(retryDialog).getByRole('button', { name: 'Confirm issue' }))
     await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(2))
 
     expect(mocks.mutateAsync).toHaveBeenNthCalledWith(1, {
@@ -153,6 +162,8 @@ describe('IssueStockPage', () => {
     await user.type(within(row).getByRole('spinbutton', { name: 'Quantity for line item 1' }), '2')
 
     await user.click(screen.getByRole('button', { name: 'Issue stock' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm issue' }))
 
     expect(await within(row).findByRole('alert')).toHaveTextContent(
       'Insufficient stock for Wireless Speaker: 1 available, 2 requested.',
@@ -189,6 +200,9 @@ describe('IssueStockPage', () => {
       target: { value: ' phone-a \nphone-b ' },
     })
     await user.click(screen.getByRole('button', { name: 'Issue stock' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/1 line \(2 units, 2 serial numbers\) for Sale\?/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm issue' }))
 
     await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(1))
     expect(mocks.mutateAsync).toHaveBeenCalledWith({
@@ -208,5 +222,88 @@ describe('IssueStockPage', () => {
 
     expect(screen.getByRole('button', { name: 'Issuing stock...' })).toBeDisabled()
     expect(screen.getByRole('form', { name: 'Issue stock form' })).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('cancelling or pressing Escape in confirm dialog preserves values and restores focus', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    fireEvent.change(screen.getByLabelText('Reason'), {
+      target: { value: 'INTERNAL_USE' },
+    })
+    const row = screen.getByRole('group', { name: 'Line item 1' })
+    await user.click(within(row).getByRole('combobox', { name: 'Select product' }))
+    await user.click(screen.getByRole('option', { name: /SPK-012.*Wireless Speaker/ }))
+    await user.clear(within(row).getByRole('spinbutton', { name: 'Quantity for line item 1' }))
+    await user.type(within(row).getByRole('spinbutton', { name: 'Quantity for line item 1' }), '1')
+
+    const submitButton = screen.getByRole('button', { name: 'Issue stock' })
+    await user.click(submitButton)
+    const cancelDialog = await screen.findByRole('dialog')
+    await user.click(within(cancelDialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+    expect(submitButton).toHaveFocus()
+    expect(screen.getByLabelText('Reason')).toHaveValue('INTERNAL_USE')
+
+    await user.click(submitButton)
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+    expect(submitButton).toHaveFocus()
+    expect(within(row).getByRole('spinbutton', { name: 'Quantity for line item 1' })).toHaveValue(1)
+  })
+
+  it('submits only once when confirm issue is double-clicked', async () => {
+    const user = userEvent.setup()
+    mocks.mutateAsync.mockImplementation(() => new Promise(() => undefined))
+    renderPage()
+
+    fireEvent.change(screen.getByLabelText('Reason'), {
+      target: { value: 'INTERNAL_USE' },
+    })
+    const row = screen.getByRole('group', { name: 'Line item 1' })
+    await user.click(within(row).getByRole('combobox', { name: 'Select product' }))
+    await user.click(screen.getByRole('option', { name: /SPK-012.*Wireless Speaker/ }))
+
+    await user.click(screen.getByRole('button', { name: 'Issue stock' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.dblClick(within(dialog).getByRole('button', { name: 'Confirm issue' }))
+
+    expect(mocks.mutateAsync).toHaveBeenCalledTimes(1)
+  })
+
+  it('surfaces 409 idempotency_conflict without regenerating request key', async () => {
+    const user = userEvent.setup()
+    const { ApiError } = await import('@/lib/apiClient')
+    const conflictMessage =
+      'The request key was already used with a different stock operation or payload.'
+    mocks.mutateAsync.mockRejectedValueOnce(
+      new ApiError({
+        code: 'idempotency_conflict',
+        status: 409,
+        message: conflictMessage,
+        details: {},
+      }),
+    )
+    renderPage()
+
+    fireEvent.change(screen.getByLabelText('Reason'), {
+      target: { value: 'INTERNAL_USE' },
+    })
+    const row = screen.getByRole('group', { name: 'Line item 1' })
+    await user.click(within(row).getByRole('combobox', { name: 'Select product' }))
+    await user.click(screen.getByRole('option', { name: /SPK-012.*Wireless Speaker/ }))
+
+    await user.click(screen.getByRole('button', { name: 'Issue stock' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm issue' }))
+
+    await waitFor(() => {
+      expect(mocks.toastError).toHaveBeenCalledWith(conflictMessage)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(mocks.regenerateRequestKey).not.toHaveBeenCalled()
   })
 })

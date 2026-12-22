@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Lock } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Spinner } from '@/components/shared/Spinner'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -16,7 +17,18 @@ import {
   type AdjustStockFormInput,
   type AdjustStockFormValues,
 } from '../schemas'
+import type { AdjustmentLineInput } from '../types'
 import { useRequestKey } from '../useRequestKey'
+import {
+  formatAdjustConfirmDescription,
+  type AdjustConfirmLine,
+} from '../utils'
+
+interface PendingAdjustmentPayload {
+  note: string
+  lines: AdjustmentLineInput[]
+  summaryLines: AdjustConfirmLine[]
+}
 
 function createInitialLine(): AdjustStockFormInput['lines'][number] {
   return {
@@ -29,6 +41,9 @@ function createInitialLine(): AdjustStockFormInput['lines'][number] {
 export function AdjustStockPage() {
   const [search, setSearch] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [pendingPayload, setPendingPayload] =
+    useState<PendingAdjustmentPayload | null>(null)
+  const submitButtonRef = useRef<HTMLButtonElement>(null)
   const productSearch = useProductSearch(search)
   const adjust = useAdjustStock()
   const { requestKey, regenerateRequestKey } = useRequestKey()
@@ -47,29 +62,48 @@ export function AdjustStockPage() {
   const products = productSearch.data?.results ?? []
   const pending = adjust.isPending || submitting
 
-  async function submit(values: AdjustStockFormValues) {
+  function prepareAdjustment(values: AdjustStockFormValues) {
     if (pending) return
+
+    const summaryLines: AdjustConfirmLine[] = []
+    const lines: AdjustmentLineInput[] = values.lines.map((line) => {
+      const delta = line.counted_quantity - line.product.quantity_on_hand
+      const serials =
+        line.product.tracks_serial === 1 && delta !== 0
+          ? (line.serials ?? [])
+              .map((serial) => serial.trim().toUpperCase())
+              .filter(Boolean)
+          : undefined
+      summaryLines.push({
+        product: line.product,
+        counted_quantity: line.counted_quantity,
+        serials,
+      })
+      return {
+        product: line.product.id,
+        counted_quantity: line.counted_quantity,
+        ...(serials ? { serials } : {}),
+      }
+    })
+
+    setPendingPayload({
+      note: values.note,
+      lines,
+      summaryLines,
+    })
+  }
+
+  async function confirmSubmit() {
+    if (pending || !pendingPayload) return
 
     setSubmitting(true)
     try {
       await adjust.mutateAsync({
         request_key: requestKey,
-        note: values.note,
-        lines: values.lines.map((line) => {
-          const delta = line.counted_quantity - line.product.quantity_on_hand
-          return {
-            product: line.product.id,
-            counted_quantity: line.counted_quantity,
-            ...(line.product.tracks_serial === 1 && delta !== 0
-              ? {
-                  serials: (line.serials ?? [])
-                    .map((serial) => serial.trim().toUpperCase())
-                    .filter(Boolean),
-                }
-              : {}),
-          }
-        }),
+        note: pendingPayload.note,
+        lines: pendingPayload.lines,
       })
+      setPendingPayload(null)
       regenerateRequestKey()
       toast.success('Stock adjustment posted.')
       form.reset({
@@ -78,9 +112,14 @@ export function AdjustStockPage() {
       })
       setSearch('')
     } catch (error) {
+      const submittedPayload = pendingPayload
+      setPendingPayload(null)
       if (error instanceof ApiError) {
         const mapping = mapStockApiError(error, {
           getProductName: (productId) =>
+            submittedPayload.summaryLines.find(
+              (line) => line.product.id === productId,
+            )?.product.name ??
             products.find((product) => product.id === productId)?.name,
           fieldNames: {
             note: 'note',
@@ -136,7 +175,7 @@ export function AdjustStockPage() {
 
       <form
         aria-label="Adjust stock form"
-        onSubmit={(event) => void form.handleSubmit(submit)(event)}
+        onSubmit={(event) => void form.handleSubmit(prepareAdjustment)(event)}
         noValidate
         aria-busy={pending}
         className="space-y-4 rounded-lg border border-border bg-surface p-4 sm:p-5"
@@ -245,6 +284,7 @@ export function AdjustStockPage() {
 
         <div className="flex justify-end border-t border-border pt-4">
           <button
+            ref={submitButtonRef}
             type="submit"
             disabled={pending}
             aria-busy={pending || undefined}
@@ -266,6 +306,26 @@ export function AdjustStockPage() {
           </button>
         </div>
       </form>
+
+      <ConfirmDialog
+        open={pendingPayload !== null}
+        onOpenChange={(open) => {
+          if (!open && !pending) setPendingPayload(null)
+        }}
+        onConfirm={() => void confirmSubmit()}
+        title="Confirm stock adjustment?"
+        description={
+          pendingPayload
+            ? formatAdjustConfirmDescription(pendingPayload.summaryLines)
+            : ''
+        }
+        confirmLabel="Confirm adjustment"
+        confirmDisabled={pending}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          submitButtonRef.current?.focus()
+        }}
+      />
     </section>
   )
 }
