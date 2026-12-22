@@ -154,6 +154,12 @@ class StockDocumentFilterSerializer(serializers.Serializer):
 
 class StockTransactionSerializer(serializers.ModelSerializer):
     doc_type = serializers.CharField(source="doc.doc_type", read_only=True)
+    created_by_name = serializers.CharField(
+        source="doc.created_by.full_name",
+        read_only=True,
+    )
+    product_sku = serializers.CharField(source="product.sku", read_only=True)
+    product_name = serializers.CharField(source="product.name", read_only=True)
 
     class Meta:
         model = StockTransaction
@@ -161,7 +167,10 @@ class StockTransactionSerializer(serializers.ModelSerializer):
             "id",
             "doc",
             "doc_type",
+            "created_by_name",
             "product",
+            "product_sku",
+            "product_name",
             "quantity_change",
             "balance_after",
             "unit_cost",
@@ -172,6 +181,11 @@ class StockTransactionSerializer(serializers.ModelSerializer):
 
 
 class StockDocumentHeaderSerializer(serializers.ModelSerializer):
+    created_by_name = serializers.CharField(
+        source="created_by.full_name",
+        read_only=True,
+    )
+
     class Meta:
         model = StockDocument
         fields: tuple[str, ...] = (
@@ -182,6 +196,7 @@ class StockDocumentHeaderSerializer(serializers.ModelSerializer):
             "reason_code",
             "note",
             "created_by",
+            "created_by_name",
             "created_at",
         )
         read_only_fields: tuple[str, ...] = fields

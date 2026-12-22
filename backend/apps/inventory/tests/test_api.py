@@ -553,3 +553,67 @@ class StockApiTests(TestCase):
             format="json",
         )
         self.assert_error(response, 400, "validation_error")
+
+    def test_documents_and_transactions_include_user_and_product_fields_and_defer_blobs(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self.product.image = b"product-blob-bytes"
+        self.product.image_name = "product.png"
+        self.product.image_content_type = "image/png"
+        self.product.save(
+            update_fields=["image", "image_name", "image_content_type"]
+        )
+
+        self.authenticate(self.admin)
+        self.client.get("/api/v1/stock/documents/")
+
+        with CaptureQueriesContext(connection) as doc_list_queries:
+            doc_list = self.client.get("/api/v1/stock/documents/")
+        self.assertEqual(doc_list.status_code, 200)
+        doc_row = next(
+            row
+            for row in doc_list.data["results"]
+            if row["id"] == self.seed_document.id
+        )
+        self.assertEqual(doc_row["created_by_name"], self.admin.full_name)
+        for q in doc_list_queries:
+            self.assertNotIn('.IMAGE"', q["sql"].upper())
+
+        with CaptureQueriesContext(connection) as doc_detail_queries:
+            doc_detail = self.client.get(
+                f"/api/v1/stock/documents/{self.seed_document.id}/"
+            )
+        self.assertEqual(doc_detail.status_code, 200)
+        self.assertEqual(
+            doc_detail.data["created_by_name"],
+            self.admin.full_name,
+        )
+        detail_txn = doc_detail.data["transactions"][0]
+        self.assertEqual(detail_txn["created_by_name"], self.admin.full_name)
+        self.assertEqual(detail_txn["product_sku"], self.product.sku)
+        self.assertEqual(detail_txn["product_name"], self.product.name)
+        for q in doc_detail_queries:
+            self.assertNotIn('.IMAGE"', q["sql"].upper())
+
+        with CaptureQueriesContext(connection) as txn_list_queries:
+            txn_list = self.client.get("/api/v1/stock/transactions/")
+        self.assertEqual(txn_list.status_code, 200)
+        txn_row = txn_list.data["results"][0]
+        self.assertEqual(txn_row["created_by_name"], self.admin.full_name)
+        self.assertEqual(txn_row["product_sku"], self.product.sku)
+        self.assertEqual(txn_row["product_name"], self.product.name)
+        for q in txn_list_queries:
+            self.assertNotIn('.IMAGE"', q["sql"].upper())
+
+        with CaptureQueriesContext(connection) as history_queries:
+            history = self.client.get(
+                f"/api/v1/products/{self.product.id}/history/"
+            )
+        self.assertEqual(history.status_code, 200)
+        hist_row = history.data["results"][0]
+        self.assertEqual(hist_row["created_by_name"], self.admin.full_name)
+        self.assertEqual(hist_row["product_sku"], self.product.sku)
+        self.assertEqual(hist_row["product_name"], self.product.name)
+        for q in history_queries:
+            self.assertNotIn('.IMAGE"', q["sql"].upper())

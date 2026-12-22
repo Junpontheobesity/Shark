@@ -211,7 +211,15 @@ class StockDocumentDetailView(generics.RetrieveAPIView):
     queryset = StockDocument.objects.select_related("po", "created_by").prefetch_related(
         Prefetch(
             "transactions",
-            queryset=StockTransaction.objects.order_by("id"),
+            queryset=(
+                StockTransaction.objects.select_related(
+                    "doc__created_by",
+                    "product",
+                    "po_item",
+                )
+                .defer("product__image")
+                .order_by("id")
+            ),
         )
     )
 
@@ -266,6 +274,7 @@ class StockTransactionListView(generics.ListAPIView):
         queryset = (
             StockTransaction.objects.select_related(
                 "doc",
+                "doc__created_by",
                 "product",
                 "po_item",
             )
@@ -309,10 +318,13 @@ class ProductHistoryView(generics.ListAPIView):
         return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
-        product = get_object_or_404(Product, pk=self.kwargs["product_id"])
+        product = get_object_or_404(
+            Product.objects.defer("image"),
+            pk=self.kwargs["product_id"],
+        )
         return (
             StockTransaction.objects.filter(product=product)
-            .select_related("doc", "product", "po_item")
+            .select_related("doc", "doc__created_by", "product", "po_item")
             .defer("product__image")
             .order_by("-created_at", "-id")
         )
