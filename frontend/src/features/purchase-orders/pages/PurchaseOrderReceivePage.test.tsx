@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/apiClient'
 
 const mocks = vi.hoisted(() => ({
   receiveMutate: vi.fn(),
@@ -311,6 +312,17 @@ describe('PurchaseOrderReceivePage', () => {
     await user.type(quantityInput(2), '1')
     await user.click(screen.getByRole('button', { name: 'Receive stock' }))
 
+    const dialog = await screen.findByRole('dialog')
+    expect(
+      within(dialog).getByRole('heading', { name: 'Confirm stock receipt?' }),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(/2 lines \(3 units, 2 serial numbers\)/),
+    ).toBeInTheDocument()
+    expect(mocks.receiveMutate).not.toHaveBeenCalled()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm receipt' }))
+
     await waitFor(() => {
       expect(mocks.receiveMutate).toHaveBeenCalledWith({
         po: 21,
@@ -341,6 +353,12 @@ describe('PurchaseOrderReceivePage', () => {
     await user.type(quantityInput(2), '0')
     await user.click(screen.getByRole('button', { name: 'Receive stock' }))
 
+    const dialog = await screen.findByRole('dialog')
+    expect(
+      within(dialog).getByText(/1 line \(1 unit, 1 serial number\)/),
+    ).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm receipt' }))
+
     await waitFor(() => {
       expect(mocks.receiveMutate).toHaveBeenCalledWith({
         po: 21,
@@ -359,6 +377,10 @@ describe('PurchaseOrderReceivePage', () => {
     await user.type(quantityInput(2), '1')
     await user.click(screen.getByRole('button', { name: 'Receive stock' }))
 
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/1 line \(1 unit\)/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm receipt' }))
+
     await waitFor(() => {
       expect(mocks.receiveMutate).toHaveBeenCalledWith({
         po: 21,
@@ -366,6 +388,31 @@ describe('PurchaseOrderReceivePage', () => {
         lines: [{ po_item: 42, quantity: 1 }],
       })
     })
+  })
+
+  it('cancelling the confirm dialog preserves form values and does not submit', async () => {
+    const user = userEvent.setup()
+    renderReceive()
+
+    await user.clear(quantityInput(1))
+    await user.type(quantityInput(1), '1')
+    await user.type(
+      screen.getByRole('textbox', { name: 'Serial numbers for Serialized Phone' }),
+      'PHONE-A',
+    )
+    await user.click(screen.getByRole('button', { name: 'Receive stock' }))
+
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(mocks.receiveMutate).not.toHaveBeenCalled()
+    expect(quantityInput(1)).toHaveValue(1)
+    expect(
+      screen.getByRole('textbox', { name: 'Serial numbers for Serialized Phone' }),
+    ).toHaveValue('PHONE-A')
   })
 
   it('reuses the request key after failure and regenerates only after success', async () => {
@@ -378,10 +425,20 @@ describe('PurchaseOrderReceivePage', () => {
     await user.clear(quantityInput(2))
     await user.type(quantityInput(2), '1')
     await user.click(screen.getByRole('button', { name: 'Receive stock' }))
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Confirm receipt',
+      }),
+    )
     await waitFor(() => expect(mocks.receiveMutate).toHaveBeenCalledTimes(1))
     expect(mocks.regenerateRequestKey).not.toHaveBeenCalled()
 
     await user.click(await screen.findByRole('button', { name: 'Receive stock' }))
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Confirm receipt',
+      }),
+    )
     await waitFor(() => expect(mocks.receiveMutate).toHaveBeenCalledTimes(2))
     expect(mocks.receiveMutate.mock.calls[0][0].request_key).toBe(
       mocks.requestKey,
@@ -390,6 +447,77 @@ describe('PurchaseOrderReceivePage', () => {
       mocks.requestKey,
     )
     expect(mocks.regenerateRequestKey).toHaveBeenCalledTimes(1)
+  })
+
+  it('allows editing quantities and retrying with the same request key after failure', async () => {
+    mocks.receiveMutate
+      .mockRejectedValueOnce(new Error('Temporary failure'))
+      .mockResolvedValueOnce({ id: 80 })
+    const user = userEvent.setup()
+    renderReceive()
+
+    await user.clear(quantityInput(2))
+    await user.type(quantityInput(2), '1')
+    await user.click(screen.getByRole('button', { name: 'Receive stock' }))
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Confirm receipt',
+      }),
+    )
+    await waitFor(() => expect(mocks.receiveMutate).toHaveBeenCalledTimes(1))
+    expect(mocks.regenerateRequestKey).not.toHaveBeenCalled()
+
+    await user.clear(quantityInput(2))
+    await user.type(quantityInput(2), '2')
+    await user.click(screen.getByRole('button', { name: 'Receive stock' }))
+
+    const retryDialog = await screen.findByRole('dialog')
+    expect(within(retryDialog).getByText(/1 line \(2 units\)/)).toBeInTheDocument()
+    await user.click(
+      within(retryDialog).getByRole('button', { name: 'Confirm receipt' }),
+    )
+
+    await waitFor(() => expect(mocks.receiveMutate).toHaveBeenCalledTimes(2))
+    expect(mocks.receiveMutate.mock.calls[0][0]).toEqual({
+      po: 21,
+      request_key: mocks.requestKey,
+      lines: [{ po_item: 42, quantity: 1 }],
+    })
+    expect(mocks.receiveMutate.mock.calls[1][0]).toEqual({
+      po: 21,
+      request_key: mocks.requestKey,
+      lines: [{ po_item: 42, quantity: 2 }],
+    })
+    expect(mocks.regenerateRequestKey).toHaveBeenCalledTimes(1)
+  })
+
+  it('surfaces idempotency conflict errors without regenerating request key', async () => {
+    const conflictMessage =
+      'The request key was already used with a different stock operation or payload.'
+    mocks.receiveMutate.mockRejectedValueOnce(
+      new ApiError({
+        code: 'idempotency_conflict',
+        status: 409,
+        message: conflictMessage,
+        details: {},
+      }),
+    )
+    const user = userEvent.setup()
+    renderReceive()
+
+    await user.clear(quantityInput(2))
+    await user.type(quantityInput(2), '1')
+    await user.click(screen.getByRole('button', { name: 'Receive stock' }))
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Confirm receipt',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(mocks.errorToast).toHaveBeenCalledWith(conflictMessage)
+    })
+    expect(mocks.regenerateRequestKey).not.toHaveBeenCalled()
   })
 
   it('disables submit while pending and prevents duplicate submit', () => {
@@ -417,16 +545,33 @@ describe('PurchaseOrderReceivePage', () => {
       'PHONE-A',
     )
     await user.click(screen.getByRole('button', { name: 'Receive stock' }))
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Confirm receipt',
+      }),
+    )
 
-    expect(await screen.findByRole('button', { name: 'Receiving stock...' })).toBeDisabled()
-    expect(quantityInput(1)).toBeDisabled()
-    expect(quantityInput(2)).toBeDisabled()
     expect(
-      screen.getByRole('textbox', { name: 'Serial numbers for Serialized Phone' }),
+      await screen.findByRole('button', { name: 'Confirm receipt in progress' }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Receiving stock...', hidden: true }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('spinbutton', { name: /line 1$/, hidden: true }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('spinbutton', { name: /line 2$/, hidden: true }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Serial numbers for Serialized Phone',
+        hidden: true,
+      }),
     ).toBeDisabled()
   })
 
-  it('submits only once when the receive button is double-clicked', async () => {
+  it('submits only once when the confirm receipt button is double-clicked', async () => {
     mocks.receivePending = false
     mocks.receiveMutate.mockImplementation(
       () => new Promise(() => undefined),
@@ -436,8 +581,10 @@ describe('PurchaseOrderReceivePage', () => {
 
     await user.clear(quantityInput(2))
     await user.type(quantityInput(2), '1')
+    await user.click(screen.getByRole('button', { name: 'Receive stock' }))
+    const dialog = await screen.findByRole('dialog')
     await user.dblClick(
-      screen.getByRole('button', { name: 'Receive stock' }),
+      within(dialog).getByRole('button', { name: 'Confirm receipt' }),
     )
 
     expect(mocks.receiveMutate).toHaveBeenCalledTimes(1)

@@ -3,6 +3,7 @@ import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { ErrorState, LoadingState } from '@/components/shared/QueryState'
 import { Spinner } from '@/components/shared/Spinner'
 import { Button } from '@/components/ui/button'
@@ -13,7 +14,7 @@ import type { ReceiptLineInput } from '@/features/stock/types'
 import { ApiError } from '@/lib/apiClient'
 import { createReceiveSchema } from '../schemas'
 import type { PurchaseOrderLine } from '../types'
-import { outstandingQuantity } from '../utils'
+import { formatReceiptConfirmDescription, outstandingQuantity } from '../utils'
 import { ReceiveLineCard } from './ReceiveLineCard'
 import { ReceiveLineRow } from './ReceiveLineRow'
 
@@ -44,6 +45,9 @@ export function PurchaseOrderReceiveForm({
   cancelRemainderLabel = 'Cancel remainder',
 }: PurchaseOrderReceiveFormProps) {
   const [submitting, setSubmitting] = useState(false)
+  const [pendingLines, setPendingLines] = useState<ReceiptLineInput[] | null>(
+    null,
+  )
   const productIds = [...new Set(outstandingLines.map((line) => line.product))]
   const productQueries = useQueries({
     queries: productIds.map((productId) => ({
@@ -117,7 +121,7 @@ export function PurchaseOrderReceiveForm({
     })
   }
 
-  async function submit(values: ReceiveFormValues) {
+  function prepareReceipt(values: ReceiveFormValues) {
     if (isPending || !metadataReady) return
 
     const lines: ReceiptLineInput[] = []
@@ -145,10 +149,18 @@ export function PurchaseOrderReceiveForm({
       })
     }
 
+    setPendingLines(lines)
+  }
+
+  async function confirmSubmit() {
+    if (isPending || !pendingLines) return
+
     setSubmitting(true)
     try {
-      await onSubmit(lines)
+      await onSubmit(pendingLines)
+      setPendingLines(null)
     } catch (error) {
+      setPendingLines(null)
       toast.error(
         error instanceof ApiError
           ? error.message
@@ -168,7 +180,7 @@ export function PurchaseOrderReceiveForm({
   return (
     <form
       aria-label="Receive stock form"
-      onSubmit={(event) => void form.handleSubmit(submit)(event)}
+      onSubmit={(event) => void form.handleSubmit(prepareReceipt)(event)}
       noValidate
       aria-busy={isPending || metadataLoading}
       className="space-y-4"
@@ -293,6 +305,20 @@ export function PurchaseOrderReceiveForm({
           ) : 'Receive stock'}
         </button>
       </div>
+
+      <ConfirmDialog
+        open={pendingLines !== null}
+        onOpenChange={(open) => {
+          if (!open && !isPending) setPendingLines(null)
+        }}
+        onConfirm={() => void confirmSubmit()}
+        title="Confirm stock receipt?"
+        description={
+          pendingLines ? formatReceiptConfirmDescription(pendingLines) : ''
+        }
+        confirmLabel="Confirm receipt"
+        confirmDisabled={isPending}
+      />
     </form>
   )
 }

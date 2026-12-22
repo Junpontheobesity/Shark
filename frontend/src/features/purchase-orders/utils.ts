@@ -1,9 +1,44 @@
 import type { FieldErrors, UseFormGetFieldState } from 'react-hook-form'
+import type { ReceiptLineInput } from '@/features/stock/types'
 import type { PurchaseOrderFormValues } from './schemas'
 import type { PurchaseOrderLine } from './types'
 
 export function outstandingQuantity(line: PurchaseOrderLine): number {
   return Math.max(0, line.quantity_ordered - line.quantity_received)
+}
+
+export function summarizeReceiptLines(lines: ReceiptLineInput[]): {
+  lineCount: number
+  totalUnits: number
+  totalSerials: number
+} {
+  let totalUnits = 0
+  let totalSerials = 0
+
+  for (const line of lines) {
+    totalUnits += line.quantity
+    totalSerials += line.serials?.length ?? 0
+  }
+
+  return {
+    lineCount: lines.length,
+    totalUnits,
+    totalSerials,
+  }
+}
+
+export function formatReceiptConfirmDescription(
+  lines: ReceiptLineInput[],
+): string {
+  const { lineCount, totalUnits, totalSerials } = summarizeReceiptLines(lines)
+  const lineLabel = lineCount === 1 ? '1 line' : `${lineCount} lines`
+  const unitLabel = totalUnits === 1 ? '1 unit' : `${totalUnits} units`
+  const serialPart =
+    totalSerials > 0
+      ? `, ${totalSerials === 1 ? '1 serial number' : `${totalSerials} serial numbers`}`
+      : ''
+
+  return `Post receipt for ${lineLabel} (${unitLabel}${serialPart})? Stock levels and the purchase order will be updated immediately.`
 }
 
 export interface PurchaseOrderErrorSummaryItem {
