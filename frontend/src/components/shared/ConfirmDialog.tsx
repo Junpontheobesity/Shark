@@ -53,7 +53,7 @@ export function ConfirmDialog({
             disabled={confirmDisabled}
             aria-busy={confirmDisabled || undefined}
             aria-label={confirmDisabled ? `${confirmLabel} in progress` : undefined}
-            className="w-full sm:w-44"
+            className="w-full whitespace-nowrap sm:w-auto sm:min-w-44"
           >
             {confirmDisabled ? (
               <span

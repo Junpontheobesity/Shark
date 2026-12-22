@@ -24,6 +24,6 @@ describe('ConfirmDialog', () => {
     ).toBeDisabled()
     expect(
       screen.getByRole('button', { name: 'Cancel purchase order in progress' }),
-    ).toHaveClass('w-full')
+    ).toHaveClass('w-full', 'whitespace-nowrap', 'sm:w-auto', 'sm:min-w-44')
   })
 })
