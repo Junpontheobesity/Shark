@@ -63,6 +63,29 @@ export function toApiError(error: unknown): ApiError {
   })
 }
 
+async function resolveApiError(error: unknown): Promise<ApiError> {
+  if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+    const status = error.response.status
+    try {
+      const text = await error.response.data.text()
+      const data = JSON.parse(text) as Partial<ApiErrorShape>
+      return new ApiError({
+        code: data.code ?? 'unexpected_error',
+        message:
+          data.message ??
+          (status === 401
+            ? 'Authentication credentials were not provided or are invalid.'
+            : 'An unexpected error occurred.'),
+        details: data.details ?? {},
+        status,
+      })
+    } catch {
+      return toApiError(error)
+    }
+  }
+  return toApiError(error)
+}
+
 const plainAxios = axios.create({ baseURL })
 
 export const apiClient = axios.create({ baseURL })
@@ -122,13 +145,13 @@ apiClient.interceptors.response.use(
       url.includes('/auth/logout/')
 
     if (status !== 401 || !config || config._retry || excluded) {
-      throw toApiError(error)
+      throw await resolveApiError(error)
     }
 
     if (!getRefreshToken()) {
       clearTokens()
       window.dispatchEvent(new Event('shark:auth-logout'))
-      throw toApiError(error)
+      throw await resolveApiError(error)
     }
 
     config._retry = true
@@ -136,7 +159,7 @@ apiClient.interceptors.response.use(
     try {
       refreshed = await refreshAccessToken()
     } catch {
-      throw toApiError(error)
+      throw await resolveApiError(error)
     }
 
     config.headers ??= {}

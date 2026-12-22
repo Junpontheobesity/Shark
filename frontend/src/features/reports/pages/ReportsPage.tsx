@@ -1,8 +1,15 @@
-import { TriangleAlert } from 'lucide-react'
+import { Download, TriangleAlert } from 'lucide-react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
+import { PageHeader } from '@/components/shared/PageHeader'
+import { Spinner } from '@/components/shared/Spinner'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { useCategories } from '@/features/categories/hooks'
+import { ApiError } from '@/lib/apiClient'
+import { exportLowStockCsv, exportStockOnHandCsv } from '../api'
 import {
   useLowStockReport,
   useStockOnHandReport,
@@ -17,6 +24,8 @@ function positivePage(value: string | null): number {
 
 export function ReportsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const [exportingStock, setExportingStock] = useState(false)
+  const [exportingLowStock, setExportingLowStock] = useState(false)
   const pageSize = 20
   const stockPage = positivePage(searchParams.get('stock_page'))
   const lowStockPage = positivePage(searchParams.get('low_stock_page'))
@@ -196,18 +205,46 @@ export function ReportsPage() {
     },
   ]
 
+  async function handleExportStock() {
+    if (exportingStock) return
+    setExportingStock(true)
+    try {
+      await exportStockOnHandCsv(categoryId)
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : 'Report CSV could not be exported.',
+      )
+    } finally {
+      setExportingStock(false)
+    }
+  }
+
+  async function handleExportLowStock() {
+    if (exportingLowStock) return
+    setExportingLowStock(true)
+    try {
+      await exportLowStockCsv(categoryId)
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : 'Report CSV could not be exported.',
+      )
+    } finally {
+      setExportingLowStock(false)
+    }
+  }
+
   const lowStockCount = lowStock.data?.count ?? 0
 
   return (
     <section className="min-w-0 space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-          Reports
-        </h1>
-        <p className="mt-0.5 text-sm text-secondary">
-          Inventory snapshots, stock valuation at cost, and reorder alerts
-        </p>
-      </div>
+      <PageHeader
+        title="Reports"
+        description="Inventory snapshots, stock valuation at cost, and reorder alerts"
+      />
 
       {!lowStock.isLoading && !lowStock.error && lowStockCount > 0 && (
         <div
@@ -254,15 +291,37 @@ export function ReportsPage() {
       </div>
 
       <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-base font-semibold tracking-tight text-foreground">
-            Stock on hand
-          </h2>
-          {stockOnHand.data && (
-            <Badge variant="outline" className="tabular-nums">
-              {stockOnHand.data.count} rows
-            </Badge>
-          )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              Stock on hand
+            </h2>
+            {stockOnHand.data && (
+              <Badge variant="outline" className="tabular-nums">
+                {stockOnHand.data.count} rows
+              </Badge>
+            )}
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label="Export stock on hand CSV"
+            aria-busy={exportingStock || undefined}
+            disabled={exportingStock}
+            onClick={() => void handleExportStock()}
+          >
+            {exportingStock ? (
+              <>
+                <Spinner decorative className="size-3.5" />
+                <span>Exporting...</span>
+              </>
+            ) : (
+              <>
+                <Download aria-hidden="true" className="size-3.5" />
+                <span>Export CSV</span>
+              </>
+            )}
+          </Button>
         </div>
         <DataTable
           columns={stockColumns}
@@ -286,18 +345,40 @@ export function ReportsPage() {
       </div>
 
       <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-base font-semibold tracking-tight text-foreground">
-            Low stock
-          </h2>
-          {lowStock.data && (
-            <Badge
-              variant={lowStock.data.count > 0 ? 'low-stock' : 'in-stock'}
-              className="tabular-nums"
-            >
-              {lowStock.data.count} rows
-            </Badge>
-          )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              Low stock
+            </h2>
+            {lowStock.data && (
+              <Badge
+                variant={lowStock.data.count > 0 ? 'low-stock' : 'in-stock'}
+                className="tabular-nums"
+              >
+                {lowStock.data.count} rows
+              </Badge>
+            )}
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label="Export low stock CSV"
+            aria-busy={exportingLowStock || undefined}
+            disabled={exportingLowStock}
+            onClick={() => void handleExportLowStock()}
+          >
+            {exportingLowStock ? (
+              <>
+                <Spinner decorative className="size-3.5" />
+                <span>Exporting...</span>
+              </>
+            ) : (
+              <>
+                <Download aria-hidden="true" className="size-3.5" />
+                <span>Export CSV</span>
+              </>
+            )}
+          </Button>
         </div>
         <DataTable
           columns={lowStockColumns}

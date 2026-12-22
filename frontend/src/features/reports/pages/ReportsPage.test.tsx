@@ -2,16 +2,31 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/apiClient'
 import { ReportsPage } from './ReportsPage'
 
 const mocks = vi.hoisted(() => ({
   useCategories: vi.fn(),
   useStockOnHandReport: vi.fn(),
   useLowStockReport: vi.fn(),
+  exportStockOnHandCsv: vi.fn(),
+  exportLowStockCsv: vi.fn(),
+  toastError: vi.fn(),
+}))
+
+vi.mock('sonner', () => ({
+  toast: {
+    error: mocks.toastError,
+  },
 }))
 
 vi.mock('@/features/categories/hooks', () => ({
   useCategories: mocks.useCategories,
+}))
+
+vi.mock('../api', () => ({
+  exportStockOnHandCsv: mocks.exportStockOnHandCsv,
+  exportLowStockCsv: mocks.exportLowStockCsv,
 }))
 
 vi.mock('../hooks', () => ({
@@ -291,5 +306,66 @@ describe('ReportsPage', () => {
 
     const sections = screen.getAllByRole('heading', { level: 2 })
     expect(sections).toHaveLength(2)
+  })
+
+  it('exports both reports with and without the active category filter', async () => {
+    const user = userEvent.setup()
+    mocks.exportStockOnHandCsv.mockResolvedValue(undefined)
+    mocks.exportLowStockCsv.mockResolvedValue(undefined)
+
+    const view = renderReportsPage('/reports')
+    await user.click(screen.getByRole('button', { name: 'Export stock on hand CSV' }))
+    await user.click(screen.getByRole('button', { name: 'Export low stock CSV' }))
+
+    expect(mocks.exportStockOnHandCsv).toHaveBeenCalledWith(undefined)
+    expect(mocks.exportLowStockCsv).toHaveBeenCalledWith(undefined)
+    view.unmount()
+
+    renderReportsPage('/reports?category=1')
+    await user.click(screen.getByRole('button', { name: 'Export stock on hand CSV' }))
+    await user.click(screen.getByRole('button', { name: 'Export low stock CSV' }))
+
+    expect(mocks.exportStockOnHandCsv).toHaveBeenCalledWith(1)
+    expect(mocks.exportLowStockCsv).toHaveBeenCalledWith(1)
+  })
+
+  it('disables the export button while downloading and allows the other export', async () => {
+    const user = userEvent.setup()
+    let resolveExport!: () => void
+    mocks.exportStockOnHandCsv.mockImplementation(
+      () => new Promise<void>((resolve) => { resolveExport = resolve }),
+    )
+    mocks.exportLowStockCsv.mockResolvedValue(undefined)
+
+    renderReportsPage()
+    const stockBtn = screen.getByRole('button', { name: 'Export stock on hand CSV' })
+    const lowStockBtn = screen.getByRole('button', { name: 'Export low stock CSV' })
+
+    await user.click(stockBtn)
+    expect(stockBtn).toBeDisabled()
+    expect(lowStockBtn).not.toBeDisabled()
+
+    resolveExport()
+    expect(await screen.findByRole('button', { name: 'Export stock on hand CSV' })).not.toBeDisabled()
+  })
+
+  it('shows an error toast when CSV export fails', async () => {
+    const user = userEvent.setup()
+    mocks.exportStockOnHandCsv.mockRejectedValue(
+      new ApiError({
+        code: 'validation_error',
+        message: 'Invalid category filter.',
+        details: {},
+        status: 400,
+      }),
+    )
+    mocks.exportLowStockCsv.mockRejectedValue(new Error('network'))
+
+    renderReportsPage()
+    await user.click(screen.getByRole('button', { name: 'Export stock on hand CSV' }))
+    await user.click(screen.getByRole('button', { name: 'Export low stock CSV' }))
+
+    expect(mocks.toastError).toHaveBeenCalledWith('Invalid category filter.')
+    expect(mocks.toastError).toHaveBeenCalledWith('Report CSV could not be exported.')
   })
 })

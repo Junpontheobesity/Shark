@@ -136,6 +136,7 @@ CORS_ALLOWED_ORIGINS = [
     for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
     if origin.strip()
 ]
+CORS_EXPOSE_HEADERS = ["Content-Disposition"]
 
 LOGGING = {
     "version": 1,

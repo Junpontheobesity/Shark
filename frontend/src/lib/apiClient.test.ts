@@ -204,4 +204,24 @@ describe('apiClient 401 refresh interceptor', () => {
     expect(apiError.status).toBe(404)
     expect(apiError.code).toBe('not_found')
   })
+
+  it('decodes JSON error payloads returned as a Blob', async () => {
+    const payload = JSON.stringify({
+      code: 'validation_error',
+      message: 'Invalid category filter.',
+      details: { category: ['Must be a positive integer.'] },
+    })
+    const blob = new Blob([payload], { type: 'application/json' })
+    const error = {
+      config: { url: '/reports/stock-on-hand/export/' },
+      response: { status: 400, data: blob },
+    }
+
+    await expect(mocks.rejectedInterceptor!(error)).rejects.toMatchObject({
+      code: 'validation_error',
+      message: 'Invalid category filter.',
+      details: { category: ['Must be a positive integer.'] },
+      status: 400,
+    })
+  })
 })
