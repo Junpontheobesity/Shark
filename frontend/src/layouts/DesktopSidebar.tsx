@@ -1,15 +1,8 @@
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ChevronRight, LogOut, UserRound } from 'lucide-react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { RoleBadge } from '@/components/RoleBadge'
+import { RoleBadge } from '@/components/shared/RoleBadge'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Spinner } from '@/components/ui/xevrion-loader-set'
-import {
-  ENTER_MOTION_TRANSITION,
-  EXIT_MOTION_TRANSITION,
-  LAYOUT_MOTION_TRANSITION,
-  REDUCED_MOTION_TRANSITION,
-} from '@/lib/animationTiming'
+import { Spinner } from '@/components/shared/Spinner'
 import type { AuthRole, AuthUser } from '@/features/auth/types'
 import {
   getNavigationGroupForPath,
@@ -37,31 +30,19 @@ export function DesktopSidebar({
 }: DesktopSidebarProps) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const reduceMotion = useReducedMotion()
   const activeGroup = getNavigationGroupForPath(pathname)
   const groups = getNavigationGroups(role)
   const items = getNavigationItems(role)
-  const sidebarLayoutTransition = reduceMotion
-    ? REDUCED_MOTION_TRANSITION
-    : LAYOUT_MOTION_TRANSITION
-  const sidebarEnterTransition = reduceMotion
-    ? REDUCED_MOTION_TRANSITION
-    : ENTER_MOTION_TRANSITION
-  const sidebarExitTransition = reduceMotion
-    ? REDUCED_MOTION_TRANSITION
-    : EXIT_MOTION_TRANSITION
 
   return (
-    <motion.aside
+    <aside
       aria-label="Desktop navigation"
-      initial={false}
-      animate={{
+      style={{
         width: collapsed
           ? DESKTOP_SIDEBAR_WIDTHS.collapsed
           : DESKTOP_SIDEBAR_WIDTHS.expanded,
       }}
-      transition={sidebarLayoutTransition}
-      className="fixed inset-y-0 left-0 z-30 hidden flex-col overflow-visible border-r border-border bg-surface md:flex"
+      className="fixed inset-y-0 left-0 z-30 hidden flex-col overflow-visible border-r border-border bg-surface transition-[width] duration-300 ease-in-out motion-reduce:transition-none md:flex"
     >
       <div className="flex h-14 shrink-0 items-center justify-center border-b border-border px-3">
         <div className="flex items-center justify-center gap-2">
@@ -72,32 +53,16 @@ export function DesktopSidebar({
           >
             S
           </div>
-          <AnimatePresence initial={false}>
-            {!collapsed && (
-              <motion.div
-                initial={reduceMotion ? false : { opacity: 0, x: -4 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={
-                  reduceMotion
-                    ? undefined
-                    : {
-                        opacity: 0,
-                        x: -4,
-                        transition: sidebarExitTransition,
-                      }
-                }
-                transition={sidebarEnterTransition}
-                className="overflow-hidden whitespace-nowrap"
-              >
-                <p className="text-sm font-bold leading-none tracking-[0.06em] text-foreground">
-                  SHARK
-                </p>
-                <p className="mt-1 text-[0.6875rem] leading-none text-muted">
-                  Warehouse Ops
-                </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {!collapsed && (
+            <div className="overflow-hidden whitespace-nowrap">
+              <p className="text-sm font-bold leading-none tracking-[0.06em] text-foreground">
+                SHARK
+              </p>
+              <p className="mt-1 text-[0.6875rem] leading-none text-muted">
+                Warehouse Ops
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
@@ -176,11 +141,9 @@ export function DesktopSidebar({
                         {({ isActive }) => (
                           <>
                             {isActive && (
-                              <motion.span
-                                layoutId="desktop-sidebar-active-expanded"
+                              <span
                                 aria-hidden="true"
                                 className="absolute inset-0 rounded-md border border-border bg-surface-hover"
-                                transition={sidebarLayoutTransition}
                               />
                             )}
                             <Icon
@@ -271,6 +234,6 @@ export function DesktopSidebar({
           </PopoverContent>
         </Popover>
       </div>
-    </motion.aside>
+    </aside>
   )
 }

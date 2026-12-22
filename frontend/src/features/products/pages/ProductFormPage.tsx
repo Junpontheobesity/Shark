@@ -3,13 +3,13 @@ import { useEffect } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ErrorState, LoadingState } from '@/components/QueryState'
+import { ErrorState, LoadingState } from '@/components/shared/QueryState'
 import {
   InputField,
   NumberField,
   SelectField,
   TextareaField,
-} from '@/components/FormField'
+} from '@/components/shared/FormField'
 import { ApiError } from '@/lib/apiClient'
 import { useCategories } from '@/features/categories/hooks'
 import {
@@ -18,8 +18,8 @@ import {
   useUpdateProduct,
 } from '../hooks'
 import { productSchema, type ProductFormValues } from '../schemas'
-import { Spinner } from '@/components/ui/xevrion-loader-set'
-import { CatalogImageField } from '@/components/CatalogImageField'
+import { Spinner } from '@/components/shared/Spinner'
+import { CatalogImageField } from '@/components/shared/CatalogImageField'
 
 export function ProductFormPage() {
   const { id } = useParams()

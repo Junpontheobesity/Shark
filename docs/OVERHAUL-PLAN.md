@@ -39,13 +39,12 @@
   - Enriched PO list (`supplier_name`, `line_count`, `outstanding_quantity`, `total_cost`) and Stock Documents/Transactions (`created_by_name`, `product_sku`, `product_name`); paginated `GET /products/{id}/serials/` with `?status=`.
   - Fixed `core/exceptions.py` (preserve `Retry-After` on 429, proper 405/406/415 codes).
   - Fixed ops: `wsgi.py`/`asgi.py` default to `config.settings.prod`, `prod.py` `SECURE_HSTS_INCLUDE_SUBDOMAINS` typo + `STATIC_ROOT`, `scripts/restore_shark.cmd` `SCHEMAS=%SOURCE_SCHEMA%`, `create_admin` password validation, `verify_stock` non-zero exit on mismatch, stage-idempotent `seed_demo` with serialized products + adjustments.
-- [ ] **Phase 3 — Frontend Foundations & Shared Components** *(NEXT)*
-  - Remove `motion`, delete `components/ui/xevrion-loader-set.tsx` and `clean-minimal-sign-in.tsx`, set `index.html` title (`SHARK — Inventory Management`).
-  - Restore `:root { font-size: 100%; }` in `index.css` and apply v2 slate/navy + semantic stock/PO tokens with compact padding (no rem-scale hack).
-  - Move Axios client to `src/lib/apiClient.ts` with in-flight 401 refresh deduplication; configure `QueryClient` defaults (`staleTime`, no 4xx retry); centralize `src/lib/queryKeys.ts` and `src/lib/formatters.ts`.
-  - Move `src/types/*` into feature `types.ts` (trailing slashes on dashboard/report API calls already aligned in Phase 2c).
-  - Separate `components/ui/` (pure shadcn) from `components/shared/` (`PageHeader`, `DataTable`, `FilterBar`, `StatusBadge`, `StatCard`, `FormField`, `ConfirmDialog`, `EmptyState`, `QueryState`, `Spinner`/`Skeleton`, `ProductPicker`, `LineItemsEditor`, `SerialInput`, `CatalogImage*`).
-- [ ] **Phase 4 — App Shell, Router & Dashboard**
+- [x] **Phase 3 — Frontend Foundations & Shared Components** (`d181ad9..02e3bf6`, plus shared-components & motion-removal commit)
+  - Moved Axios client to `src/lib/apiClient.ts` with single-flight 401 refresh deduplication (`POST /auth/refresh/` called once across parallel 401s, single logout/clear on failure) and HTTP `status` on `ApiError`.
+  - Restored `:root { font-size: 100%; }`, added `--color-surface-muted` token, and set `index.html` title to `SHARK — Inventory Management`.
+  - Configured `QueryClient` defaults (`src/lib/queryClient.ts`: `staleTime: 30s`, `gcTime: 5m`, no 4xx retries, no focus refetch), centralized `src/lib/queryKeys.ts` and `src/lib/formatters.ts`, and moved `src/types/*` into feature `types.ts` + `lib/apiClient.ts`.
+  - Moved shared components into `src/components/shared/`, added `Spinner`, `Skeleton`, `PageHeader`, `StatCard`, inlined `CleanMinimalSignIn` into `LoginPage`, deleted `xevrion-loader-set` and `clean-minimal-sign-in`, replaced `motion` with CSS transitions in `AppLayout`/`DesktopSidebar`, removed `lib/animationTiming.ts`, and uninstalled `motion`.
+- [ ] **Phase 4 — App Shell, Router & Dashboard** *(NEXT)*
   - Split 775L `AppLayout.tsx` into `AppLayout`, `Sidebar` (CSS transitions, rail + tablet drawer), `TopBar` (single user menu, remove duplicate sidebar menu & always-on notification polling).
   - Group nav cleanly (`Overview`, `Inventory`, `Operations`, `Insights`, `Admin`; move `Issue Stock` under `Operations`).
   - Add `*` 404 route and redirect authenticated users away from `/login`.
@@ -85,4 +84,3 @@
 ## 7. Known Notes
 - Legacy pre-2b `StockDocument` rows have `payload_hash = NULL`; `_verify_idempotent_match` enforces `doc_type` on legacy rows and `doc_type + payload_hash` on all new rows.
 - Frontend `oxlint` currently has 14 pre-existing warnings (13 `only-export-components` in dashboard charts + receive form, 1 `form.watch()` in `PurchaseOrderReceiveForm`); cleared in Phases 4 and 6.
-- `:root { font-size: 75%; }` hack in `frontend/src/index.css` and concurrent 401 refresh race in `features/auth/api.ts` are still pending for Phase 3.

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { PulseDots } from '@/components/ui/xevrion-loader-set'
+import { Spinner } from '@/components/shared/Spinner'
 import {
   Command,
   CommandEmpty,
@@ -91,9 +91,9 @@ export function ProductPicker({
                 aria-label="Searching products..."
                 className="flex items-center justify-center gap-3 px-3 py-6 text-sm text-muted"
               >
-                <PulseDots
+                <Spinner
                   label="Searching products..."
-                  className="text-foreground"
+                  className="size-4 text-foreground"
                   decorative
                 />
                 <span>Searching products...</span>

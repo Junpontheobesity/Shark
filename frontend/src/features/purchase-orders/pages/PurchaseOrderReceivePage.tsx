@@ -1,8 +1,8 @@
 import { ArrowLeft } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { StatusBadge } from '@/components/StatusBadge'
-import { ErrorState, LoadingState } from '@/components/QueryState'
+import { StatusBadge } from '@/components/shared/StatusBadge'
+import { ErrorState, LoadingState } from '@/components/shared/QueryState'
 import { useReceiveStock } from '@/features/stock/hooks'
 import { useRequestKey } from '@/features/stock/useRequestKey'
 import {

@@ -1,7 +1,7 @@
 import { type RouteObject } from 'react-router-dom'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { AppLayout } from '@/layouts/AppLayout'
-import { LazyRoute } from '@/components/LazyRoute'
+import { LazyRoute } from '@/components/shared/LazyRoute'
 import { AdminRoute, ProtectedRoute, RootRedirect } from './routeGuards'
 import {
   AdjustStockPage,

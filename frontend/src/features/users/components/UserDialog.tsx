@@ -10,8 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { InputField, SelectField } from '@/components/FormField'
-import { Spinner } from '@/components/ui/xevrion-loader-set'
+import { InputField, SelectField } from '@/components/shared/FormField'
+import { Spinner } from '@/components/shared/Spinner'
 import { useCreateUser, useUpdateUser } from '../hooks'
 import {
   createUserSchema,

@@ -10,7 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { SkeletonLines } from '@/components/ui/xevrion-loader-set'
+import { SkeletonLines } from '@/components/shared/Skeleton'
 
 export interface DataTableColumn<T> {
   id: string

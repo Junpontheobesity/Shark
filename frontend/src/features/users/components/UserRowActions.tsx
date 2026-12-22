@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ApiError } from '@/lib/apiClient'
-import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import type { User } from '../types'
 import { useUpdateUser } from '../hooks'
 import { UserDialog } from './UserDialog'

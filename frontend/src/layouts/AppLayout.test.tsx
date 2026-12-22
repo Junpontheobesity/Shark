@@ -7,10 +7,6 @@ import {
 } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  LAYOUT_MOTION_TRANSITION,
-  REDUCED_MOTION_TRANSITION,
-} from '@/lib/animationTiming'
 import { AppLayout } from './AppLayout'
 import { DESKTOP_SIDEBAR_COLLAPSED_KEY } from './AppLayout'
 
@@ -102,12 +98,24 @@ describe('AppLayout', () => {
     })
   })
 
-  it('uses 300ms ease-in-out layout timing', () => {
-    expect(LAYOUT_MOTION_TRANSITION).toEqual({
-      duration: 0.3,
-      ease: 'easeInOut',
-    })
-    expect(REDUCED_MOTION_TRANSITION).toEqual({ duration: 0 })
+  it('uses CSS margin-left transition with reduced-motion fallback', () => {
+    const router = createMemoryRouter(
+      [
+        {
+          element: <AppLayout />,
+          children: [{ path: '/dashboard', element: <h1>Dashboard</h1> }],
+        },
+      ],
+      { initialEntries: ['/dashboard'] },
+    )
+    render(<RouterProvider router={router} />)
+
+    expect(screen.getByTestId('app-layout-content')).toHaveClass(
+      'transition-[margin-left]',
+      'duration-300',
+      'ease-in-out',
+      'motion-reduce:transition-none',
+    )
   })
 
   it('renders child routes inside the application main content', () => {

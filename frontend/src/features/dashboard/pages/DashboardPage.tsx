@@ -8,7 +8,7 @@ import {
   PackageX,
   TriangleAlert,
 } from 'lucide-react'
-import { ErrorState } from '@/components/QueryState'
+import { ErrorState } from '@/components/shared/QueryState'
 import { useAuth } from '@/features/auth/useAuth'
 import { Badge } from '@/components/ui/badge'
 import {

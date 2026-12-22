@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { SkeletonLines } from '@/components/ui/xevrion-loader-set'
+import { SkeletonLines } from '@/components/shared/Skeleton'
 
 interface LoadingStateProps {
   label: string

@@ -25,10 +25,10 @@ import {
   useDashboardOpenPurchaseOrders,
   useDashboardSummary,
 } from '@/features/dashboard/hooks'
-import { RoleBadge } from '@/components/RoleBadge'
-import { Spinner } from '@/components/ui/xevrion-loader-set'
+import { RoleBadge } from '@/components/shared/RoleBadge'
+import { Spinner } from '@/components/shared/Spinner'
 import { Button } from '@/components/ui/button'
-import { RouteTransition } from '@/components/RouteTransition'
+import { RouteTransition } from '@/components/shared/RouteTransition'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   getNavigationGroups,
@@ -37,11 +37,6 @@ import {
   type NavigationItem,
 } from './navigationConfig'
 import type { AuthRole } from '@/features/auth/types'
-import { motion, useReducedMotion } from 'motion/react'
-import {
-  LAYOUT_MOTION_TRANSITION,
-  REDUCED_MOTION_TRANSITION,
-} from '@/lib/animationTiming'
 import { DesktopSidebar } from './DesktopSidebar'
 import { DESKTOP_SIDEBAR_WIDTHS } from './sidebarSizing'
 
@@ -259,7 +254,6 @@ export function AppLayout() {
   const [isDesktop, setIsDesktop] = useState(() =>
     window.matchMedia('(min-width: 48rem)').matches,
   )
-  const reduceMotion = useReducedMotion()
   const navigate = useNavigate()
   const location = useLocation()
   const drawerRef = useRef<HTMLDivElement>(null)
@@ -471,22 +465,16 @@ export function AppLayout() {
         onLogout={() => void handleLogout()}
       />
 
-      <motion.div
+      <div
         data-testid="app-layout-content"
-        initial={false}
-        animate={{
+        style={{
           marginLeft: isDesktop
             ? desktopSidebarCollapsed
               ? DESKTOP_SIDEBAR_WIDTHS.collapsed
               : DESKTOP_SIDEBAR_WIDTHS.expanded
             : 0,
         }}
-        transition={
-          reduceMotion
-            ? REDUCED_MOTION_TRANSITION
-            : LAYOUT_MOTION_TRANSITION
-        }
-        className="min-h-svh"
+        className="min-h-svh transition-[margin-left] duration-300 ease-in-out motion-reduce:transition-none"
       >
         <header className="glass-bar sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-glass-border px-3 sm:px-4">
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -813,7 +801,7 @@ export function AppLayout() {
             <Outlet />
           </RouteTransition>
         </main>
-      </motion.div>
+      </div>
     </div>
   )
 }

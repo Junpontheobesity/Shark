@@ -1,10 +1,10 @@
 import { ArrowLeft, Lock } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
-import { DataTable, type DataTableColumn } from '@/components/DataTable'
-import { StatusBadge } from '@/components/StatusBadge'
+import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
+import { StatusBadge } from '@/components/shared/StatusBadge'
 import { useStockDocument } from '../hooks'
 import type { StockTransaction } from '../types'
-import { EmptyState, ErrorState, LoadingState } from '@/components/QueryState'
+import { EmptyState, ErrorState, LoadingState } from '@/components/shared/QueryState'
 import { formatDateTime, formatDelta } from '@/lib/formatters'
 
 export function StockDocumentDetailPage() {

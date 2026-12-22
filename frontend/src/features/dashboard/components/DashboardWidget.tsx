@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { EmptyState, ErrorState, LoadingState } from '@/components/QueryState'
+import { EmptyState, ErrorState, LoadingState } from '@/components/shared/QueryState'
 import { cn } from '@/lib/utils'
 
 interface DashboardWidgetProps {

@@ -1,6 +1,6 @@
 import { useRef } from 'react'
-import { ProductPicker } from '@/components/ProductPicker'
-import { SerialInput } from '@/components/SerialInput'
+import { ProductPicker } from '@/components/shared/ProductPicker'
+import { SerialInput } from '@/components/shared/SerialInput'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Product } from '@/features/products/types'

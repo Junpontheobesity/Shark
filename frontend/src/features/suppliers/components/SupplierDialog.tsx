@@ -10,11 +10,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { InputField, TextareaField } from '@/components/FormField'
+import { InputField, TextareaField } from '@/components/shared/FormField'
 import { useCreateSupplier, useUpdateSupplier } from '../hooks'
 import { supplierSchema, type SupplierFormValues } from '../schemas'
-import { CatalogImageField } from '@/components/CatalogImageField'
-import { Spinner } from '@/components/ui/xevrion-loader-set'
+import { CatalogImageField } from '@/components/shared/CatalogImageField'
+import { Spinner } from '@/components/shared/Spinner'
 
 interface SupplierDialogProps {
   open: boolean

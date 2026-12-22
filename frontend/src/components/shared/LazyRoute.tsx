@@ -1,5 +1,5 @@
 import { Suspense, type ComponentType } from 'react'
-import { LoadingState } from '@/components/QueryState'
+import { LoadingState } from '@/components/shared/QueryState'
 
 export function LazyRoute({ component: Component }: { component: ComponentType }) {
   return (

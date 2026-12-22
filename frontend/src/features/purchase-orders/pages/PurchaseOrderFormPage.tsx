@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ErrorState, LoadingState } from '@/components/QueryState'
-import { LineItemsEditor, type LineItemValue } from '@/components/LineItemsEditor'
+import { ErrorState, LoadingState } from '@/components/shared/QueryState'
+import { LineItemsEditor, type LineItemValue } from '@/components/shared/LineItemsEditor'
 import { ApiError } from '@/lib/apiClient'
 import { useProductSearch } from '@/features/products/hooks'
 import { useSuppliers } from '@/features/suppliers/hooks'
@@ -17,7 +17,7 @@ import {
   purchaseOrderSchema,
   type PurchaseOrderFormValues,
 } from '../schemas'
-import { Spinner } from '@/components/ui/xevrion-loader-set'
+import { Spinner } from '@/components/shared/Spinner'
 
 export function PurchaseOrderFormPage() {
   const { id } = useParams()

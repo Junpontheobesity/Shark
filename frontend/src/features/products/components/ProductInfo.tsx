@@ -1,5 +1,5 @@
 import { Badge } from '@/components/ui/badge'
-import { StatusBadge } from '@/components/StatusBadge'
+import { StatusBadge } from '@/components/shared/StatusBadge'
 import type { ProductDetail } from '../types'
 
 export function ProductInfo({ product }: { product: ProductDetail }) {

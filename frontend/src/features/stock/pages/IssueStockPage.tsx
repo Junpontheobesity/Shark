@@ -4,14 +4,14 @@ import { toast } from 'sonner'
 import {
   LineItemsEditor,
   type LineItemValue,
-} from '@/components/LineItemsEditor'
+} from '@/components/shared/LineItemsEditor'
 import { useProductSearch } from '@/features/products/hooks'
 import { ApiError } from '@/lib/apiClient'
 import { mapStockApiError } from '../errorMapper'
 import { useIssueStock } from '../hooks'
 import { issueStockSchema } from '../schemas'
 import { useRequestKey } from '../useRequestKey'
-import { Spinner } from '@/components/ui/xevrion-loader-set'
+import { Spinner } from '@/components/shared/Spinner'
 
 interface IssueReasonFormValues {
   reason_code: string

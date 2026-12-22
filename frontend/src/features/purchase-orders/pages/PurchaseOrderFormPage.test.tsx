@@ -94,7 +94,7 @@ vi.mock('@/features/purchase-orders/hooks', () => ({
   }),
 }))
 
-vi.mock('@/components/LineItemsEditor', () => ({
+vi.mock('@/components/shared/LineItemsEditor', () => ({
   LineItemsEditor: ({
     value,
     onChange,

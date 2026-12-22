@@ -1,6 +1,6 @@
 import { X } from 'lucide-react'
 import { toast } from 'sonner'
-import { StatusBadge } from '@/components/StatusBadge'
+import { StatusBadge } from '@/components/shared/StatusBadge'
 import {
   Dialog,
   DialogDescription,

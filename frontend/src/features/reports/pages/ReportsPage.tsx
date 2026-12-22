@@ -1,6 +1,6 @@
 import { TriangleAlert } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
-import { DataTable, type DataTableColumn } from '@/components/DataTable'
+import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { Badge } from '@/components/ui/badge'
 import { useCategories } from '@/features/categories/hooks'
 import {

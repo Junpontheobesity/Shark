@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { SkeletonLines } from '@/components/ui/xevrion-loader-set'
+import { SkeletonLines } from '@/components/shared/Skeleton'
 import { cn } from '@/lib/utils'
 
 type KpiCardTone = 'neutral' | 'destructive' | 'warning' | 'success'

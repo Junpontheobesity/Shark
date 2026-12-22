@@ -6,7 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Spinner } from '@/components/ui/xevrion-loader-set'
+import { Spinner } from '@/components/shared/Spinner'
 
 interface ConfirmDialogProps {
   open: boolean

@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Lock } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { DataTable, type DataTableColumn } from '@/components/DataTable'
-import { StatusBadge } from '@/components/StatusBadge'
+import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
+import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
