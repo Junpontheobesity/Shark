@@ -13,7 +13,7 @@ export async function getDashboardSummary(
   period: DashboardPeriod,
 ): Promise<DashboardSummary> {
   const response = await apiClient.get<DashboardSummary>(
-    '/dashboard/summary',
+    '/dashboard/summary/',
     { params: { period } },
   )
   return response.data
@@ -23,7 +23,7 @@ export async function getDashboardMovement(
   period: DashboardPeriod,
 ): Promise<DashboardMovement> {
   const response = await apiClient.get<DashboardMovement>(
-    '/dashboard/movement',
+    '/dashboard/movement/',
     { params: { period } },
   )
   return response.data
@@ -33,7 +33,7 @@ export async function getDashboardValueByCategory(): Promise<
   DashboardCategoryValue[]
 > {
   const response = await apiClient.get<DashboardCategoryValue[]>(
-    '/dashboard/value-by-category',
+    '/dashboard/value-by-category/',
   )
   return response.data
 }
@@ -42,7 +42,7 @@ export async function getDashboardLowStock(): Promise<
   DashboardLowStockProduct[]
 > {
   const response = await apiClient.get<DashboardLowStockProduct[]>(
-    '/dashboard/low-stock',
+    '/dashboard/low-stock/',
   )
   return response.data
 }
@@ -51,7 +51,7 @@ export async function getDashboardOpenPurchaseOrders(): Promise<
   DashboardOpenPurchaseOrder[]
 > {
   const response = await apiClient.get<DashboardOpenPurchaseOrder[]>(
-    '/dashboard/open-purchase-orders',
+    '/dashboard/open-purchase-orders/',
   )
   return response.data
 }
@@ -60,7 +60,7 @@ export async function getDashboardRecentActivity(): Promise<
   DashboardRecentActivity[]
 > {
   const response = await apiClient.get<DashboardRecentActivity[]>(
-    '/dashboard/recent-activity',
+    '/dashboard/recent-activity/',
   )
   return response.data
 }

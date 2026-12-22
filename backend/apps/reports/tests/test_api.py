@@ -213,7 +213,7 @@ class DashboardSummaryApiTests(TestCase):
             with self.subTest(role=user.role):
                 self.authenticate(user)
                 response = self.client.get(
-                    "/api/v1/dashboard/summary?period=30"
+                    "/api/v1/dashboard/summary/?period=30"
                 )
                 self.assert_fixed_summary(response)
                 self.assertEqual(response.data["period_days"], 30)
@@ -223,12 +223,12 @@ class DashboardSummaryApiTests(TestCase):
         for period in (7, 30, 90):
             with self.subTest(period=period):
                 response = self.client.get(
-                    f"/api/v1/dashboard/summary?period={period}"
+                    f"/api/v1/dashboard/summary/?period={period}"
                 )
                 self.assert_fixed_summary(response)
                 self.assertEqual(response.data["period_days"], period)
 
-        response = self.client.get("/api/v1/dashboard/summary")
+        response = self.client.get("/api/v1/dashboard/summary/")
         self.assert_fixed_summary(response)
         self.assertEqual(response.data["period_days"], 30)
 
@@ -237,7 +237,7 @@ class DashboardSummaryApiTests(TestCase):
         for period in ("", "14", "-1", "7.0", "abc"):
             with self.subTest(period=period):
                 response = self.client.get(
-                    "/api/v1/dashboard/summary",
+                    "/api/v1/dashboard/summary/",
                     {"period": period},
                 )
                 self.assertEqual(response.status_code, 400)
@@ -245,7 +245,7 @@ class DashboardSummaryApiTests(TestCase):
 
     def test_unauthenticated_request_returns_401(self):
         self.client.credentials()
-        response = self.client.get("/api/v1/dashboard/summary")
+        response = self.client.get("/api/v1/dashboard/summary/")
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.data["code"], "not_authenticated")
 
@@ -316,7 +316,7 @@ class DashboardSummaryApiTests(TestCase):
 
         self.authenticate(self.admin)
         response = self.client.get(
-            "/api/v1/dashboard/summary",
+            "/api/v1/dashboard/summary/",
             {"period": 7},
         )
 
@@ -428,7 +428,7 @@ class DashboardSummaryApiTests(TestCase):
         )
 
         self.authenticate(self.admin)
-        response = self.client.get("/api/v1/dashboard/movement?period=30")
+        response = self.client.get("/api/v1/dashboard/movement/?period=30")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["period_days"], 30)
         self.assertEqual(response.data["bucket"], "day")
@@ -447,7 +447,7 @@ class DashboardSummaryApiTests(TestCase):
         for period in (7, 30, 90):
             with self.subTest(period=period):
                 period_response = self.client.get(
-                    f"/api/v1/dashboard/movement?period={period}"
+                    f"/api/v1/dashboard/movement/?period={period}"
                 )
                 self.assertEqual(period_response.status_code, 200)
                 self.assertEqual(period_response.data["period_days"], period)
@@ -480,24 +480,24 @@ class DashboardSummaryApiTests(TestCase):
                     self.assertEqual(buckets["2026-01-26"]["units_out"], 13)
 
         invalid_response = self.client.get(
-            "/api/v1/dashboard/movement?period=14"
+            "/api/v1/dashboard/movement/?period=14"
         )
         self.assertEqual(invalid_response.status_code, 400)
         self.assertEqual(invalid_response.data["code"], "validation_error")
 
         repeated_response = self.client.get(
-            "/api/v1/dashboard/movement?period=7&period=30"
+            "/api/v1/dashboard/movement/?period=7&period=30"
         )
         self.assertEqual(repeated_response.status_code, 400)
         self.assertEqual(repeated_response.data["code"], "validation_error")
 
         self.authenticate(self.keeper)
-        keeper_response = self.client.get("/api/v1/dashboard/movement?period=30")
+        keeper_response = self.client.get("/api/v1/dashboard/movement/?period=30")
         self.assertEqual(keeper_response.status_code, 200)
 
         self.client.credentials()
         unauthenticated_response = self.client.get(
-            "/api/v1/dashboard/movement?period=30"
+            "/api/v1/dashboard/movement/?period=30"
         )
         self.assertEqual(unauthenticated_response.status_code, 401)
 
@@ -560,7 +560,7 @@ class DashboardSummaryApiTests(TestCase):
         )
 
         self.authenticate(self.admin)
-        response = self.client.get("/api/v1/dashboard/movement?period=7")
+        response = self.client.get("/api/v1/dashboard/movement/?period=7")
 
         self.assertEqual(response.status_code, 200)
         buckets = {row["date"]: row for row in response.data["buckets"]}
@@ -574,7 +574,7 @@ class DashboardSummaryApiTests(TestCase):
         StockTransaction.objects.all().delete()
 
         self.authenticate(self.admin)
-        response = self.client.get("/api/v1/dashboard/summary")
+        response = self.client.get("/api/v1/dashboard/summary/")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["stock_value"]["cost"], "0.00")
@@ -749,7 +749,7 @@ class DashboardWidgetApiTests(TestCase):
 
     def test_value_by_category_fixed_data(self):
         self.authenticate(self.admin)
-        response = self.client.get("/api/v1/dashboard/value-by-category")
+        response = self.client.get("/api/v1/dashboard/value-by-category/")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
@@ -770,7 +770,7 @@ class DashboardWidgetApiTests(TestCase):
 
     def test_low_stock_fixed_data(self):
         self.authenticate(self.admin)
-        response = self.client.get("/api/v1/dashboard/low-stock")
+        response = self.client.get("/api/v1/dashboard/low-stock/")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
@@ -808,7 +808,7 @@ class DashboardWidgetApiTests(TestCase):
 
     def test_open_purchase_orders_fixed_data(self):
         self.authenticate(self.admin)
-        response = self.client.get("/api/v1/dashboard/open-purchase-orders")
+        response = self.client.get("/api/v1/dashboard/open-purchase-orders/")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
@@ -848,7 +848,7 @@ class DashboardWidgetApiTests(TestCase):
         for user in (self.admin, self.keeper):
             with self.subTest(role=user.role):
                 self.authenticate(user)
-                response = self.client.get("/api/v1/dashboard/recent-activity")
+                response = self.client.get("/api/v1/dashboard/recent-activity/")
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(len(response.data), 10)
                 self.assertEqual(response.data[0]["units"], 1)
@@ -901,7 +901,7 @@ class DashboardWidgetApiTests(TestCase):
         )
 
         self.authenticate(self.admin)
-        response = self.client.get("/api/v1/dashboard/recent-activity")
+        response = self.client.get("/api/v1/dashboard/recent-activity/")
 
         self.assertEqual(response.status_code, 200)
         rows = {row["doc_number"]: row for row in response.data}
@@ -911,10 +911,10 @@ class DashboardWidgetApiTests(TestCase):
 
     def test_widget_endpoints_require_authentication(self):
         paths = (
-            "/api/v1/dashboard/value-by-category",
-            "/api/v1/dashboard/low-stock",
-            "/api/v1/dashboard/open-purchase-orders",
-            "/api/v1/dashboard/recent-activity",
+            "/api/v1/dashboard/value-by-category/",
+            "/api/v1/dashboard/low-stock/",
+            "/api/v1/dashboard/open-purchase-orders/",
+            "/api/v1/dashboard/recent-activity/",
         )
         for path in paths:
             with self.subTest(path=path):
@@ -926,10 +926,10 @@ class DashboardWidgetApiTests(TestCase):
     def test_storekeeper_can_read_all_fixed_widgets(self):
         self.authenticate(self.keeper)
         paths = (
-            "/api/v1/dashboard/value-by-category",
-            "/api/v1/dashboard/low-stock",
-            "/api/v1/dashboard/open-purchase-orders",
-            "/api/v1/dashboard/recent-activity",
+            "/api/v1/dashboard/value-by-category/",
+            "/api/v1/dashboard/low-stock/",
+            "/api/v1/dashboard/open-purchase-orders/",
+            "/api/v1/dashboard/recent-activity/",
         )
         for path in paths:
             with self.subTest(path=path):
@@ -945,10 +945,10 @@ class DashboardWidgetApiTests(TestCase):
 
         self.authenticate(self.admin)
         paths = (
-            "/api/v1/dashboard/value-by-category",
-            "/api/v1/dashboard/low-stock",
-            "/api/v1/dashboard/open-purchase-orders",
-            "/api/v1/dashboard/recent-activity",
+            "/api/v1/dashboard/value-by-category/",
+            "/api/v1/dashboard/low-stock/",
+            "/api/v1/dashboard/open-purchase-orders/",
+            "/api/v1/dashboard/recent-activity/",
         )
         for path in paths:
             with self.subTest(path=path):
@@ -1065,7 +1065,7 @@ class ReportApiTests(TestCase):
 
     def test_stock_on_hand_fixed_data_and_category_filter(self):
         self.authenticate(self.admin)
-        response = self.client.get("/api/v1/reports/stock-on-hand")
+        response = self.client.get("/api/v1/reports/stock-on-hand/")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 4)
@@ -1085,7 +1085,7 @@ class ReportApiTests(TestCase):
         )
 
         response = self.client.get(
-            "/api/v1/reports/stock-on-hand",
+            "/api/v1/reports/stock-on-hand/",
             {"category": self.phones.pk},
         )
         self.assertEqual(response.status_code, 200)
@@ -1098,7 +1098,7 @@ class ReportApiTests(TestCase):
         for user in (self.admin, self.keeper):
             with self.subTest(role=user.role):
                 self.authenticate(user)
-                response = self.client.get("/api/v1/reports/low-stock")
+                response = self.client.get("/api/v1/reports/low-stock/")
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(
                     [
@@ -1110,7 +1110,7 @@ class ReportApiTests(TestCase):
 
         self.authenticate(self.admin)
         response = self.client.get(
-            "/api/v1/reports/low-stock",
+            "/api/v1/reports/low-stock/",
             {"category": self.phones.pk},
         )
         self.assertEqual(response.status_code, 200)
@@ -1122,7 +1122,7 @@ class ReportApiTests(TestCase):
     def test_report_pagination_and_empty_shape(self):
         self.authenticate(self.admin)
         response = self.client.get(
-            "/api/v1/reports/stock-on-hand",
+            "/api/v1/reports/stock-on-hand/",
             {"page": 2, "page_size": 1},
         )
         self.assertEqual(response.status_code, 200)
@@ -1131,7 +1131,7 @@ class ReportApiTests(TestCase):
         self.assertIsNotNone(response.data["previous"])
 
         response = self.client.get(
-            "/api/v1/reports/stock-on-hand",
+            "/api/v1/reports/stock-on-hand/",
             {"category": 999999},
         )
         self.assertEqual(response.status_code, 200)
@@ -1145,14 +1145,14 @@ class ReportApiTests(TestCase):
         for category in ("", "abc", "-1", "1.5"):
             with self.subTest(category=category):
                 response = self.client.get(
-                    "/api/v1/reports/stock-on-hand",
+                    "/api/v1/reports/stock-on-hand/",
                     {"category": category},
                 )
                 self.assertEqual(response.status_code, 400)
                 self.assertEqual(response.data["code"], "validation_error")
 
         response = self.client.get(
-            f"/api/v1/reports/low-stock?category={self.phones.pk}"
+            f"/api/v1/reports/low-stock/?category={self.phones.pk}"
             f"&category={self.audio.pk}"
         )
         self.assertEqual(response.status_code, 400)
@@ -1160,8 +1160,8 @@ class ReportApiTests(TestCase):
 
     def test_reports_require_authentication(self):
         paths = (
-            "/api/v1/reports/stock-on-hand",
-            "/api/v1/reports/low-stock",
+            "/api/v1/reports/stock-on-hand/",
+            "/api/v1/reports/low-stock/",
         )
         for path in paths:
             with self.subTest(path=path):
@@ -1254,7 +1254,7 @@ class LowStockRuleParityTests(TestCase):
         expected_low_ids = {self.low_equal.pk, self.low_below.pk}
         expected_out_ids = {self.out_zero_reorder.pk, self.out_high_reorder.pk}
 
-        summary = self.client.get("/api/v1/dashboard/summary").data
+        summary = self.client.get("/api/v1/dashboard/summary/").data
         self.assertEqual(summary["low_stock_count"], len(expected_low_ids))
         self.assertEqual(summary["out_of_stock_count"], len(expected_out_ids))
         self.assertEqual(
@@ -1262,7 +1262,7 @@ class LowStockRuleParityTests(TestCase):
             len(expected_out_ids),
         )
 
-        report_low = self.client.get("/api/v1/reports/low-stock").data["results"]
+        report_low = self.client.get("/api/v1/reports/low-stock/").data["results"]
         self.assertEqual(
             {row["product_id"] for row in report_low},
             expected_low_ids,
@@ -1286,7 +1286,7 @@ class LowStockRuleParityTests(TestCase):
             expected_out_ids,
         )
 
-        widget_rows = self.client.get("/api/v1/dashboard/low-stock").data
+        widget_rows = self.client.get("/api/v1/dashboard/low-stock/").data
         self.assertEqual(
             {row["product_id"] for row in widget_rows},
             expected_low_ids | expected_out_ids,
@@ -1375,17 +1375,17 @@ class ReportQueryCountAndPrecisionTests(TestCase):
         self._seed_batch("SMALL", 2)
         small_counts = {}
         endpoints = (
-            "/api/v1/dashboard/summary",
-            "/api/v1/dashboard/movement?period=30",
-            "/api/v1/dashboard/value-by-category",
-            "/api/v1/dashboard/low-stock",
-            "/api/v1/dashboard/open-purchase-orders",
-            "/api/v1/dashboard/recent-activity",
-            "/api/v1/reports/stock-on-hand?page=1&page_size=2",
-            "/api/v1/reports/low-stock?page=1&page_size=2",
+            "/api/v1/dashboard/summary/",
+            "/api/v1/dashboard/movement/?period=30",
+            "/api/v1/dashboard/value-by-category/",
+            "/api/v1/dashboard/low-stock/",
+            "/api/v1/dashboard/open-purchase-orders/",
+            "/api/v1/dashboard/recent-activity/",
+            "/api/v1/reports/stock-on-hand/?page=1&page_size=2",
+            "/api/v1/reports/low-stock/?page=1&page_size=2",
         )
         # Warm auth / contenttypes caches if any
-        self.client.get("/api/v1/dashboard/summary")
+        self.client.get("/api/v1/dashboard/summary/")
 
         for path in endpoints:
             with CaptureQueriesContext(connection) as captured:
@@ -1406,7 +1406,7 @@ class ReportQueryCountAndPrecisionTests(TestCase):
 
         with CaptureQueriesContext(connection) as report_captured:
             page_resp = self.client.get(
-                "/api/v1/reports/stock-on-hand?page=2&page_size=3"
+                "/api/v1/reports/stock-on-hand/?page=2&page_size=3"
             )
         self.assertEqual(page_resp.status_code, 200)
         self.assertEqual(page_resp.data["count"], 14)
@@ -1435,7 +1435,7 @@ class ReportQueryCountAndPrecisionTests(TestCase):
                 quantity_on_hand=100,
             )
 
-        summary = self.client.get("/api/v1/dashboard/summary")
+        summary = self.client.get("/api/v1/dashboard/summary/")
         self.assertEqual(summary.status_code, 200)
         self.assertEqual(
             summary.data["stock_value"]["cost"],
@@ -1446,6 +1446,6 @@ class ReportQueryCountAndPrecisionTests(TestCase):
             "2400000000000.00",
         )
 
-        by_cat = self.client.get("/api/v1/dashboard/value-by-category")
+        by_cat = self.client.get("/api/v1/dashboard/value-by-category/")
         self.assertEqual(by_cat.status_code, 200)
         self.assertEqual(by_cat.data[0]["value"], "1500000000000.00")

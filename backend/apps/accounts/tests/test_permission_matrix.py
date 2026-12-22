@@ -400,14 +400,14 @@ class DashboardAndReportPermissionMatrixTests(TestCase):
             role=User.Role.STOREKEEPER,
         )
         self.paths = (
-            "/api/v1/dashboard/summary",
-            "/api/v1/dashboard/movement",
-            "/api/v1/dashboard/value-by-category",
-            "/api/v1/dashboard/low-stock",
-            "/api/v1/dashboard/open-purchase-orders",
-            "/api/v1/dashboard/recent-activity",
-            "/api/v1/reports/stock-on-hand",
-            "/api/v1/reports/low-stock",
+            "/api/v1/dashboard/summary/",
+            "/api/v1/dashboard/movement/",
+            "/api/v1/dashboard/value-by-category/",
+            "/api/v1/dashboard/low-stock/",
+            "/api/v1/dashboard/open-purchase-orders/",
+            "/api/v1/dashboard/recent-activity/",
+            "/api/v1/reports/stock-on-hand/",
+            "/api/v1/reports/low-stock/",
         )
 
     def authenticate(self, user):

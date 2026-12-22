@@ -26,7 +26,7 @@ export async function getStockOnHandReport(
   params: ReportParams,
 ): Promise<PaginatedReport<StockOnHandRow>> {
   const response = await apiClient.get<PaginatedReport<StockOnHandRow>>(
-    '/reports/stock-on-hand',
+    '/reports/stock-on-hand/',
     { params: reportParams(params) },
   )
   return response.data
@@ -36,7 +36,7 @@ export async function getLowStockReport(
   params: ReportParams,
 ): Promise<PaginatedReport<LowStockRow>> {
   const response = await apiClient.get<PaginatedReport<LowStockRow>>(
-    '/reports/low-stock',
+    '/reports/low-stock/',
     { params: reportParams(params) },
   )
   return response.data

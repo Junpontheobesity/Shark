@@ -411,7 +411,7 @@ The backend enforces roles. The frontend only hides what a role cannot use.
 | stock forms | `POST stock/receipts`, `stock/issues`, `stock/adjustments` |
 | stock history | `GET stock/documents` (+ detail), `GET stock/transactions` (ledger, read-only, filterable) |
 | dashboard | see section 7 |
-| reports | `GET reports/stock-on-hand`, `reports/low-stock`; **[deferred]** `reports/stock-valuation`, `reports/movements`, `reports/purchase-orders` |
+| reports | `GET reports/stock-on-hand/`, `reports/low-stock/`; **[deferred]** `reports/stock-valuation/`, `reports/movements/`, `reports/purchase-orders/` |
 | serials **[deferred]** | `GET products/{id}/serials` |
 
 PO status can never be set by a plain update; it changes only through the actions and the receive service.
@@ -570,7 +570,7 @@ alerts, 4 KPI cards, movement chart + value by category, low-stock + open POs, r
 
 ### Endpoints
 
-`GET dashboard/summary` (KPIs + alert counts), `dashboard/movement`, `dashboard/value-by-category`, `dashboard/low-stock`, `dashboard/open-purchase-orders`, `dashboard/recent-activity`. **[deferred]:** `dashboard/top-movers`, `dashboard/slow-stock`, admin-only `dashboard/integrity-check`. All are live ORM queries over products and the ledger; use ORM aggregation, no raw SQL.
+`GET dashboard/summary/` (KPIs + alert counts), `dashboard/movement/`, `dashboard/value-by-category/`, `dashboard/low-stock/`, `dashboard/open-purchase-orders/`, `dashboard/recent-activity/`. **[deferred]:** `dashboard/top-movers`, `dashboard/slow-stock`, admin-only `dashboard/integrity-check`. All are live ORM queries over products and the ledger; use ORM aggregation, no raw SQL.
 
 ---
 

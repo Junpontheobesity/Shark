@@ -247,8 +247,8 @@ describe('ReportsPage', () => {
     mocks.useStockOnHandReport.mockReturnValue({
       data: {
         count: 41,
-        next: '/api/v1/reports/stock-on-hand?page=3',
-        previous: '/api/v1/reports/stock-on-hand?page=1',
+        next: '/api/v1/reports/stock-on-hand/?page=3',
+        previous: '/api/v1/reports/stock-on-hand/?page=1',
         results: [stockRow],
       },
       isLoading: false,
@@ -258,8 +258,8 @@ describe('ReportsPage', () => {
     mocks.useLowStockReport.mockReturnValue({
       data: {
         count: 61,
-        next: '/api/v1/reports/low-stock?page=4',
-        previous: '/api/v1/reports/low-stock?page=2',
+        next: '/api/v1/reports/low-stock/?page=4',
+        previous: '/api/v1/reports/low-stock/?page=2',
         results: [lowStockRow],
       },
       isLoading: false,

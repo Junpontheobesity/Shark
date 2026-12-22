@@ -71,7 +71,7 @@ describe('dashboard data layer', () => {
     mocks.get.mockResolvedValue({ data: summary })
 
     await expect(getDashboardSummary(30)).resolves.toEqual(summary)
-    expect(mocks.get).toHaveBeenCalledWith('/dashboard/summary', {
+    expect(mocks.get).toHaveBeenCalledWith('/dashboard/summary/', {
       params: { period: 30 },
     })
   })
@@ -92,11 +92,11 @@ describe('dashboard data layer', () => {
       .mockResolvedValueOnce({ data: dailyMovement })
 
     await expect(getDashboardMovement(90)).resolves.toEqual(weeklyMovement)
-    expect(mocks.get).toHaveBeenCalledWith('/dashboard/movement', {
+    expect(mocks.get).toHaveBeenCalledWith('/dashboard/movement/', {
       params: { period: 90 },
     })
     await expect(getDashboardMovement(7)).resolves.toEqual(dailyMovement)
-    expect(mocks.get).toHaveBeenLastCalledWith('/dashboard/movement', {
+    expect(mocks.get).toHaveBeenLastCalledWith('/dashboard/movement/', {
       params: { period: 7 },
     })
   })
@@ -105,12 +105,12 @@ describe('dashboard data layer', () => {
     const requests = [
       [
         getDashboardValueByCategory,
-        '/dashboard/value-by-category',
+        '/dashboard/value-by-category/',
         [{ category_id: 1, category_name: 'Phones', value: '1150.00' }],
       ],
       [
         getDashboardLowStock,
-        '/dashboard/low-stock',
+        '/dashboard/low-stock/',
         [{
           product_id: 2,
           sku: 'PHONE-002',
@@ -123,7 +123,7 @@ describe('dashboard data layer', () => {
       ],
       [
         getDashboardOpenPurchaseOrders,
-        '/dashboard/open-purchase-orders',
+        '/dashboard/open-purchase-orders/',
         [{
           id: 8,
           po_number: 'PO-000008',
@@ -137,7 +137,7 @@ describe('dashboard data layer', () => {
       ],
       [
         getDashboardRecentActivity,
-        '/dashboard/recent-activity',
+        '/dashboard/recent-activity/',
         [{
           id: 20,
           doc_number: 'RCV-000020',
@@ -209,21 +209,21 @@ describe('dashboard data layer', () => {
     })
 
     expect(mocks.get).toHaveBeenCalledTimes(6)
-    expect(mocks.get).toHaveBeenCalledWith('/dashboard/summary', {
+    expect(mocks.get).toHaveBeenCalledWith('/dashboard/summary/', {
       params: { period: 30 },
     })
-    expect(mocks.get).toHaveBeenCalledWith('/dashboard/movement', {
+    expect(mocks.get).toHaveBeenCalledWith('/dashboard/movement/', {
       params: { period: 7 },
     })
     expect(mocks.get).toHaveBeenCalledWith(
-      '/dashboard/value-by-category',
+      '/dashboard/value-by-category/',
     )
-    expect(mocks.get).toHaveBeenCalledWith('/dashboard/low-stock')
+    expect(mocks.get).toHaveBeenCalledWith('/dashboard/low-stock/')
     expect(mocks.get).toHaveBeenCalledWith(
-      '/dashboard/open-purchase-orders',
+      '/dashboard/open-purchase-orders/',
     )
     expect(mocks.get).toHaveBeenCalledWith(
-      '/dashboard/recent-activity',
+      '/dashboard/recent-activity/',
     )
   })
 })
