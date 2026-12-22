@@ -211,4 +211,28 @@ describe('FilterBar', () => {
       'monitor',
     )
   })
+
+  it('omits search input when showSearch is false while keeping dropdown URL sync', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/suppliers?page=3&keep=original']}>
+        <FilterBar filters={filters} showSearch={false} debounceMs={250} />
+        <LocationOutput />
+      </MemoryRouter>,
+    )
+
+    expect(
+      screen.queryByRole('searchbox', { name: 'Search' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('combobox', { name: 'Category' }))
+    await user.click(await screen.findByRole('option', { name: 'Tablets' }))
+
+    await waitFor(() => {
+      const locationSearch = screen.getByTestId('location-search').textContent
+      expect(locationSearch).toContain('category=2')
+      expect(locationSearch).toContain('keep=original')
+      expect(locationSearch).not.toContain('page=')
+    })
+  })
 })

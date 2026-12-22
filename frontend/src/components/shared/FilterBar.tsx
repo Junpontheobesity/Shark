@@ -24,6 +24,7 @@ export interface FilterDefinition {
 
 interface FilterBarProps {
   filters?: FilterDefinition[]
+  showSearch?: boolean
   searchKey?: string
   searchLabel?: string
   debounceMs?: number
@@ -31,6 +32,7 @@ interface FilterBarProps {
 
 export function FilterBar({
   filters = [],
+  showSearch = true,
   searchKey = 'search',
   searchLabel = 'Search',
   debounceMs = 300,
@@ -42,14 +44,16 @@ export function FilterBar({
   const searchEdited = useRef(false)
 
   useEffect(() => {
+    if (!showSearch) return
     if (previousUrlSearch.current !== urlSearch) {
       previousUrlSearch.current = urlSearch
       searchEdited.current = false
       setSearch(urlSearch)
     }
-  }, [urlSearch])
+  }, [showSearch, urlSearch])
 
   useEffect(() => {
+    if (!showSearch) return
     const timer = window.setTimeout(() => {
       setSearchParams(
         (current) => {
@@ -72,7 +76,7 @@ export function FilterBar({
     }, debounceMs)
 
     return () => window.clearTimeout(timer)
-  }, [debounceMs, search, searchKey, setSearchParams])
+  }, [debounceMs, search, searchKey, setSearchParams, showSearch])
 
   function updateFilter(key: string, value: string) {
     setSearchParams(
@@ -92,20 +96,22 @@ export function FilterBar({
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:flex-wrap sm:items-end">
-      <div className="min-w-52 flex-1">
-        <Label htmlFor="filter-search" className="text-xs font-medium text-secondary">{searchLabel}</Label>
-        <Input
-          id="filter-search"
-          type="search"
-          aria-label={searchLabel}
-          value={search}
-          onChange={(event) => {
-            searchEdited.current = true
-            setSearch(event.currentTarget.value)
-          }}
-          className="mt-1"
-        />
-      </div>
+      {showSearch && (
+        <div className="min-w-52 flex-1">
+          <Label htmlFor="filter-search" className="text-xs font-medium text-secondary">{searchLabel}</Label>
+          <Input
+            id="filter-search"
+            type="search"
+            aria-label={searchLabel}
+            value={search}
+            onChange={(event) => {
+              searchEdited.current = true
+              setSearch(event.currentTarget.value)
+            }}
+            className="mt-1"
+          />
+        </div>
+      )}
       {filters.map((filter) => {
         const value = searchParams.get(filter.key) ?? ''
         return (

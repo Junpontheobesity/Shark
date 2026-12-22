@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
+import { PageHeader } from '@/components/shared/PageHeader'
 import { Button } from '@/components/ui/button'
 import { FilterBar } from '@/components/shared/FilterBar'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -116,7 +117,8 @@ export function ProductsListPage() {
       cell: (product) => (
         <div className="flex min-w-60 items-center gap-3">
           <CatalogImage
-            imageUrl={product.image_url}
+            hasImage={Boolean(product.has_image)}
+            imageUrl={product.has_image ? product.image_url : null}
             imageVersion={product.updated_at}
             alt={product.name}
           />
@@ -237,25 +239,21 @@ export function ProductsListPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            {pageTitle}
-          </h1>
-          <p className="mt-0.5 text-sm text-secondary">
-            Catalog items, reorder thresholds, and current stock levels
-          </p>
-        </div>
-        {role === 'admin' && (
-          <Link
-            to="/products/new"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <Plus aria-hidden="true" className="size-4" />
-            Add product
-          </Link>
-        )}
-      </div>
+      <PageHeader
+        title={pageTitle}
+        description="Catalog items, reorder thresholds, and current stock levels"
+        actions={
+          role === 'admin' ? (
+            <Link
+              to="/products/new"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              Add product
+            </Link>
+          ) : undefined
+        }
+      />
 
       {outOfStock === true && (
         <button

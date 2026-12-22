@@ -163,7 +163,7 @@ export function SupplierDialog({
             disabled={pending}
           />
           <CatalogImageField
-            existingUrl={supplier?.image_url}
+            existingUrl={supplier?.has_image ? supplier.image_url : null}
             existingName={supplier?.image_name}
             value={image ?? null}
             clearImage={clearImage ?? false}

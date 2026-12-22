@@ -3,6 +3,7 @@ import { ImageIcon } from 'lucide-react'
 import { apiClient } from '@/lib/apiClient'
 
 interface CatalogImageProps {
+  hasImage?: boolean
   imageUrl: string | null | undefined
   alt: string
   imageVersion?: string
@@ -18,51 +19,53 @@ const thumbnailClassName =
   'h-10 w-10 shrink-0 rounded border border-border'
 
 export function CatalogImage({
+  hasImage,
   imageUrl,
   alt,
   imageVersion,
 }: CatalogImageProps) {
+  const effectiveImageUrl = hasImage === false ? null : imageUrl
   const [loadedImage, setLoadedImage] = useState<LoadedImage | null>(null)
   const [failedImage, setFailedImage] = useState<
     Pick<LoadedImage, 'imageUrl' | 'imageVersion'> | null
   >(null)
 
   useEffect(() => {
-    if (!imageUrl) return
+    if (!effectiveImageUrl) return
 
     let active = true
     let objectUrl: string | null = null
 
     void apiClient
-      .get<Blob>(imageUrl, { responseType: 'blob' })
+      .get<Blob>(effectiveImageUrl, { responseType: 'blob' })
       .then((response) => {
         if (!active) return
         objectUrl = URL.createObjectURL(response.data)
-        setLoadedImage({ url: objectUrl, imageUrl, imageVersion })
+        setLoadedImage({ url: objectUrl, imageUrl: effectiveImageUrl, imageVersion })
       })
       .catch(() => {
-        if (active) setFailedImage({ imageUrl, imageVersion })
+        if (active) setFailedImage({ imageUrl: effectiveImageUrl, imageVersion })
       })
 
     return () => {
       active = false
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [imageUrl, imageVersion])
+  }, [effectiveImageUrl, imageVersion])
 
   const currentImage =
-    imageUrl !== null &&
-    imageUrl !== undefined &&
+    effectiveImageUrl !== null &&
+    effectiveImageUrl !== undefined &&
     loadedImage !== null &&
-    loadedImage.imageUrl === imageUrl &&
+    loadedImage.imageUrl === effectiveImageUrl &&
     loadedImage.imageVersion === imageVersion
       ? loadedImage
       : null
   const hasFailed =
     failedImage !== null &&
-    failedImage.imageUrl === imageUrl &&
+    failedImage.imageUrl === effectiveImageUrl &&
     failedImage.imageVersion === imageVersion
-  const isLoading = Boolean(imageUrl && !currentImage && !hasFailed)
+  const isLoading = Boolean(effectiveImageUrl && !currentImage && !hasFailed)
 
   if (!currentImage || hasFailed) {
     return (

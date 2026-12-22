@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => ({
           stock_status: 'LOW_STOCK',
           tracks_serial: 0,
           is_active: true,
+          has_image: false,
           image_url: null as string | null,
           created_at: '2026-12-15T00:00:00Z',
           updated_at: '2026-12-15T00:00:00Z',
@@ -100,6 +101,7 @@ describe('ProductsListPage', () => {
     mocks.role = 'admin'
     mocks.products.data.results[0].is_active = true
     mocks.products.data.results[0].stock_status = 'LOW_STOCK'
+    mocks.products.data.results[0].has_image = false
     mocks.products.data.results[0].image_url = null
     mocks.updateMutate.mockReset()
     mocks.imageGet.mockReset()
@@ -124,6 +126,7 @@ describe('ProductsListPage', () => {
         stock_status: 'LOW_STOCK',
         tracks_serial: 0,
         is_active: true,
+        has_image: false,
         image_url: null,
         created_at: '2026-12-15T00:00:00Z',
         updated_at: '2026-12-15T00:00:00Z',
@@ -409,6 +412,7 @@ describe('ProductsListPage', () => {
       revokeObjectURL,
     })
     vi.stubGlobal('URL', ThumbnailURL)
+    mocks.products.data.results[0].has_image = true
     mocks.products.data.results[0].image_url = '/products/12/image/'
     mocks.imageGet.mockResolvedValue({ data: new Blob() })
 
@@ -438,6 +442,24 @@ describe('ProductsListPage', () => {
         name: 'Bluetooth Speaker image placeholder',
       }),
     ).toHaveClass('h-10', 'w-10')
+    expect(mocks.imageGet).not.toHaveBeenCalled()
+  })
+
+  it('does not fetch image when has_image is false even if image_url is present', () => {
+    mocks.products.data.results[0].has_image = false
+    mocks.products.data.results[0].image_url = '/products/12/image/'
+
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <ProductsListPage />
+      </MemoryRouter>,
+    )
+
+    expect(
+      screen.getByRole('img', {
+        name: 'Bluetooth Speaker image placeholder',
+      }),
+    ).toBeInTheDocument()
     expect(mocks.imageGet).not.toHaveBeenCalled()
   })
 

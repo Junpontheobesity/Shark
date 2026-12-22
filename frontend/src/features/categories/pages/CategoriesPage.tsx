@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
+import { CatalogImage } from '@/components/shared/CatalogImage'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
+import { PageHeader } from '@/components/shared/PageHeader'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/useAuth'
 import type { Category } from '../types'
@@ -49,7 +51,15 @@ export function CategoriesPage() {
       id: 'name',
       header: 'Name',
       cell: (category) => (
-        <span className="font-medium text-foreground">{category.name}</span>
+        <div className="flex items-center gap-3">
+          <CatalogImage
+            hasImage={category.has_image}
+            imageUrl={category.has_image ? category.image_url : null}
+            imageVersion={category.updated_at}
+            alt={category.name}
+          />
+          <span className="font-medium text-foreground">{category.name}</span>
+        </div>
       ),
     },
     {
@@ -83,22 +93,18 @@ export function CategoriesPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            Categories
-          </h1>
-          <p className="mt-0.5 text-sm text-secondary">
-            Flat product groupings for catalog organization and reporting
-          </p>
-        </div>
-        {role === 'admin' && (
-          <Button size="sm" onClick={openCreate}>
-            <Plus aria-hidden="true" className="size-4" />
-            New category
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Categories"
+        description="Flat product groupings for catalog organization and reporting"
+        actions={
+          role === 'admin' ? (
+            <Button size="sm" onClick={openCreate}>
+              <Plus aria-hidden="true" className="size-4" />
+              New category
+            </Button>
+          ) : undefined
+        }
+      />
       <DataTable
         columns={columns}
         rows={categories.data?.results ?? []}

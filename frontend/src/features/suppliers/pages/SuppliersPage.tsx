@@ -1,19 +1,16 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
+import { CatalogImage } from '@/components/shared/CatalogImage'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
+import { FilterBar } from '@/components/shared/FilterBar'
+import { PageHeader } from '@/components/shared/PageHeader'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/useAuth'
 import type { Supplier } from '../types'
 import { useSuppliers } from '../hooks'
 import { SupplierDialog } from '../components/SupplierDialog'
-
-const statusFilters: Array<{ value: string; label: string }> = [
-  { value: '', label: 'All' },
-  { value: 'true', label: 'Active' },
-  { value: 'false', label: 'Inactive' },
-]
 
 function parsePositivePage(value: string | null): number {
   const page = Number(value ?? '1')
@@ -58,25 +55,20 @@ export function SuppliersPage() {
     setDialogOpen(true)
   }
 
-  function setActiveFilter(value: string) {
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current)
-        if (value) next.set('is_active', value)
-        else next.delete('is_active')
-        next.delete('page')
-        return next
-      },
-      { replace: true },
-    )
-  }
-
   const columns: readonly DataTableColumn<Supplier>[] = [
     {
       id: 'name',
       header: 'Name',
       cell: (supplier) => (
-        <span className="font-medium text-foreground">{supplier.name}</span>
+        <div className="flex items-center gap-3">
+          <CatalogImage
+            hasImage={supplier.has_image}
+            imageUrl={supplier.has_image ? supplier.image_url : null}
+            imageVersion={supplier.updated_at}
+            alt={supplier.name}
+          />
+          <span className="font-medium text-foreground">{supplier.name}</span>
+        </div>
       ),
     },
     {
@@ -136,44 +128,32 @@ export function SuppliersPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            Suppliers
-          </h1>
-          <p className="mt-0.5 text-sm text-secondary">
-            Approved vendors for purchase orders and stock receipts
-          </p>
-        </div>
-        {role === 'admin' && (
-          <Button size="sm" onClick={openCreate}>
-            <Plus aria-hidden="true" className="size-4" />
-            New supplier
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Suppliers"
+        description="Approved vendors for purchase orders and stock receipts"
+        actions={
+          role === 'admin' ? (
+            <Button size="sm" onClick={openCreate}>
+              <Plus aria-hidden="true" className="size-4" />
+              New supplier
+            </Button>
+          ) : undefined
+        }
+      />
 
-      <div
-        role="group"
-        aria-label="Filter suppliers by status"
-        className="inline-flex rounded-lg border border-border bg-surface-subtle p-1"
-      >
-        {statusFilters.map((filter) => (
-          <button
-            key={filter.label}
-            type="button"
-            aria-pressed={status === filter.value}
-            onClick={() => setActiveFilter(filter.value)}
-            className={`min-h-8 rounded-md px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-              status === filter.value
-                ? 'border border-border bg-surface text-foreground shadow-xs'
-                : 'border border-transparent text-muted hover:text-foreground'
-            }`}
-          >
-            {filter.label}
-          </button>
-        ))}
-      </div>
+      <FilterBar
+        showSearch={false}
+        filters={[
+          {
+            key: 'is_active',
+            label: 'Status',
+            options: [
+              { value: 'true', label: 'Active' },
+              { value: 'false', label: 'Inactive' },
+            ],
+          },
+        ]}
+      />
 
       <DataTable
         columns={columns}

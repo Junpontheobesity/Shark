@@ -114,7 +114,7 @@ export function CategoryDialog({
             disabled={pending}
           />
           <CatalogImageField
-            existingUrl={category?.image_url}
+            existingUrl={category?.has_image ? category.image_url : null}
             existingName={category?.image_name}
             value={image ?? null}
             clearImage={clearImage ?? false}

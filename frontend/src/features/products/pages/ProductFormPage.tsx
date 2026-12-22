@@ -20,6 +20,7 @@ import {
 import { productSchema, type ProductFormValues } from '../schemas'
 import { Spinner } from '@/components/shared/Spinner'
 import { CatalogImageField } from '@/components/shared/CatalogImageField'
+import { PageHeader } from '@/components/shared/PageHeader'
 
 export function ProductFormPage() {
   const { id } = useParams()
@@ -155,9 +156,11 @@ export function ProductFormPage() {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-        {isEdit ? 'Edit product' : 'Add product'}
-      </h1>
+      <PageHeader
+        title={isEdit ? 'Edit product' : 'Add product'}
+        backTo={isEdit && productId ? `/products/${productId}` : '/products'}
+        backLabel={isEdit ? 'Back to product' : 'Back to products'}
+      />
       <form
         noValidate
         className="max-w-3xl space-y-5 rounded-lg border border-border bg-surface p-5"
@@ -192,7 +195,7 @@ export function ProductFormPage() {
           disabled={createProduct.isPending || updateProduct.isPending}
         />
         <CatalogImageField
-          existingUrl={product.data?.image_url}
+          existingUrl={product.data?.has_image ? product.data.image_url : null}
           existingName={product.data?.image_name}
           value={image ?? null}
           clearImage={clearImage ?? false}
