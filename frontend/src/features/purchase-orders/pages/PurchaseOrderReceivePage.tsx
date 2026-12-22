@@ -1,6 +1,6 @@
-import { ArrowLeft } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { PageHeader } from '@/components/shared/PageHeader'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { ErrorState, LoadingState } from '@/components/shared/QueryState'
 import { useReceiveStock } from '@/features/stock/hooks'
@@ -66,29 +66,13 @@ export function PurchaseOrderReceivePage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <Link
-            to={`/purchase-orders/${po.id}`}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary underline-offset-4 hover:text-foreground hover:underline"
-          >
-            <ArrowLeft aria-hidden="true" className="size-3.5" />
-            Back to {po.po_number}
-          </Link>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-              Receive purchase order
-            </h1>
-            <StatusBadge status={po.status} showDot />
-          </div>
-        </div>
-        <Link
-          to={`/purchase-orders/${po.id}`}
-          className="inline-flex h-9 items-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-foreground hover:bg-surface-hover"
-        >
-          Back
-        </Link>
-      </div>
+      <PageHeader
+        title="Receive purchase order"
+        description={po.supplier_name}
+        backTo={`/purchase-orders/${po.id}`}
+        backLabel={`Back to ${po.po_number}`}
+        actions={<StatusBadge status={po.status} showDot />}
+      />
 
       <div className="rounded-lg border border-border bg-surface p-3.5">
         <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.04em] text-muted">
@@ -97,6 +81,7 @@ export function PurchaseOrderReceivePage() {
         <p className="mt-1 font-mono text-sm font-semibold text-foreground">
           {po.po_number}
         </p>
+        <p className="mt-0.5 text-sm text-secondary">{po.supplier_name}</p>
       </div>
 
       <PurchaseOrderReceiveForm

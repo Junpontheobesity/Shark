@@ -17,11 +17,15 @@ const mocks = vi.hoisted(() => ({
           id: 21,
           po_number: 'PO-000021',
           supplier: 8,
+          supplier_name: 'SHARK Vendor',
           status: 'DRAFT',
           order_date: '2026-12-15',
           expected_date: '2026-12-22',
           notes: 'December restock',
           created_by: 3,
+          line_count: 1,
+          outstanding_quantity: 5,
+          total_cost: '1499.95',
           lines: [
             {
               id: 41,
@@ -116,6 +120,10 @@ describe('PurchaseOrdersListPage', () => {
     expect(
       screen.getByRole('link', { name: 'New purchase order' }),
     ).toBeInTheDocument()
+    expect(screen.getByText('SHARK Vendor')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Outstanding' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Total cost' })).toBeInTheDocument()
+    expect(screen.getByText('$1,499.95')).toBeInTheDocument()
   })
 
   it('preserves other URL parameters and resets paging when status changes', async () => {

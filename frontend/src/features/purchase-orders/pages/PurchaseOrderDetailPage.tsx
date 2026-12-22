@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { ArrowLeft, PackagePlus } from 'lucide-react'
+import { PackagePlus } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
+import { PageHeader } from '@/components/shared/PageHeader'
 import { ErrorState, LoadingState, EmptyState } from '@/components/shared/QueryState'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { ApiError } from '@/lib/apiClient'
-import { formatDateTime } from '@/lib/formatters'
+import { formatCurrency, formatDateTime } from '@/lib/formatters'
 import { useAuth } from '@/features/auth/useAuth'
 import { useStockDocuments } from '@/features/stock/hooks'
 import type { StockDocument } from '@/features/stock/types'
@@ -149,94 +150,89 @@ export function PurchaseOrderDetailPage() {
 
   return (
     <section className="space-y-4">
-      <Link
-        to="/purchase-orders"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        <ArrowLeft aria-hidden="true" className="size-3.5" />
-        Back to purchase orders
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="font-mono text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            {po.po_number}
-          </h1>
-          <StatusBadge status={po.status} showDot />
-        </div>
-        <div
-          role="group"
-          aria-label="Purchase order actions"
-          className="flex flex-wrap items-center gap-2"
-        >
-          {role === 'admin' && isDraft && (
-            <button
-              type="button"
-              onClick={() => setMarkDialogOpen(true)}
-              disabled={pending}
-              className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+      <PageHeader
+        title={po.po_number}
+        description={po.supplier_name}
+        backTo="/purchase-orders"
+        backLabel="Back to purchase orders"
+        actions={
+          <>
+            <StatusBadge status={po.status} showDot />
+            <div
+              role="group"
+              aria-label="Purchase order actions"
+              className="flex flex-wrap items-center gap-2"
             >
-              Mark ordered
-            </button>
-          )}
-          {canReceive && (
-            <>
-              <Link
-                to={`/purchase-orders/${po.id}/receive`}
-                className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                Receive
-              </Link>
-              {outstandingLines.length > 0 && (
+              {role === 'admin' && isDraft && (
                 <button
                   type="button"
-                  onClick={() => setReceiveDrawerOpen(true)}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  onClick={() => setMarkDialogOpen(true)}
+                  disabled={pending}
+                  className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                 >
-                  <PackagePlus aria-hidden="true" className="size-4 text-accent" />
-                  Quick receive
+                  Mark ordered
                 </button>
               )}
-            </>
-          )}
-          {role === 'admin' && isDraft && (
-            <Link
-              to={`/purchase-orders/${po.id}/edit`}
-              className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              Edit purchase order
-            </Link>
-          )}
-          {role === 'admin' && canCancel && (
-            <button
-              type="button"
-              aria-label={
-                isPartiallyReceived
-                  ? 'Cancel purchase order remainder'
-                  : 'Cancel purchase order'
-              }
-              onClick={() => setCancelDialogOpen(true)}
-              disabled={pending}
-              className="inline-flex h-9 items-center justify-center rounded-md border border-out-of-stock-border bg-out-of-stock-bg px-3.5 text-sm font-medium text-out-of-stock transition-colors hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
-            >
-              {cancelLabel}
-            </button>
-          )}
-        </div>
-      </div>
+              {canReceive && (
+                <>
+                  <Link
+                    to={`/purchase-orders/${po.id}/receive`}
+                    className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    Receive
+                  </Link>
+                  {outstandingLines.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setReceiveDrawerOpen(true)}
+                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      <PackagePlus aria-hidden="true" className="size-4 text-accent" />
+                      Quick receive
+                    </button>
+                  )}
+                </>
+              )}
+              {role === 'admin' && isDraft && (
+                <Link
+                  to={`/purchase-orders/${po.id}/edit`}
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  Edit purchase order
+                </Link>
+              )}
+              {role === 'admin' && canCancel && (
+                <button
+                  type="button"
+                  aria-label={
+                    isPartiallyReceived
+                      ? 'Cancel purchase order remainder'
+                      : 'Cancel purchase order'
+                  }
+                  onClick={() => setCancelDialogOpen(true)}
+                  disabled={pending}
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-out-of-stock-border bg-out-of-stock-bg px-3.5 text-sm font-medium text-out-of-stock transition-colors hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                >
+                  {cancelLabel}
+                </button>
+              )}
+            </div>
+          </>
+        }
+      />
 
       <PurchaseOrderPipeline
         status={po.status}
         hasReceivedItems={hasReceivedItems}
       />
 
-      <dl className="grid gap-4 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid gap-4 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <dt className="text-[0.6875rem] font-semibold uppercase tracking-[0.04em] text-muted">
             Supplier
           </dt>
-          <dd className="mt-1 text-sm font-medium tabular-nums text-foreground">
-            Supplier {po.supplier}
+          <dd className="mt-1 text-sm font-medium text-foreground">
+            {po.supplier_name}
           </dd>
         </div>
         <div>
@@ -253,6 +249,14 @@ export function PurchaseOrderDetailPage() {
           </dt>
           <dd className="mt-1 text-sm tabular-nums text-foreground">
             {po.expected_date || '-'}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-[0.6875rem] font-semibold uppercase tracking-[0.04em] text-muted">
+            Total cost
+          </dt>
+          <dd className="mt-1 text-sm font-medium tabular-nums text-foreground">
+            {formatCurrency(po.total_cost)}
           </dd>
         </div>
         <div>
@@ -323,7 +327,7 @@ export function PurchaseOrderDetailPage() {
                     {remaining}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums text-secondary">
-                    {line.unit_cost}
+                    {formatCurrency(line.unit_cost)}
                   </td>
                 </tr>
               )

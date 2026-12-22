@@ -37,11 +37,16 @@ vi.mock('@/features/purchase-orders/hooks', () => ({
       id: 21,
       po_number: 'PO-000021',
       supplier: 8,
+      supplier_name: 'SHARK Vendor',
       status: mocks.poStatus,
       order_date: '2026-12-15',
       expected_date: '2026-12-22',
       notes: 'December restock',
       created_by: 3,
+      line_count: 1,
+      outstanding_quantity:
+        mocks.poStatus === 'CANCELLED' ? 0 : 5 - mocks.quantityReceived,
+      total_cost: '1499.95',
       lines: [
         {
           id: 41,
@@ -139,6 +144,9 @@ describe('PurchaseOrderDetailPage', () => {
     expect(
       screen.getByRole('heading', { name: 'PO-000021' }),
     ).toBeInTheDocument()
+    expect(screen.getAllByText('SHARK Vendor').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('$1,499.95')).toBeInTheDocument()
+    expect(screen.getByText('$299.99')).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'Edit purchase order' }),
     ).toBeInTheDocument()

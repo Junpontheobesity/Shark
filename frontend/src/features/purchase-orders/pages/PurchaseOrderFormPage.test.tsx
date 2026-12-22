@@ -170,11 +170,15 @@ describe('PurchaseOrderFormPage', () => {
       id: 21,
       po_number: 'PO-000021',
       supplier: 8,
+      supplier_name: 'SHARK Vendor',
       status: mocks.poStatus,
       order_date: '2026-12-15',
       expected_date: '2026-12-22',
       notes: 'December restock',
       created_by: 3,
+      line_count: 1,
+      outstanding_quantity: 5,
+      total_cost: '1499.95',
       lines: [
         {
           id: 41,

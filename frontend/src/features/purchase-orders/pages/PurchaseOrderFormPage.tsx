@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ErrorState, LoadingState } from '@/components/shared/QueryState'
+import { PageHeader } from '@/components/shared/PageHeader'
 import { LineItemsEditor, type LineItemValue } from '@/components/shared/LineItemsEditor'
 import { ApiError } from '@/lib/apiClient'
 import { useProductSearch } from '@/features/products/hooks'
@@ -302,9 +303,11 @@ export function PurchaseOrderFormPage() {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-        {isEdit ? 'Edit purchase order' : 'New purchase order'}
-      </h1>
+      <PageHeader
+        title={isEdit ? 'Edit purchase order' : 'New purchase order'}
+        backTo={isEdit && poId > 0 ? `/purchase-orders/${poId}` : '/purchase-orders'}
+        backLabel={isEdit ? 'Back to purchase order' : 'Back to purchase orders'}
+      />
       {showErrorSummary && errorSummaryItems.length > 0 && (
         <div
           id="purchase-order-error-summary"

@@ -1,7 +1,9 @@
 import { Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
+import { PageHeader } from '@/components/shared/PageHeader'
 import { StatusBadge } from '@/components/shared/StatusBadge'
+import { formatCurrency } from '@/lib/formatters'
 import { useAuth } from '@/features/auth/useAuth'
 import { usePurchaseOrders } from '../hooks'
 import type { PurchaseOrder, PurchaseOrderStatus } from '../types'
@@ -65,8 +67,8 @@ export function PurchaseOrdersListPage() {
       id: 'supplier',
       header: 'Supplier',
       cell: (purchaseOrder) => (
-        <span className="tabular-nums text-secondary">
-          Supplier {purchaseOrder.supplier}
+        <span className="text-foreground">
+          {purchaseOrder.supplier_name}
         </span>
       ),
     },
@@ -101,7 +103,27 @@ export function PurchaseOrdersListPage() {
       align: 'right',
       cell: (purchaseOrder) => (
         <span className="font-medium tabular-nums">
-          {purchaseOrder.lines.length}
+          {purchaseOrder.line_count}
+        </span>
+      ),
+    },
+    {
+      id: 'outstanding_quantity',
+      header: 'Outstanding',
+      align: 'right',
+      cell: (purchaseOrder) => (
+        <span className="font-medium tabular-nums text-foreground">
+          {purchaseOrder.outstanding_quantity}
+        </span>
+      ),
+    },
+    {
+      id: 'total_cost',
+      header: 'Total cost',
+      align: 'right',
+      cell: (purchaseOrder) => (
+        <span className="tabular-nums text-foreground">
+          {formatCurrency(purchaseOrder.total_cost)}
         </span>
       ),
     },
@@ -109,25 +131,21 @@ export function PurchaseOrdersListPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            Purchase orders
-          </h1>
-          <p className="mt-0.5 text-sm text-secondary">
-            Supplier orders from draft through receipt and cancellation
-          </p>
-        </div>
-        {role === 'admin' && (
-          <Link
-            to="/purchase-orders/new"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <Plus aria-hidden="true" className="size-4" />
-            New purchase order
-          </Link>
-        )}
-      </div>
+      <PageHeader
+        title="Purchase orders"
+        description="Supplier orders from draft through receipt and cancellation"
+        actions={
+          role === 'admin' ? (
+            <Link
+              to="/purchase-orders/new"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              New purchase order
+            </Link>
+          ) : undefined
+        }
+      />
 
       <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between">
         <div

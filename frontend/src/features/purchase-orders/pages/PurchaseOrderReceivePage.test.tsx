@@ -29,11 +29,15 @@ vi.mock('@/features/purchase-orders/hooks', () => ({
       id: 21,
       po_number: 'PO-000021',
       supplier: 8,
+      supplier_name: 'SHARK Vendor',
       status: mocks.poStatus,
       order_date: '2026-12-15',
       expected_date: '2026-12-22',
       notes: null,
       created_by: 3,
+      line_count: 2,
+      outstanding_quantity: mocks.allReceived ? 0 : 6,
+      total_cost: mocks.allReceived ? '608.48' : '1533.95',
       lines: [
         {
           id: 41,
