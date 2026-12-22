@@ -5,60 +5,69 @@
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Core neutral & brand tokens */
-  --color-background: #f6f8fa;
+  /* Core neutral & brand tokens (harmonized with /san.gif) */
+  --color-background: #f4f6f5;
   --color-surface: #ffffff;
-  --color-surface-subtle: #f8fafc;
-  --color-surface-muted: #f1f5f9;
-  --color-surface-hover: #f1f5f9;
-  --color-glass-surface: rgba(255, 255, 255, 0.78);
-  --color-glass-popover: rgba(255, 255, 255, 0.90);
-  --color-glass-border: rgba(226, 232, 240, 0.85);
-  --color-border: #e2e8f0;
-  --color-border-strong: #cbd5e1;
-  --color-primary: #0f172a;
-  --color-primary-hover: #1e293b;
-  --color-accent: #2563eb;
-  --color-accent-subtle: #eff6ff;
-  --color-foreground: #0f172a;
-  --color-secondary: #475569;
-  --color-muted: #64748b;
-  --color-ring: #2563eb;
+  --color-surface-subtle: #f7f9f8;
+  --color-surface-muted: #edf2f1;
+  --color-surface-hover: #edf2f1;
+  --color-glass-surface: rgba(255, 255, 255, 0.82);
+  --color-glass-popover: rgba(255, 255, 255, 0.94);
+  --color-glass-border: rgba(213, 223, 224, 0.90);
+  --color-border: #dbe3e4;
+  --color-border-strong: #bcc8ca;
+  --color-border-hover: #8fa1a6;
+  --color-primary: #1b343d;
+  --color-primary-hover: #23454d;
+  --color-accent: #276964;
+  --color-accent-hover: #1f5551;
+  --color-accent-subtle: #edf6f5;
+  --color-foreground: #15252b;
+  --color-secondary: #455961;
+  --color-muted: #586c75;
+  --color-ring: #276964;
+
+  /* Auth dark panel tokens */
+  --color-auth-dark: #0f2029;
+  --color-auth-dark-elevated: #162d36;
+  --color-auth-dark-muted: #b7cbd3;
 
   /* Semantic stock-status tokens */
-  --color-in-stock: #15803d;
-  --color-in-stock-bg: #f0fdf4;
-  --color-in-stock-border: #bbf7d0;
-  --color-low-stock: #b45309;
-  --color-low-stock-bg: #fffbeb;
-  --color-low-stock-border: #fde68a;
-  --color-out-of-stock: #be123c;
-  --color-out-of-stock-bg: #fff1f2;
-  --color-out-of-stock-border: #fecdd3;
+  --color-in-stock: #246847;
+  --color-in-stock-bg: #edf7f1;
+  --color-in-stock-border: #b8dfca;
+  --color-in-stock-hover: #dceddf;
+  --color-low-stock: #96571f;
+  --color-low-stock-bg: #fdf5eb;
+  --color-low-stock-border: #edd0a8;
+  --color-out-of-stock: #a84231;
+  --color-out-of-stock-bg: #fdf1ee;
+  --color-out-of-stock-border: #eec6bc;
+  --color-out-of-stock-hover: #f7dfd9;
 
   /* Semantic PO-status tokens */
-  --color-po-draft: #475569;
-  --color-po-draft-bg: #f8fafc;
-  --color-po-draft-border: #cbd5e1;
-  --color-po-ordered: #1d4ed8;
-  --color-po-ordered-bg: #eff6ff;
-  --color-po-ordered-border: #bfdbfe;
-  --color-po-partial: #b45309;
-  --color-po-partial-bg: #fffbeb;
-  --color-po-partial-border: #fde68a;
-  --color-po-received: #15803d;
-  --color-po-received-bg: #f0fdf4;
-  --color-po-received-border: #bbf7d0;
-  --color-po-cancelled: #be123c;
-  --color-po-cancelled-bg: #fff1f2;
-  --color-po-cancelled-border: #fecdd3;
+  --color-po-draft: #455961;
+  --color-po-draft-bg: #f4f7f7;
+  --color-po-draft-border: #c5d1d3;
+  --color-po-ordered: #225c61;
+  --color-po-ordered-bg: #edf6f6;
+  --color-po-ordered-border: #b7dada;
+  --color-po-partial: #96571f;
+  --color-po-partial-bg: #fdf5eb;
+  --color-po-partial-border: #edd0a8;
+  --color-po-received: #246847;
+  --color-po-received-bg: #edf7f1;
+  --color-po-received-border: #b8dfca;
+  --color-po-cancelled: #a84231;
+  --color-po-cancelled-bg: #fdf1ee;
+  --color-po-cancelled-border: #eec6bc;
 
   /* Legacy semantic aliases */
-  --color-success: #15803d;
-  --color-warning: #b45309;
-  --color-destructive: #be123c;
-  --color-destructive-hover: #9f1239;
-  --color-info: #1d4ed8;
+  --color-success: #246847;
+  --color-warning: #96571f;
+  --color-destructive: #a84231;
+  --color-destructive-hover: #8d3527;
+  --color-info: #225c61;
 
   /* Radii */
   --radius-sm: 0.25rem;
@@ -67,7 +76,7 @@
 }
 
 :root {
-  font-size: 100%;
+  font-size: 87.5%; /* 14px at standard 16px browser default */
   font-family: var(--font-sans);
   color: var(--color-foreground);
   background: var(--color-background);
@@ -120,8 +129,14 @@ a {
 
 .auth-canvas-grid {
   background-color: var(--color-background);
-  background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-image:
+    radial-gradient(
+      ellipse 70% 50% at 50% 14%,
+      rgba(39, 105, 100, 0.08),
+      transparent 70%
+    ),
+    radial-gradient(rgba(27, 52, 61, 0.07) 1px, transparent 1px);
+  background-size: 100% 100%, 20px 20px;
 }
 
 @media (prefers-reduced-transparency: reduce) {

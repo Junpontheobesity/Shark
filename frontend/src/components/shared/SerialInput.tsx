@@ -65,7 +65,7 @@ export function SerialInput({
         onChange={(event) => parseInput(event.currentTarget.value)}
         rows={4}
         placeholder={'SERIAL-001\nSERIAL-002'}
-        className="min-h-24 w-full resize-y rounded-md border border-border-strong bg-surface px-3 py-2 font-mono text-xs text-foreground outline-none transition-colors placeholder:text-muted hover:border-slate-400 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/15"
+        className="min-h-24 w-full resize-y rounded-md border border-border-strong bg-surface px-3 py-2 font-mono text-xs text-foreground outline-none transition-colors placeholder:text-muted hover:border-border-hover focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/15"
       />
       <p
         id={descriptionId}

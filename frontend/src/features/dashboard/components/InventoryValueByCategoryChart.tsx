@@ -38,7 +38,7 @@ export function InventoryValueByCategoryChart({
     value: Number(category.value),
     formattedValue: formatMoney(category.value),
   }))
-  const chartHeight = Math.max(180, chartRows.length * 34)
+  const chartHeight = Math.max(160, chartRows.length * 30)
   const yAxisWidth = Math.min(
     140,
     Math.max(

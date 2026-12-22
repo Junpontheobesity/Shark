@@ -89,7 +89,7 @@ export function PurchaseOrderActions({
             }
             onClick={onCancel}
             disabled={pending}
-            className="inline-flex h-9 items-center justify-center rounded-md border border-out-of-stock-border bg-out-of-stock-bg px-3.5 text-sm font-medium text-out-of-stock transition-colors hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+            className="inline-flex h-9 items-center justify-center rounded-md border border-out-of-stock-border bg-out-of-stock-bg px-3.5 text-sm font-medium text-out-of-stock transition-colors hover:bg-out-of-stock-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
           >
             {cancelLabel}
           </button>

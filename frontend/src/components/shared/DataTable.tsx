@@ -173,7 +173,7 @@ export function DataTable<T>({
                       <button
                         type="button"
                         className={cn(
-                          'inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.04em] text-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                          'inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.04em] text-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                           column.align === 'right' &&
                             'w-full justify-end text-right',
                         )}

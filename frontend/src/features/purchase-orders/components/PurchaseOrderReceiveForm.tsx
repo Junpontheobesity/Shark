@@ -285,7 +285,7 @@ export function PurchaseOrderReceiveForm({
               type="button"
               disabled={isPending}
               onClick={onCancelRemainder}
-              className="inline-flex h-10 items-center justify-center rounded-md border border-out-of-stock-border bg-out-of-stock-bg px-3.5 text-sm font-medium text-out-of-stock transition-colors hover:bg-rose-100 disabled:opacity-50"
+              className="inline-flex h-10 items-center justify-center rounded-md border border-out-of-stock-border bg-out-of-stock-bg px-3.5 text-sm font-medium text-out-of-stock transition-colors hover:bg-out-of-stock-hover disabled:opacity-50"
             >
               {cancelRemainderLabel}
             </button>

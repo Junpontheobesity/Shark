@@ -46,7 +46,7 @@ export function TableFooter({
 export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
   return (
     <tr
-      className={cn('min-h-[40px] border-b border-border transition-colors hover:bg-surface-hover/70', className)}
+      className={cn('min-h-10 border-b border-border transition-colors hover:bg-surface-hover/70', className)}
       {...props}
     />
   )
@@ -56,7 +56,7 @@ export function TableHead({ className, ...props }: ComponentProps<'th'>) {
   return (
     <th
       className={cn(
-        'h-[36px] px-3 text-left align-middle text-xs font-semibold uppercase tracking-[0.04em] text-muted',
+        'h-9 px-3 text-left align-middle text-xs font-semibold uppercase tracking-[0.04em] text-muted',
         className,
       )}
       {...props}

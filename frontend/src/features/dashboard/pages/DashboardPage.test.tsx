@@ -721,8 +721,8 @@ describe('DashboardPage', () => {
       .getByRole('heading', { name: 'Stock movement' })
       .closest('section')
     expect(movementSection).toHaveClass(
-      'min-h-[360px]',
-      'xl:min-h-[400px]',
+      'min-h-[21rem]',
+      'xl:min-h-[23.5rem]',
     )
   })
 

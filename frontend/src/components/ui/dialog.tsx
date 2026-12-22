@@ -11,7 +11,7 @@ export const DialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Portal>
-    <DialogPrimitive.Overlay className="dialog-overlay fixed inset-0 z-50 bg-slate-950/30 backdrop-blur-[2px]" />
+    <DialogPrimitive.Overlay className="dialog-overlay fixed inset-0 z-50 bg-primary/35 backdrop-blur-[2px]" />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
@@ -29,7 +29,7 @@ export const DrawerContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Portal>
-    <DialogPrimitive.Overlay className="dialog-overlay fixed inset-0 z-50 bg-slate-950/30 backdrop-blur-[2px]" />
+    <DialogPrimitive.Overlay className="dialog-overlay fixed inset-0 z-50 bg-primary/35 backdrop-blur-[2px]" />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(

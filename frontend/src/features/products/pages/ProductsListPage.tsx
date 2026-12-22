@@ -61,8 +61,8 @@ function ProductRowActions({ product }: { product: ProductDetail }) {
         className={cn(
           'inline-flex min-h-8 items-center justify-center rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           nextActiveState
-            ? 'border-in-stock-border bg-in-stock-bg text-in-stock hover:bg-emerald-100'
-            : 'border-out-of-stock-border bg-out-of-stock-bg text-out-of-stock hover:bg-rose-100',
+            ? 'border-in-stock-border bg-in-stock-bg text-in-stock hover:bg-in-stock-hover'
+            : 'border-out-of-stock-border bg-out-of-stock-bg text-out-of-stock hover:bg-out-of-stock-hover',
         )}
       >
         {action}

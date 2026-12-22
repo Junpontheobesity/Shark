@@ -96,7 +96,7 @@ export function DashboardPage() {
           emptyMessage={`No stock movement in the last ${period} days.`}
           onRetry={() => void movement.refetch()}
           errorMessage="Stock movement could not be loaded."
-          className="min-h-[360px] min-w-0 xl:col-span-8 xl:min-h-[400px]"
+          className="min-h-[21rem] min-w-0 xl:col-span-8 xl:min-h-[23.5rem]"
         >
           {movement.data && <StockMovementChart movement={movement.data} />}
         </DashboardWidget>
