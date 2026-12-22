@@ -18,6 +18,7 @@ import {
   ProductDetailPage,
   ProductFormPage,
   ProductsListPage,
+  ProfilePage,
   PurchaseOrderDetailPage,
   PurchaseOrderFormPage,
   PurchaseOrderReceivePage,
@@ -145,6 +146,10 @@ export const appRoutes: RouteObject[] = [
                 <LazyRoute component={UsersPage} />
               </AdminRoute>
             ),
+          },
+          {
+            path: '/profile',
+            element: <LazyRoute component={ProfilePage} />,
           },
         ],
       },

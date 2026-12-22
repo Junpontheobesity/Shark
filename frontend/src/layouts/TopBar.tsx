@@ -5,9 +5,10 @@ import {
   useRef,
   useState,
 } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   ChevronDown,
+  KeyRound,
   LogOut,
   PanelLeft,
   Search,
@@ -59,6 +60,7 @@ export function TopBar({
   onLogout,
 }: TopBarProps) {
   const [globalSearch, setGlobalSearch] = useState('')
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const globalSearchInputRef = useRef<HTMLInputElement>(null)
   const location = useLocation()
   const navigate = useNavigate()
@@ -186,7 +188,7 @@ export function TopBar({
           <RoleBadge role={role} />
         </div>
 
-        <Popover>
+        <Popover open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
           <PopoverTrigger asChild>
             <button
               type="button"
@@ -217,6 +219,14 @@ export function TopBar({
                 </div>
               </div>
             )}
+            <Link
+              to="/profile"
+              onClick={() => setAccountMenuOpen(false)}
+              className="flex h-10 w-full items-center gap-2 rounded-md px-2 text-sm font-medium text-secondary outline-none hover:bg-surface-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <KeyRound aria-hidden="true" className="size-4" />
+              <span>Profile</span>
+            </Link>
             <button
               type="button"
               onClick={onLogout}

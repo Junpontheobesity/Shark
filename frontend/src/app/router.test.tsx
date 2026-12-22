@@ -214,6 +214,24 @@ describe('app routes', () => {
     expect(await screen.findByRole('heading', { name: 'Users' })).toBeInTheDocument()
   })
 
+  it('renders /profile for both authenticated roles and redirects guests', async () => {
+    const guestRouter = createMemoryRouter(appRoutes, { initialEntries: ['/profile'] })
+    const guestView = render(<RouterProvider router={guestRouter} />)
+    expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
+    guestView.unmount()
+
+    for (const role of ['admin', 'storekeeper'] as const) {
+      mocks.auth.user = { role }
+      mocks.auth.role = role
+      mocks.auth.isAuthenticated = true
+      const router = createMemoryRouter(appRoutes, { initialEntries: ['/profile'] })
+      const view = render(<RouterProvider router={router} />)
+
+      expect(await screen.findByRole('heading', { name: 'Profile' })).toBeInTheDocument()
+      view.unmount()
+    }
+  })
+
   it('redirects a storekeeper away from product create and edit routes', () => {
     mocks.auth.user = { role: 'storekeeper' }
     mocks.auth.role = 'storekeeper'

@@ -61,3 +61,14 @@ export async function logout(): Promise<{ code: string; message: string }> {
     clearTokens()
   }
 }
+
+export async function changePassword(input: {
+  old_password: string
+  new_password: string
+}): Promise<{ code: string; message: string }> {
+  const response = await apiClient.post<{ code: string; message: string }>(
+    '/auth/change-password/',
+    input,
+  )
+  return response.data
+}

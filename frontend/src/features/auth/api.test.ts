@@ -20,7 +20,7 @@ vi.mock('@/lib/apiClient', async (importOriginal) => {
 })
 
 import { clearTokens, getAccessToken, setAccessToken, setRefreshToken } from '@/lib/authTokens'
-import { getCurrentUser, login, logout, normalizeAuthRole, refreshSession } from './api'
+import { changePassword, getCurrentUser, login, logout, normalizeAuthRole, refreshSession } from './api'
 
 describe('auth API', () => {
   beforeEach(() => {
@@ -110,5 +110,22 @@ describe('auth API', () => {
       refresh: 'new-refresh',
     })
     expect(mocks.refreshAccessToken).toHaveBeenCalledTimes(1)
+  })
+
+  it('posts current and new passwords to change-password endpoint', async () => {
+    mocks.post.mockResolvedValue({
+      data: { code: 'ok', message: 'Password changed.' },
+    })
+
+    await expect(
+      changePassword({
+        old_password: 'Old-password-123',
+        new_password: 'New-password-456',
+      }),
+    ).resolves.toEqual({ code: 'ok', message: 'Password changed.' })
+    expect(mocks.post).toHaveBeenCalledWith('/auth/change-password/', {
+      old_password: 'Old-password-123',
+      new_password: 'New-password-456',
+    })
   })
 })

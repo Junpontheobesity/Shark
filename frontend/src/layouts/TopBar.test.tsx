@@ -82,6 +82,16 @@ describe('TopBar', () => {
     expect(onLogout).toHaveBeenCalledOnce()
   })
 
+  it('shows a Profile link in the account menu and closes it when clicked', () => {
+    renderTopBar({ role: 'storekeeper' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open account menu' }))
+    const profileLink = screen.getByRole('link', { name: 'Profile' })
+    expect(profileLink).toHaveAttribute('href', '/profile')
+    fireEvent.click(profileLink)
+    expect(screen.queryByRole('link', { name: 'Profile' })).not.toBeInTheDocument()
+  })
+
   it('focuses global search on Ctrl+K when on desktop', () => {
     renderTopBar({ isDesktop: true })
     const input = screen.getByRole('searchbox', { name: 'Global search' })

@@ -6,6 +6,12 @@ export const LoginPage = lazy(() =>
   })),
 )
 
+export const ProfilePage = lazy(() =>
+  import('@/features/auth/pages/ProfilePage').then((module) => ({
+    default: module.ProfilePage,
+  })),
+)
+
 export const DashboardPage = lazy(() =>
   import('@/features/dashboard/pages/DashboardPage').then((module) => ({
     default: module.DashboardPage,
