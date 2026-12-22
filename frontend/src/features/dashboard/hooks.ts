@@ -1,3 +1,4 @@
+import { dashboardKeys } from '@/lib/queryKeys'
 import { useQuery } from '@tanstack/react-query'
 import {
   getDashboardLowStock,
@@ -9,18 +10,7 @@ import {
 } from './api'
 import type { DashboardPeriod } from './types'
 
-export const dashboardKeys = {
-  all: ['dashboard'] as const,
-  summary: (period: DashboardPeriod) =>
-    ['dashboard', 'summary', period] as const,
-  movement: (period: DashboardPeriod) =>
-    ['dashboard', 'movement', period] as const,
-  valueByCategory: () => ['dashboard', 'value-by-category'] as const,
-  lowStock: () => ['dashboard', 'low-stock'] as const,
-  openPurchaseOrders: () =>
-    ['dashboard', 'open-purchase-orders'] as const,
-  recentActivity: () => ['dashboard', 'recent-activity'] as const,
-}
+export { dashboardKeys }
 
 export function useDashboardSummary(period: DashboardPeriod) {
   return useQuery({

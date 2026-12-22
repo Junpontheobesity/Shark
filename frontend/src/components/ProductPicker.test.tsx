@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ProductPicker } from './ProductPicker'
-import type { Product } from '@/types/product'
+import type { Product } from '@/features/products/types'
 
 const originalResizeObserver = globalThis.ResizeObserver
 const originalScrollIntoView = Element.prototype.scrollIntoView

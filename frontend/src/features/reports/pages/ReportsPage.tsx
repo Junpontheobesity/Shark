@@ -8,22 +8,11 @@ import {
   useStockOnHandReport,
 } from '../hooks'
 import type { LowStockRow, StockOnHandRow } from '../types'
+import { formatCurrency } from '@/lib/formatters'
 
 function positivePage(value: string | null): number {
   const page = Number(value ?? '1')
   return Number.isInteger(page) && page > 0 ? page : 1
-}
-
-function formatCurrency(value: string): string {
-  const amount = Number(value)
-  if (!Number.isFinite(amount)) return `$${value}`
-
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount)
 }
 
 export function ReportsPage() {

@@ -36,7 +36,7 @@ import {
   getNavigationItems,
   type NavigationItem,
 } from './navigationConfig'
-import type { AuthRole } from '@/types/auth'
+import type { AuthRole } from '@/features/auth/types'
 import { motion, useReducedMotion } from 'motion/react'
 import {
   LAYOUT_MOTION_TRANSITION,

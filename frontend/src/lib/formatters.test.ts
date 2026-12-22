@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { formatReasonCode, getDaysOverdue } from './formatters'
+import {
+  formatCurrency,
+  formatDelta,
+  formatReasonCode,
+  getDaysOverdue,
+} from './formatters'
 
 describe('getDaysOverdue', () => {
   it('compares date-only values without a timezone shift', () => {
@@ -23,5 +28,21 @@ describe('formatReasonCode', () => {
   it('uses safe fallbacks for null and unknown reasons', () => {
     expect(formatReasonCode(null)).toBe('—')
     expect(formatReasonCode('UNKNOWN')).toBe('Unknown reason')
+  })
+})
+
+describe('formatDelta', () => {
+  it('prefixes positive numbers with a plus sign', () => {
+    expect(formatDelta(5)).toBe('+5')
+    expect(formatDelta(0)).toBe('0')
+    expect(formatDelta(-3)).toBe('-3')
+  })
+})
+
+describe('formatCurrency', () => {
+  it('formats numeric strings with two decimal places', () => {
+    expect(formatCurrency('1000')).toBe('$1,000.00')
+    expect(formatCurrency('12.5')).toBe('$12.50')
+    expect(formatCurrency('not-a-number')).toBe('$not-a-number')
   })
 })

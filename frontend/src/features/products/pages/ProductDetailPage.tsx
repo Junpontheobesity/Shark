@@ -8,15 +8,7 @@ import type { StockTransaction } from '@/features/stock/types'
 import { useProduct } from '../hooks'
 import { EmptyState, ErrorState, LoadingState } from '@/components/QueryState'
 import { ProductInfo } from '../components/ProductInfo'
-
-function formatDateTime(value: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
-}
-
-function formatDelta(value: number): string {
-  return value > 0 ? `+${value}` : String(value)
-}
+import { formatDateTime, formatDelta } from '@/lib/formatters'
 
 export function ProductDetailPage() {
   const { id } = useParams()

@@ -4,8 +4,12 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query'
-import { productKeys } from '@/features/products/hooks'
-import { purchaseOrderKeys } from '@/features/purchase-orders/hooks'
+import {
+  dashboardKeys,
+  productKeys,
+  purchaseOrderKeys,
+  stockKeys,
+} from '@/lib/queryKeys'
 import {
   adjustStock,
   getStockDocument,
@@ -22,22 +26,7 @@ import type {
   StockTransactionListParams,
 } from './types'
 
-export const stockKeys = {
-  all: ['stock'] as const,
-  documents: () => ['stock', 'documents'] as const,
-  documentList: (params: StockDocumentListParams) =>
-    ['stock', 'documents', 'list', params] as const,
-  documentDetail: () => ['stock', 'documents', 'detail'] as const,
-  document: (id: number) =>
-    ['stock', 'documents', 'detail', id] as const,
-  transactions: () => ['stock', 'transactions'] as const,
-  transactionList: (params: StockTransactionListParams) =>
-    ['stock', 'transactions', 'list', params] as const,
-}
-
-export const dashboardKeys = {
-  all: ['dashboard'] as const,
-}
+export { dashboardKeys, stockKeys }
 
 export type StockMutationSuccessKind = 'receipt' | 'issue' | 'adjustment'
 

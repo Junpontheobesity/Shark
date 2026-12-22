@@ -10,7 +10,7 @@ import {
   LAYOUT_MOTION_TRANSITION,
   REDUCED_MOTION_TRANSITION,
 } from '@/lib/animationTiming'
-import type { AuthRole, AuthUser } from '@/types/auth'
+import type { AuthRole, AuthUser } from '@/features/auth/types'
 import {
   getNavigationGroupForPath,
   getNavigationGroups,

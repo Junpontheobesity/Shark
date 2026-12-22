@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ApiError } from '@/types/auth'
+import { ApiError } from '@/lib/apiClient'
 import { mapStockApiError } from './errorMapper'
 
 describe('mapStockApiError', () => {

@@ -11,7 +11,7 @@ import {
   Warehouse,
   type LucideIcon,
 } from 'lucide-react'
-import type { AuthRole } from '@/types/auth'
+import type { AuthRole } from '@/features/auth/types'
 
 export type NavigationGroupId =
   | 'overview'

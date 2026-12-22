@@ -42,7 +42,7 @@ import {
   formatMoney,
   formatWholeDollar,
   getDaysOverdue,
-} from '../formatters'
+} from '@/lib/formatters'
 import type { DashboardMovement, DashboardPeriod } from '../types'
 
 const periods: DashboardPeriod[] = [7, 30, 90]

@@ -1,3 +1,4 @@
+import { userKeys } from '@/lib/queryKeys'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CreateUserInput, UpdateUserInput } from './types'
 import {
@@ -7,14 +8,7 @@ import {
   type UserListParams,
 } from './api'
 
-export const userKeys = {
-  all: ['users'] as const,
-  lists: () => ['users', 'list'] as const,
-  list: (params: UserListParams) =>
-    ['users', 'list', params] as const,
-  details: () => ['users', 'detail'] as const,
-  detail: (id: number) => ['users', 'detail', id] as const,
-}
+export { userKeys }
 
 export function useUsers(params: UserListParams = {}) {
   return useQuery({

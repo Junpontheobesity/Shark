@@ -1,12 +1,11 @@
-import { apiClient, refreshAccessToken, toApiError } from '@/lib/apiClient'
+import { ApiError, apiClient, refreshAccessToken, toApiError } from '@/lib/apiClient'
 import { clearTokens, getRefreshToken } from '@/lib/authTokens'
-import {
-  ApiError,
-  type AuthLoginResponse,
-  type AuthRefreshResponse,
-  type AuthRole,
-  type AuthUser,
-} from '@/types/auth'
+import type {
+  AuthLoginResponse,
+  AuthRefreshResponse,
+  AuthRole,
+  AuthUser,
+} from './types'
 
 export { apiClient, toApiError }
 

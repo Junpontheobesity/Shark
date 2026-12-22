@@ -2,6 +2,36 @@ export function formatMoney(value: string): string {
   return `$${value}`
 }
 
+export function formatCurrency(value: string): string {
+  const amount = Number(value)
+  if (!Number.isFinite(amount)) return `$${value}`
+
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount)
+}
+
+export function formatWholeDollar(value: string): string {
+  const amount = Number(value)
+  if (!Number.isFinite(amount)) {
+    return `$${value}`
+  }
+
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount)
+}
+
+export function formatDelta(value: number): string {
+  return value > 0 ? `+${value}` : String(value)
+}
+
 function parseDateOnly(value: string): number | null {
   const parts = value.split('-')
   if (parts.length !== 3) return null
@@ -60,21 +90,7 @@ export function formatReasonCode(value: string | null): string {
   return reasonLabels[value] ?? 'Unknown reason'
 }
 
-export function formatWholeDollar(value: string): string {
-  const amount = Number(value)
-  if (!Number.isFinite(amount)) {
-    return `$${value}`
-  }
-
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount)
-}
-
-export function formatDashboardDate(value: string | null): string {
+export function formatDate(value: string | null): string {
   if (!value) {
     return 'Not set'
   }
@@ -89,7 +105,7 @@ export function formatDashboardDate(value: string | null): string {
       })
 }
 
-export function formatDashboardDateTime(value: string): string {
+export function formatDateTime(value: string): string {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
     ? value
@@ -101,3 +117,6 @@ export function formatDashboardDateTime(value: string): string {
         minute: '2-digit',
       })
 }
+
+export const formatDashboardDate = formatDate
+export const formatDashboardDateTime = formatDateTime

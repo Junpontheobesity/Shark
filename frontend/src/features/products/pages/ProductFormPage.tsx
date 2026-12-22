@@ -10,7 +10,7 @@ import {
   SelectField,
   TextareaField,
 } from '@/components/FormField'
-import { ApiError } from '@/types/auth'
+import { ApiError } from '@/lib/apiClient'
 import { useCategories } from '@/features/categories/hooks'
 import {
   useCreateProduct,

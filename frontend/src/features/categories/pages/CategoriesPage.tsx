@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/useAuth'
-import type { Category } from '@/types/category'
+import type { Category } from '../types'
 import { useCategories } from '../hooks'
 import { CategoryDialog } from '../components/CategoryDialog'
 

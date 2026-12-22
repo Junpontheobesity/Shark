@@ -5,15 +5,7 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { useStockDocument } from '../hooks'
 import type { StockTransaction } from '../types'
 import { EmptyState, ErrorState, LoadingState } from '@/components/QueryState'
-
-function formatDateTime(value: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
-}
-
-function formatDelta(value: number): string {
-  return value > 0 ? `+${value}` : String(value)
-}
+import { formatDateTime, formatDelta } from '@/lib/formatters'
 
 export function StockDocumentDetailPage() {
   const { id } = useParams()

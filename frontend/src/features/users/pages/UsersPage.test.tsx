@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '@/types/auth'
+import { ApiError } from '@/lib/apiClient'
 
 const mocks = vi.hoisted(() => ({
   role: 'admin' as 'admin' | 'storekeeper',

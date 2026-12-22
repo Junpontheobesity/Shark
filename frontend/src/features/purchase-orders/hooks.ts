@@ -1,3 +1,4 @@
+import { purchaseOrderKeys } from '@/lib/queryKeys'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   cancelPurchaseOrder,
@@ -13,14 +14,7 @@ import type {
   PurchaseOrderUpdateInput,
 } from './types'
 
-export const purchaseOrderKeys = {
-  all: ['purchase-orders'] as const,
-  lists: () => ['purchase-orders', 'list'] as const,
-  list: (params: PurchaseOrderListParams) =>
-    ['purchase-orders', 'list', params] as const,
-  details: () => ['purchase-orders', 'detail'] as const,
-  detail: (id: number) => ['purchase-orders', 'detail', id] as const,
-}
+export { purchaseOrderKeys }
 
 export function usePurchaseOrders(params: PurchaseOrderListParams = {}) {
   return useQuery({

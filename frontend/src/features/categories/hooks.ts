@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { CategoryInput } from '@/types/category'
+import { categoryKeys } from '@/lib/queryKeys'
+import type { CategoryInput } from './types'
 import {
   createCategory,
   getCategories,
@@ -8,14 +9,7 @@ import {
   type CategoryListParams,
 } from './api'
 
-export const categoryKeys = {
-  all: ['categories'] as const,
-  lists: () => ['categories', 'list'] as const,
-  list: (params: CategoryListParams) =>
-    ['categories', 'list', params] as const,
-  details: () => ['categories', 'detail'] as const,
-  detail: (id: number) => ['categories', 'detail', id] as const,
-}
+export { categoryKeys }
 
 export function useCategories(params: CategoryListParams = {}) {
   return useQuery({

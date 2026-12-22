@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react'
 import { CleanMinimalSignIn } from '@/components/ui/clean-minimal-sign-in'
 import { Spinner } from '@/components/ui/xevrion-loader-set'
-import { ApiError } from '@/types/auth'
+import { ApiError } from '@/lib/apiClient'
 import { useAuth } from '../useAuth'
 import { loginSchema, type LoginFormValues } from '../schemas'
 

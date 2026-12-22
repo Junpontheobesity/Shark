@@ -4,7 +4,7 @@ import type {
   ProductInput,
   ProductPage,
   ProductUpdateInput,
-} from '@/types/product'
+} from './types'
 import { buildCatalogFormData } from '@/features/catalogImage'
 
 export interface ProductListParams {

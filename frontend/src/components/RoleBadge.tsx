@@ -1,6 +1,6 @@
 import { Shield, UserRound } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import type { AuthRole } from '@/types/auth'
+import type { AuthRole } from '@/features/auth/types'
 
 type RoleValue = AuthRole | 'ADMIN' | 'STOREKEEPER'
 

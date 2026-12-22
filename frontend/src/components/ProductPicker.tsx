@@ -13,7 +13,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import type { Product } from '@/types/product'
+import type { Product } from '@/features/products/types'
 
 interface ProductPickerProps {
   id?: string

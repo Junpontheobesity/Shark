@@ -5,7 +5,7 @@ import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/useAuth'
-import type { Supplier } from '@/types/supplier'
+import type { Supplier } from '../types'
 import { useSuppliers } from '../hooks'
 import { SupplierDialog } from '../components/SupplierDialog'
 

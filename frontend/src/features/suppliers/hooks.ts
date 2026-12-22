@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { SupplierInput, SupplierUpdateInput } from '@/types/supplier'
+import { supplierKeys } from '@/lib/queryKeys'
+import type { SupplierInput, SupplierUpdateInput } from './types'
 import {
   createSupplier,
   getSupplier,
@@ -8,14 +9,7 @@ import {
   type SupplierListParams,
 } from './api'
 
-export const supplierKeys = {
-  all: ['suppliers'] as const,
-  lists: () => ['suppliers', 'list'] as const,
-  list: (params: SupplierListParams) =>
-    ['suppliers', 'list', params] as const,
-  details: () => ['suppliers', 'detail'] as const,
-  detail: (id: number) => ['suppliers', 'detail', id] as const,
-}
+export { supplierKeys }
 
 export function useSuppliers(params: SupplierListParams = {}) {
   return useQuery({

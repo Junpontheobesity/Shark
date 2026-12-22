@@ -4,7 +4,7 @@ import type {
   SupplierInput,
   SupplierPage,
   SupplierUpdateInput,
-} from '@/types/supplier'
+} from './types'
 import { buildCatalogFormData } from '@/features/catalogImage'
 
 export interface SupplierListParams {

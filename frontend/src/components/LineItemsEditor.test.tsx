@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { LineItemValue } from './LineItemsEditor'
 import { LineItemsEditor } from './LineItemsEditor'
-import type { Product } from '@/types/product'
+import type { Product } from '@/features/products/types'
 
 const originalResizeObserver = globalThis.ResizeObserver
 const originalScrollIntoView = Element.prototype.scrollIntoView

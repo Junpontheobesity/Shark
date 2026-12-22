@@ -5,7 +5,7 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react'
-import type { AuthUser } from '@/types/auth'
+import type { AuthUser } from './types'
 import {
   clearTokens,
   getRefreshToken,

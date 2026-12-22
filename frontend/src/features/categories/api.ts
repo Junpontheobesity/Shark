@@ -3,7 +3,7 @@ import type {
   Category,
   CategoryInput,
   CategoryPage,
-} from '@/types/category'
+} from './types'
 import { buildCatalogFormData } from '@/features/catalogImage'
 
 export interface CategoryListParams {

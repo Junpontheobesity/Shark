@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '@/types/auth'
+import { ApiError } from '@/lib/apiClient'
 import { UserDialog } from './UserDialog'
 
 const mocks = vi.hoisted(() => ({

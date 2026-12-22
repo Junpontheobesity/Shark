@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
-import { ApiError } from '@/types/auth'
+import { ApiError } from '@/lib/apiClient'
 import type { User } from '../types'
 import {
   Dialog,

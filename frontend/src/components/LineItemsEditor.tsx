@@ -3,7 +3,7 @@ import { ProductPicker } from '@/components/ProductPicker'
 import { SerialInput } from '@/components/SerialInput'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import type { Product } from '@/types/product'
+import type { Product } from '@/features/products/types'
 
 export interface LineItemValue {
   key: string

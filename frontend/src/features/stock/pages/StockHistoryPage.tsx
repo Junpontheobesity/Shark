@@ -23,19 +23,11 @@ import type {
   StockDocumentType,
   StockTransaction,
 } from '../types'
+import { formatDateTime, formatDelta } from '@/lib/formatters'
 
 function positivePage(value: string | null): number {
   const page = Number(value ?? '1')
   return Number.isInteger(page) && page > 0 ? page : 1
-}
-
-function formatDateTime(value: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
-}
-
-function formatQuantityChange(value: number): string {
-  return value > 0 ? `+${value}` : String(value)
 }
 
 export function StockHistoryPage() {
@@ -148,7 +140,7 @@ export function StockHistoryPage() {
                 : 'text-foreground'
           }`}
         >
-          {formatQuantityChange(row.quantity_change)}
+          {formatDelta(row.quantity_change)}
         </span>
       ),
     },

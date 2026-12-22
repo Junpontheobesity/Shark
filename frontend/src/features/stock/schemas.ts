@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Product } from '@/types/product'
+import type { Product } from '@/features/products/types'
 
 export const issueStockSchema = z
   .object({

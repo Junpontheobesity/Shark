@@ -11,7 +11,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '@/components/ui/chart'
-import { formatDashboardDate, formatMoney } from '../formatters'
+import { formatDashboardDate, formatMoney } from '@/lib/formatters'
 import type { DashboardOpenPurchaseOrder } from '../types'
 
 export interface OpenPurchaseOrderChartRow {

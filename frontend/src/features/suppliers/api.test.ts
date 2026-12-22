@@ -15,7 +15,7 @@ vi.mock('@/lib/apiClient', () => ({
 }))
 
 import { createSupplier, getSuppliers, updateSupplier } from './api'
-import type { SupplierInput } from '@/types/supplier'
+import type { SupplierInput } from './types'
 
 describe('suppliers API', () => {
   beforeEach(() => {

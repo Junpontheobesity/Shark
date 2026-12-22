@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 import { useUpdateProduct } from '@/features/products/hooks'
 import { useAuth } from '@/features/auth/useAuth'
 import { useCategories } from '@/features/categories/hooks'
-import type { ProductDetail } from '@/types/product'
+import type { ProductDetail } from '../types'
 import { useProducts } from '../hooks'
 
 function parseBoolean(value: string | null): boolean | undefined {

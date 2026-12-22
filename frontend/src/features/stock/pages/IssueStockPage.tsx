@@ -6,7 +6,7 @@ import {
   type LineItemValue,
 } from '@/components/LineItemsEditor'
 import { useProductSearch } from '@/features/products/hooks'
-import { ApiError } from '@/types/auth'
+import { ApiError } from '@/lib/apiClient'
 import { mapStockApiError } from '../errorMapper'
 import { useIssueStock } from '../hooks'
 import { issueStockSchema } from '../schemas'

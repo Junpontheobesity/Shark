@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import type { AuthRole, AuthUser } from '@/types/auth'
+import type { AuthRole, AuthUser } from './types'
 
 export interface AuthContextValue {
   user: AuthUser | null

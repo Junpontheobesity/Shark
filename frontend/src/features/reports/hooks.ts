@@ -1,3 +1,4 @@
+import { reportKeys } from '@/lib/queryKeys'
 import { useQuery } from '@tanstack/react-query'
 import {
   getLowStockReport,
@@ -5,13 +6,7 @@ import {
   type ReportParams,
 } from './api'
 
-export const reportKeys = {
-  all: ['reports'] as const,
-  stockOnHand: (params: ReportParams) =>
-    ['reports', 'stock-on-hand', params] as const,
-  lowStock: (params: ReportParams) =>
-    ['reports', 'low-stock', params] as const,
-}
+export { reportKeys }
 
 export function useStockOnHandReport(params: ReportParams) {
   return useQuery({

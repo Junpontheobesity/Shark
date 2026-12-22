@@ -15,7 +15,7 @@ vi.mock('@/lib/apiClient', () => ({
 }))
 
 import { createCategory, getCategories, updateCategory } from './api'
-import type { CategoryInput } from '@/types/category'
+import type { CategoryInput } from './types'
 
 describe('categories API', () => {
   beforeEach(() => {

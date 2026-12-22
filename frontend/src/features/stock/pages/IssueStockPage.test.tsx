@@ -135,7 +135,7 @@ describe('IssueStockPage', () => {
 
   it('maps insufficient stock to the matching line', async () => {
     const user = userEvent.setup()
-    const { ApiError } = await import('@/types/auth')
+    const { ApiError } = await import('@/lib/apiClient')
     mocks.mutateAsync.mockRejectedValueOnce(new ApiError({
       code: 'insufficient_stock',
       message: 'The requested quantity exceeds stock on hand.',

@@ -17,8 +17,8 @@ import {
   formatMoney,
   formatReasonCode,
   getDaysOverdue,
-} from '../formatters'
-import type { AuthRole } from '@/types/auth'
+} from '@/lib/formatters'
+import type { AuthRole } from '@/features/auth/types'
 import type {
   DashboardLowStockProduct,
   DashboardOpenPurchaseOrder,

@@ -5,7 +5,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ErrorState, LoadingState } from '@/components/QueryState'
 import { LineItemsEditor, type LineItemValue } from '@/components/LineItemsEditor'
-import { ApiError } from '@/types/auth'
+import { ApiError } from '@/lib/apiClient'
 import { useProductSearch } from '@/features/products/hooks'
 import { useSuppliers } from '@/features/suppliers/hooks'
 import {

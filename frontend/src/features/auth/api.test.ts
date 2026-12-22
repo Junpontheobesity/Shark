@@ -6,14 +6,18 @@ const mocks = vi.hoisted(() => ({
   refreshAccessToken: vi.fn(),
 }))
 
-vi.mock('@/lib/apiClient', () => ({
-  apiClient: {
-    post: mocks.post,
-    get: mocks.get,
-  },
-  refreshAccessToken: mocks.refreshAccessToken,
-  toApiError: vi.fn((error: unknown) => error),
-}))
+vi.mock('@/lib/apiClient', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/apiClient')>()
+  return {
+    ...actual,
+    apiClient: {
+      post: mocks.post,
+      get: mocks.get,
+    },
+    refreshAccessToken: mocks.refreshAccessToken,
+    toApiError: vi.fn((error: unknown) => error),
+  }
+})
 
 import { clearTokens, getAccessToken, setAccessToken, setRefreshToken } from '@/lib/authTokens'
 import { getCurrentUser, login, logout, normalizeAuthRole, refreshSession } from './api'

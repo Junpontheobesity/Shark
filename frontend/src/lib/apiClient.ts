@@ -6,11 +6,32 @@ import {
   setAccessToken,
   setRefreshToken,
 } from '@/lib/authTokens'
-import {
-  ApiError,
-  type ApiErrorShape,
-  type AuthRefreshResponse,
-} from '@/types/auth'
+import type { AuthRefreshResponse } from '@/features/auth/types'
+
+export interface ApiErrorDetails {
+  [key: string]: string | string[]
+}
+
+export interface ApiErrorShape {
+  code: string
+  message: string
+  details: ApiErrorDetails
+  status?: number
+}
+
+export class ApiError extends Error implements ApiErrorShape {
+  code: string
+  details: ApiErrorDetails
+  status?: number
+
+  constructor(shape: ApiErrorShape) {
+    super(shape.message)
+    this.name = 'ApiError'
+    this.code = shape.code
+    this.details = shape.details
+    this.status = shape.status
+  }
+}
 
 interface RetriableConfig extends AxiosRequestConfig {
   _retry?: boolean

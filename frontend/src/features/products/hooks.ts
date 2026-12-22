@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { productKeys } from '@/lib/queryKeys'
 import type {
   ProductInput,
   ProductUpdateInput,
-} from '@/types/product'
+} from './types'
 import {
   createProduct,
   getProduct,
@@ -12,15 +13,7 @@ import {
   type ProductListParams,
 } from './api'
 
-export const productKeys = {
-  all: ['products'] as const,
-  lists: () => ['products', 'list'] as const,
-  list: (params: ProductListParams) =>
-    ['products', 'list', params] as const,
-  details: () => ['products', 'detail'] as const,
-  detail: (id: number) => ['products', 'detail', id] as const,
-  search: (search: string) => ['products', 'search', search] as const,
-}
+export { productKeys }
 
 export function useProducts(params: ProductListParams) {
   return useQuery({

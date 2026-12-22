@@ -6,7 +6,8 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { ErrorState, LoadingState, EmptyState } from '@/components/QueryState'
 import { StatusBadge } from '@/components/StatusBadge'
-import { ApiError } from '@/types/auth'
+import { ApiError } from '@/lib/apiClient'
+import { formatDateTime } from '@/lib/formatters'
 import { useAuth } from '@/features/auth/useAuth'
 import { useStockDocuments } from '@/features/stock/hooks'
 import type { StockDocument } from '@/features/stock/types'
@@ -20,11 +21,6 @@ import {
 } from '../hooks'
 
 const receiptPageSize = 20
-
-function formatDateTime(value: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
-}
 
 export function PurchaseOrderDetailPage() {
   const { id } = useParams()

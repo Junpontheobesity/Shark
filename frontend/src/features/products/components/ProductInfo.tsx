@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/StatusBadge'
-import type { ProductDetail } from '@/types/product'
+import type { ProductDetail } from '../types'
 
 export function ProductInfo({ product }: { product: ProductDetail }) {
   const rows: Array<{ label: string; value: string; mono?: boolean; tabular?: boolean }> = [

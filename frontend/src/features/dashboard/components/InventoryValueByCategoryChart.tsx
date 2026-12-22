@@ -12,7 +12,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '@/components/ui/chart'
-import { formatMoney } from '../formatters'
+import { formatMoney } from '@/lib/formatters'
 import type { DashboardCategoryValue } from '../types'
 
 interface InventoryValueByCategoryChartProps {

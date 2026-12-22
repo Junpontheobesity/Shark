@@ -1,4 +1,4 @@
-import type { ApiError } from '@/types/auth'
+import type { ApiError } from '@/lib/apiClient'
 
 export interface StockErrorMapping {
   fieldErrors: Record<string, string>
