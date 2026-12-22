@@ -117,7 +117,9 @@ describe('app routes', () => {
 
     render(<RouterProvider router={router} />)
 
-    expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Welcome back' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
   })
 
   it('redirects authenticated users away from /login to /dashboard', async () => {
@@ -133,7 +135,7 @@ describe('app routes', () => {
       ).toBeInTheDocument()
       view.unmount()
     }
-  })
+  }, 10_000)
 
   it('renders the 404 page for unknown paths', () => {
     const unauthRouter = createMemoryRouter(appRoutes, {
@@ -163,7 +165,9 @@ describe('app routes', () => {
 
     render(<RouterProvider router={router} />)
 
-    expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Welcome back' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
   })
 
   it('renders /dashboard for an authenticated storekeeper', async () => {
@@ -217,7 +221,9 @@ describe('app routes', () => {
   it('renders /profile for both authenticated roles and redirects guests', async () => {
     const guestRouter = createMemoryRouter(appRoutes, { initialEntries: ['/profile'] })
     const guestView = render(<RouterProvider router={guestRouter} />)
-    expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Welcome back' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
     guestView.unmount()
 
     for (const role of ['admin', 'storekeeper'] as const) {

@@ -83,10 +83,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [])
 
   const login = useCallback(
-    async (username: string, password: string): Promise<void> => {
+    async (
+      username: string,
+      password: string,
+      rememberDevice = true,
+    ): Promise<void> => {
       const response = await loginRequest({ username, password })
       setAccessToken(response.access)
-      setRefreshToken(response.refresh)
+      setRefreshToken(response.refresh, rememberDevice)
 
       try {
         const currentUser = await getCurrentUser()

@@ -22,11 +22,16 @@ import { ProtectedRoute } from '@/app/routeGuards'
 import { clearTokens, getAccessToken, getRefreshToken } from '@/lib/authTokens'
 import { useAuth } from './useAuth'
 
-function LoginControl() {
+function LoginControl({ rememberDevice }: { rememberDevice?: boolean }) {
   const { login, isAuthenticated } = useAuth()
   return (
     <>
-      <button type="button" onClick={() => void login('admin', 'Strong-owner-password-42')}>
+      <button
+        type="button"
+        onClick={() =>
+          void login('admin', 'Strong-owner-password-42', rememberDevice)
+        }
+      >
         Establish session
       </button>
       <p>{isAuthenticated ? 'Authenticated' : 'Unauthenticated'}</p>
@@ -51,13 +56,16 @@ function renderProtectedApp() {
   )
 }
 
-function renderLoginApp() {
+function renderLoginApp(rememberDevice?: boolean) {
   return render(
     <StrictMode>
       <AuthProvider>
         <MemoryRouter initialEntries={['/login']}>
           <Routes>
-            <Route path="/login" element={<LoginControl />} />
+            <Route
+              path="/login"
+              element={<LoginControl rememberDevice={rememberDevice} />}
+            />
             <Route element={<ProtectedRoute />}>
               <Route path="/dashboard" element={<h1>Dashboard</h1>} />
             </Route>
@@ -140,6 +148,66 @@ describe('AuthProvider session restoration', () => {
 
     expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
     expect(mocks.getCurrentUser).not.toHaveBeenCalled()
+    expect(localStorage.getItem('shark.refreshToken')).toBeNull()
+    expect(sessionStorage.getItem('shark.refreshToken')).toBeNull()
+  })
+
+  it('stores the refresh token in sessionStorage when rememberDevice is false', async () => {
+    clearTokens()
+    mocks.login.mockResolvedValue({
+      access: 'access-session',
+      refresh: 'refresh-session',
+    })
+    mocks.getCurrentUser.mockResolvedValue({
+      id: 1,
+      username: 'admin',
+      full_name: 'SHARK Admin',
+      email: 'admin@example.com',
+      role: 'admin',
+      is_active: true,
+    })
+
+    renderLoginApp(false)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Establish session' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Authenticated')).toBeInTheDocument()
+    })
+    expect(getAccessToken()).toBe('access-session')
+    expect(getRefreshToken()).toBe('refresh-session')
+    expect(sessionStorage.getItem('shark.refreshToken')).toBe('refresh-session')
+    expect(localStorage.getItem('shark.refreshToken')).toBeNull()
+
+    clearTokens()
+    expect(sessionStorage.getItem('shark.refreshToken')).toBeNull()
+    expect(localStorage.getItem('shark.refreshToken')).toBeNull()
+  })
+
+  it('preserves sessionStorage across refresh token rotation', async () => {
+    clearTokens()
+    sessionStorage.setItem('shark.refreshToken', 'refresh-session-original')
+    mocks.refreshSession.mockResolvedValue({
+      access: 'access-session-restored',
+      refresh: 'refresh-session-rotated',
+    })
+    mocks.getCurrentUser.mockResolvedValue({
+      id: 1,
+      username: 'admin',
+      full_name: 'SHARK Admin',
+      email: 'admin@example.com',
+      role: 'admin',
+      is_active: true,
+    })
+
+    renderProtectedApp()
+
+    expect(
+      await screen.findByRole('heading', { name: 'Dashboard' }),
+    ).toBeInTheDocument()
+    expect(sessionStorage.getItem('shark.refreshToken')).toBe(
+      'refresh-session-rotated',
+    )
     expect(localStorage.getItem('shark.refreshToken')).toBeNull()
   })
 })

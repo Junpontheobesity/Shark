@@ -15,15 +15,32 @@ export function clearAccessToken(): void {
 }
 
 export function getRefreshToken(): string | null {
-  return localStorage.getItem(REFRESH_TOKEN_KEY)
+  return (
+    localStorage.getItem(REFRESH_TOKEN_KEY) ??
+    sessionStorage.getItem(REFRESH_TOKEN_KEY)
+  )
 }
 
-export function setRefreshToken(token: string): void {
-  localStorage.setItem(REFRESH_TOKEN_KEY, token)
+export function setRefreshToken(token: string, persist?: boolean): void {
+  const useLocal =
+    persist ??
+    !(
+      localStorage.getItem(REFRESH_TOKEN_KEY) === null &&
+      sessionStorage.getItem(REFRESH_TOKEN_KEY) !== null
+    )
+
+  if (useLocal) {
+    localStorage.setItem(REFRESH_TOKEN_KEY, token)
+    sessionStorage.removeItem(REFRESH_TOKEN_KEY)
+  } else {
+    sessionStorage.setItem(REFRESH_TOKEN_KEY, token)
+    localStorage.removeItem(REFRESH_TOKEN_KEY)
+  }
 }
 
 export function clearRefreshToken(): void {
   localStorage.removeItem(REFRESH_TOKEN_KEY)
+  sessionStorage.removeItem(REFRESH_TOKEN_KEY)
 }
 
 export function clearTokens(): void {

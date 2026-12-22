@@ -6,7 +6,7 @@ export interface AuthContextValue {
   role: AuthRole | null
   isAuthenticated: boolean
   isInitializing: boolean
-  login: (username: string, password: string) => Promise<void>
+  login: (username: string, password: string, rememberDevice?: boolean) => Promise<void>
   logout: () => Promise<void>
 }
 
