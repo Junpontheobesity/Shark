@@ -433,3 +433,97 @@ class SupplierApiTests(TestCase):
         po.refresh_from_db()
         self.assertEqual(po.status, PurchaseOrder.Status.DRAFT)
         self.assertNotEqual(po.po_number, "PO-FORGED")
+
+    def test_po_list_and_detail_include_summary_fields_with_constant_queries_and_blob_defer(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self.supplier.image = b"supplier-blob"
+        self.supplier.image_name = "sup.png"
+        self.supplier.image_content_type = "image/png"
+        self.supplier.save(update_fields=["image", "image_name", "image_content_type"])
+
+        second_product = Product.objects.create(
+            sku="PO-API-002",
+            name="PO API Product Two",
+            category=self.category,
+            unit_cost="40.50",
+            selling_price="75.00",
+            reorder_level=2,
+            image=b"product-blob",
+            image_name="prod.png",
+            image_content_type="image/png",
+        )
+
+        open_po = PurchaseOrder.objects.create(
+            supplier=self.supplier,
+            created_by=self.admin,
+            status=PurchaseOrder.Status.PARTIALLY_RECEIVED,
+        )
+        PurchaseOrderItem.objects.create(
+            po=open_po,
+            product=self.product,
+            quantity_ordered=5,
+            quantity_received=2,
+            unit_cost="100.00",
+        )
+        PurchaseOrderItem.objects.create(
+            po=open_po,
+            product=second_product,
+            quantity_ordered=4,
+            quantity_received=1,
+            unit_cost="40.50",
+        )
+
+        cancelled_po = PurchaseOrder.objects.create(
+            supplier=self.supplier,
+            created_by=self.admin,
+            status=PurchaseOrder.Status.CANCELLED,
+        )
+        PurchaseOrderItem.objects.create(
+            po=cancelled_po,
+            product=self.product,
+            quantity_ordered=6,
+            quantity_received=2,
+            unit_cost="100.00",
+        )
+
+        self.authenticate(self.admin)
+        self.client.get("/api/v1/purchase-orders/")
+
+        with CaptureQueriesContext(connection) as small_queries:
+            list_resp = self.client.get("/api/v1/purchase-orders/")
+        self.assertEqual(list_resp.status_code, 200)
+        by_id = {row["id"]: row for row in list_resp.data["results"]}
+
+        self.assertEqual(by_id[open_po.id]["supplier_name"], self.supplier.name)
+        self.assertEqual(by_id[open_po.id]["line_count"], 2)
+        self.assertEqual(by_id[open_po.id]["outstanding_quantity"], 6)
+        self.assertEqual(by_id[open_po.id]["total_cost"], "662.00")
+
+        self.assertEqual(by_id[cancelled_po.id]["supplier_name"], self.supplier.name)
+        self.assertEqual(by_id[cancelled_po.id]["line_count"], 1)
+        self.assertEqual(by_id[cancelled_po.id]["outstanding_quantity"], 0)
+        self.assertEqual(by_id[cancelled_po.id]["total_cost"], "600.00")
+
+        for q in small_queries:
+            self.assertNotIn('.IMAGE"', q["sql"].upper())
+
+        for _ in range(5):
+            extra_po = PurchaseOrder.objects.create(
+                supplier=self.supplier,
+                created_by=self.admin,
+                status=PurchaseOrder.Status.ORDERED,
+            )
+            PurchaseOrderItem.objects.create(
+                po=extra_po,
+                product=second_product,
+                quantity_ordered=3,
+                quantity_received=0,
+                unit_cost="40.50",
+            )
+
+        with CaptureQueriesContext(connection) as large_queries:
+            large_resp = self.client.get("/api/v1/purchase-orders/")
+        self.assertEqual(large_resp.status_code, 200)
+        self.assertEqual(len(large_queries), len(small_queries))

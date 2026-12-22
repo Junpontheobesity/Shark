@@ -76,7 +76,11 @@ class PurchaseOrderLineSerializer(
 
 class PurchaseOrderResponseSerializer(serializers.ModelSerializer):
     supplier = serializers.PrimaryKeyRelatedField(read_only=True)
+    supplier_name = serializers.CharField(source="supplier.name", read_only=True)
     created_by = serializers.PrimaryKeyRelatedField(read_only=True)
+    line_count = serializers.SerializerMethodField()
+    outstanding_quantity = serializers.SerializerMethodField()
+    total_cost = serializers.SerializerMethodField()
     lines = PurchaseOrderLineSerializer(source="items", many=True, read_only=True)
 
     class Meta:
@@ -85,11 +89,15 @@ class PurchaseOrderResponseSerializer(serializers.ModelSerializer):
             "id",
             "po_number",
             "supplier",
+            "supplier_name",
             "status",
             "order_date",
             "expected_date",
             "notes",
             "created_by",
+            "line_count",
+            "outstanding_quantity",
+            "total_cost",
             "lines",
             "created_at",
             "updated_at",
@@ -97,11 +105,36 @@ class PurchaseOrderResponseSerializer(serializers.ModelSerializer):
         read_only_fields = (
             "id",
             "po_number",
+            "supplier_name",
             "status",
             "created_by",
+            "line_count",
+            "outstanding_quantity",
+            "total_cost",
             "created_at",
             "updated_at",
         )
+
+    def _get_items(self, obj: PurchaseOrder):
+        return list(obj.items.all())
+
+    def get_line_count(self, obj: PurchaseOrder) -> int:
+        return len(self._get_items(obj))
+
+    def get_outstanding_quantity(self, obj: PurchaseOrder) -> int:
+        if obj.status == PurchaseOrder.Status.CANCELLED:
+            return 0
+        return sum(
+            max(item.quantity_ordered - item.quantity_received, 0)
+            for item in self._get_items(obj)
+        )
+
+    def get_total_cost(self, obj: PurchaseOrder) -> str:
+        total = sum(
+            (Decimal(item.quantity_ordered) * item.unit_cost for item in self._get_items(obj)),
+            Decimal("0.00"),
+        )
+        return format(total.quantize(Decimal("0.01")), ".2f")
 
 
 class PurchaseOrderCreateSerializer(

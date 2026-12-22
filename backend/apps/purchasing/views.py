@@ -201,6 +201,7 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
             expected_date=validated_data.get("expected_date"),
             notes=validated_data.get("notes"),
         )
+        po = self.get_queryset().get(pk=po.pk)
         return Response(
             PurchaseOrderResponseSerializer(po).data,
             status=status.HTTP_201_CREATED,
@@ -235,6 +236,7 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
             actor=request.user,
             validated_data=validated_data,
         )
+        updated_po = self.get_queryset().get(pk=updated_po.pk)
         return Response(PurchaseOrderResponseSerializer(updated_po).data)
 
     @extend_schema(
@@ -253,6 +255,7 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
     def mark_ordered_action(self, request, pk=None):
         po = self.get_object()
         updated_po = mark_ordered(po=po)
+        updated_po = self.get_queryset().get(pk=updated_po.pk)
         return Response(PurchaseOrderResponseSerializer(updated_po).data)
 
     @extend_schema(
@@ -271,4 +274,5 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
     def cancel_action(self, request, pk=None):
         po = self.get_object()
         updated_po = cancel(po=po)
+        updated_po = self.get_queryset().get(pk=updated_po.pk)
         return Response(PurchaseOrderResponseSerializer(updated_po).data)
