@@ -1,3 +1,8 @@
+from io import StringIO
+from unittest.mock import patch
+
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import IntegrityError, transaction
 from django.test import SimpleTestCase, TestCase
 
@@ -77,3 +82,35 @@ class UserDatabaseTests(TestCase):
 
         self.assertIsNotNone(user.created_at)
         self.assertIsNotNone(user.updated_at)
+
+    def test_create_admin_command_validates_password_strength(self):
+        for bad_password in ("short", "password123"):
+            with self.subTest(password=bad_password):
+                with (
+                    patch(
+                        "builtins.input",
+                        side_effect=["cli-admin", "CLI Admin"],
+                    ),
+                    patch(
+                        "getpass.getpass",
+                        side_effect=[bad_password, bad_password],
+                    ),
+                ):
+                    with self.assertRaises(CommandError):
+                        call_command("create_admin", stdout=StringIO())
+                self.assertFalse(
+                    User.objects.filter(username="cli-admin").exists()
+                )
+
+        output = StringIO()
+        strong_pw = "Strong-cli-admin-99!"
+        with (
+            patch("builtins.input", side_effect=["cli-admin", "CLI Admin"]),
+            patch("getpass.getpass", side_effect=[strong_pw, strong_pw]),
+        ):
+            call_command("create_admin", stdout=output)
+
+        created = User.objects.get(username="cli-admin")
+        self.assertEqual(created.role, User.Role.ADMIN)
+        self.assertTrue(created.is_active)
+        self.assertTrue(created.check_password(strong_pw))

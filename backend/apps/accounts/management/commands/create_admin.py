@@ -1,5 +1,7 @@
 import getpass
 
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.accounts.models import User
@@ -24,6 +26,16 @@ class Command(BaseCommand):
             raise CommandError("Passwords do not match.")
         if User.objects.filter(username=username).exists():
             raise CommandError("A user with that username already exists.")
+
+        candidate = User(
+            username=username,
+            full_name=full_name,
+            role=User.Role.ADMIN,
+        )
+        try:
+            validate_password(password, user=candidate)
+        except DjangoValidationError as exc:
+            raise CommandError(" ".join(exc.messages)) from exc
 
         User.objects.create_superuser(
             username=username,
