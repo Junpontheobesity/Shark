@@ -1,21 +1,21 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
-import { SerialInput } from '@/components/shared/SerialInput'
 import { ErrorState, LoadingState } from '@/components/shared/QueryState'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/shared/Spinner'
+import { Button } from '@/components/ui/button'
 import { getProduct } from '@/features/products/api'
 import { productKeys } from '@/features/products/hooks'
+import type { ProductDetail } from '@/features/products/types'
 import type { ReceiptLineInput } from '@/features/stock/types'
 import { ApiError } from '@/lib/apiClient'
-import type { ProductDetail } from '@/features/products/types'
-import { cn } from '@/lib/utils'
 import { createReceiveSchema } from '../schemas'
 import type { PurchaseOrderLine } from '../types'
+import { outstandingQuantity } from '../utils'
+import { ReceiveLineCard } from './ReceiveLineCard'
+import { ReceiveLineRow } from './ReceiveLineRow'
 
 interface ReceiveLineFormValue {
   quantity: string
@@ -24,10 +24,6 @@ interface ReceiveLineFormValue {
 
 interface ReceiveFormValues {
   lines: ReceiveLineFormValue[]
-}
-
-export function outstandingQuantity(line: PurchaseOrderLine): number {
-  return Math.max(0, line.quantity_ordered - line.quantity_received)
 }
 
 export interface PurchaseOrderReceiveFormProps {
@@ -85,7 +81,7 @@ export function PurchaseOrderReceiveForm({
       })),
     },
   })
-  const formLines = form.watch('lines')
+  const formLines = useWatch({ control: form.control, name: 'lines' }) ?? []
   const isPending = receivePending || submitting
 
   const hasNonSerializedLines = outstandingLines.some((line) => {
@@ -111,6 +107,13 @@ export function PurchaseOrderReceiveForm({
           { shouldDirty: true, shouldValidate: true },
         )
       }
+    })
+  }
+
+  function setLineSerials(index: number, serials: string[]) {
+    form.setValue(`lines.${index}.serials`, serials, {
+      shouldDirty: true,
+      shouldValidate: true,
     })
   }
 
@@ -200,154 +203,22 @@ export function PurchaseOrderReceiveForm({
 
       {layout === 'drawer' ? (
         <div className="space-y-3">
-          {outstandingLines.map((line, index) => {
-            const product = productById.get(line.product)
-            const remaining = outstandingQuantity(line)
-            const rawQuantity = formLines[index]?.quantity ?? ''
-            const parsedQuantity = rawQuantity === '' ? 0 : Number(rawQuantity)
-            const isOverReceiving =
-              Number.isFinite(parsedQuantity) && parsedQuantity > remaining
-            const afterReceipt = Math.min(
-              line.quantity_ordered,
-              line.quantity_received + Math.max(0, parsedQuantity),
-            )
-            const progressPct =
-              line.quantity_ordered > 0
-                ? Math.min(100, (afterReceipt / line.quantity_ordered) * 100)
-                : 0
-            const lineError = form.formState.errors.lines?.[index]?.quantity?.message
-
-            return (
-              <div
-                key={line.id}
-                className={cn(
-                  'rounded-lg border p-3 transition-colors',
-                  isOverReceiving
-                    ? 'border-out-of-stock-border bg-out-of-stock-bg/40'
-                    : 'border-border bg-surface',
-                )}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-medium text-foreground">
-                      {product?.name ?? `Product ${line.product}`}
-                    </p>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
-                      {product?.sku && (
-                        <span className="font-mono">{product.sku}</span>
-                      )}
-                      {product?.tracks_serial === 1 && (
-                        <Badge variant="info">Serial</Badge>
-                      )}
-                    </div>
-                  </div>
-                  <Badge variant="po-partial" className="tabular-nums">
-                    Remaining: {remaining}
-                  </Badge>
-                </div>
-
-                <div className="mt-2.5 space-y-1">
-                  <div className="flex items-center justify-between text-xs tabular-nums text-secondary">
-                    <span>
-                      Received {line.quantity_received} / {line.quantity_ordered}
-                    </span>
-                    {parsedQuantity > 0 && !isOverReceiving && (
-                      <span className="font-medium text-in-stock">
-                        After receipt: {afterReceipt} / {line.quantity_ordered}
-                      </span>
-                    )}
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-surface-hover">
-                    <div
-                      className={cn(
-                        'h-full rounded-full transition-all',
-                        isOverReceiving
-                          ? 'bg-out-of-stock'
-                          : afterReceipt === line.quantity_ordered
-                            ? 'bg-in-stock'
-                            : 'bg-po-partial',
-                      )}
-                      style={{ width: `${progressPct}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-end gap-2">
-                  <div className="min-w-28 flex-1">
-                    <label
-                      htmlFor={`received-quantity-${line.id}`}
-                      className="mb-1 block text-xs font-medium text-secondary"
-                    >
-                      Receive qty (max {remaining})
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={remaining}
-                      step={1}
-                      inputMode="numeric"
-                      id={`received-quantity-${line.id}`}
-                      aria-label={`Received quantity for ${product?.name ?? `Product ${line.product}`}, line ${index + 1}`}
-                      aria-invalid={Boolean(lineError) || isOverReceiving}
-                      aria-describedby={
-                        lineError
-                          ? `received-quantity-${line.id}-error`
-                          : undefined
-                      }
-                      disabled={isPending}
-                      className="h-10 w-full rounded-md border border-border-strong bg-surface px-3 text-sm tabular-nums text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/15"
-                      {...form.register(`lines.${index}.quantity`)}
-                    />
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isPending}
-                    onClick={() => fillLineRemaining(index)}
-                  >
-                    All ({remaining})
-                  </Button>
-                </div>
-
-                {isOverReceiving && !lineError && (
-                  <p role="alert" className="mt-1.5 text-xs font-medium text-out-of-stock">
-                    Cannot exceed outstanding quantity of {remaining}.
-                  </p>
-                )}
-                {lineError && (
-                  <p
-                    id={`received-quantity-${line.id}-error`}
-                    role="alert"
-                    className="mt-1.5 text-xs font-medium text-out-of-stock"
-                  >
-                    {lineError}
-                  </p>
-                )}
-
-                {product?.tracks_serial === 1 && parsedQuantity > 0 && (
-                  <div className="mt-3">
-                    <SerialInput
-                      id={`received-serials-${line.id}`}
-                      label={`Serial numbers for ${product.name}`}
-                      value={formLines[index]?.serials ?? []}
-                      quantity={parsedQuantity}
-                      onChange={(serials) =>
-                        form.setValue(`lines.${index}.serials`, serials, {
-                          shouldDirty: true,
-                          shouldValidate: true,
-                        })
-                      }
-                      error={
-                        form.formState.errors.lines?.[index]?.serials?.message
-                      }
-                      disabled={isPending}
-                    />
-                  </div>
-                )}
-              </div>
-            )
-          })}
+          {outstandingLines.map((line, index) => (
+            <ReceiveLineCard
+              key={line.id}
+              line={line}
+              index={index}
+              product={productById.get(line.product)}
+              rawQuantity={formLines[index]?.quantity ?? ''}
+              serials={formLines[index]?.serials ?? []}
+              quantityError={form.formState.errors.lines?.[index]?.quantity?.message}
+              serialsError={form.formState.errors.lines?.[index]?.serials?.message}
+              disabled={isPending}
+              quantityRegistration={form.register(`lines.${index}.quantity`)}
+              onFillRemaining={() => fillLineRemaining(index)}
+              onSerialsChange={(serials) => setLineSerials(index, serials)}
+            />
+          ))}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border bg-surface">
@@ -362,145 +233,22 @@ export function PurchaseOrderReceiveForm({
               </tr>
             </thead>
             <tbody>
-              {outstandingLines.map((line, index) => {
-                const product = productById.get(line.product)
-                const remaining = outstandingQuantity(line)
-                const rawQuantity = formLines[index]?.quantity ?? ''
-                const receivedQuantity = rawQuantity === '' ? 0 : Number(rawQuantity)
-                const isOverReceiving =
-                  Number.isFinite(receivedQuantity) && receivedQuantity > remaining
-                const afterReceipt = Math.min(
-                  line.quantity_ordered,
-                  line.quantity_received + Math.max(0, receivedQuantity),
-                )
-                const lineError = form.formState.errors.lines?.[index]?.quantity?.message
-
-                return (
-                  <tr
-                    key={line.id}
-                    className={cn(
-                      'block border-b border-border p-4 last:border-0 md:table-row md:p-0',
-                      isOverReceiving && 'bg-out-of-stock-bg/30',
-                    )}
-                  >
-                    <td className="block px-0 py-1 font-medium text-foreground md:table-cell md:px-4 md:py-3">
-                      <span className="mr-2 text-xs uppercase text-muted md:hidden">
-                        Product
-                      </span>
-                      <div className="inline-flex flex-wrap items-center gap-1.5">
-                        <span>{product?.name ?? `Product ${line.product}`}</span>
-                        {product?.tracks_serial === 1 && (
-                          <Badge variant="info">Serial</Badge>
-                        )}
-                      </div>
-                      {product?.sku && (
-                        <span className="mt-0.5 block font-mono text-xs text-muted">
-                          {product.sku}
-                        </span>
-                      )}
-                    </td>
-                    <td className="block px-0 py-1 tabular-nums text-secondary md:table-cell md:px-4 md:py-3 md:text-right">
-                      <span className="mr-2 text-xs uppercase text-muted md:hidden">
-                        Ordered
-                      </span>
-                      {line.quantity_ordered}
-                    </td>
-                    <td className="block px-0 py-1 tabular-nums text-secondary md:table-cell md:px-4 md:py-3 md:text-right">
-                      <span className="mr-2 text-xs uppercase text-muted md:hidden">
-                        Received
-                      </span>
-                      {line.quantity_received}
-                    </td>
-                    <td className="block px-0 py-1 font-semibold tabular-nums text-po-partial md:table-cell md:px-4 md:py-3 md:text-right">
-                      <span className="mr-2 text-xs uppercase text-muted md:hidden">
-                        Outstanding
-                      </span>
-                      {remaining}
-                    </td>
-                    <td className="block px-0 pt-3 md:table-cell md:px-4 md:py-3">
-                      <label
-                        htmlFor={`received-quantity-${line.id}`}
-                        className="mb-1 block text-xs font-medium text-secondary md:hidden"
-                      >
-                        Received quantity
-                      </label>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <input
-                          type="number"
-                          min={0}
-                          max={remaining}
-                          step={1}
-                          inputMode="numeric"
-                          id={`received-quantity-${line.id}`}
-                          aria-label={`Received quantity for ${product?.name ?? `Product ${line.product}`}, line ${index + 1}`}
-                          aria-invalid={Boolean(lineError) || isOverReceiving}
-                          aria-describedby={
-                            lineError
-                              ? `received-quantity-${line.id}-error`
-                              : undefined
-                          }
-                          disabled={isPending}
-                          className="h-10 w-full rounded-md border border-border-strong bg-surface px-3 text-sm tabular-nums text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/15 md:w-28"
-                          {...form.register(`lines.${index}.quantity`)}
-                        />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={isPending}
-                          onClick={() => fillLineRemaining(index)}
-                        >
-                          All ({remaining})
-                        </Button>
-                      </div>
-                      {receivedQuantity > 0 && !isOverReceiving && (
-                        <p className="mt-1 text-xs tabular-nums text-in-stock">
-                          After receipt: {afterReceipt} / {line.quantity_ordered}
-                        </p>
-                      )}
-                      {isOverReceiving && !lineError && (
-                        <p role="alert" className="mt-1 text-xs font-medium text-out-of-stock">
-                          Cannot exceed outstanding quantity of {remaining}.
-                        </p>
-                      )}
-                      {lineError && (
-                        <p
-                          id={`received-quantity-${line.id}-error`}
-                          role="alert"
-                          className="mt-1 max-w-52 text-xs font-medium text-out-of-stock"
-                        >
-                          {lineError}
-                        </p>
-                      )}
-                      {product?.tracks_serial === 1 && receivedQuantity > 0 && (
-                        <div className="mt-2">
-                          <SerialInput
-                            id={`received-serials-${line.id}`}
-                            label={`Serial numbers for ${product.name}`}
-                            value={formLines[index]?.serials ?? []}
-                            quantity={receivedQuantity}
-                            onChange={(serials) =>
-                              form.setValue(
-                                `lines.${index}.serials`,
-                                serials,
-                                {
-                                  shouldDirty: true,
-                                  shouldValidate: true,
-                                },
-                              )
-                            }
-                            error={
-                              form.formState.errors.lines?.[index]?.serials
-                                ?.message
-                            }
-                            disabled={isPending}
-                          />
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
+              {outstandingLines.map((line, index) => (
+                <ReceiveLineRow
+                  key={line.id}
+                  line={line}
+                  index={index}
+                  product={productById.get(line.product)}
+                  rawQuantity={formLines[index]?.quantity ?? ''}
+                  serials={formLines[index]?.serials ?? []}
+                  quantityError={form.formState.errors.lines?.[index]?.quantity?.message}
+                  serialsError={form.formState.errors.lines?.[index]?.serials?.message}
+                  disabled={isPending}
+                  quantityRegistration={form.register(`lines.${index}.quantity`)}
+                  onFillRemaining={() => fillLineRemaining(index)}
+                  onSerialsChange={(serials) => setLineSerials(index, serials)}
+                />
+              ))}
             </tbody>
           </table>
         </div>

@@ -3,12 +3,15 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ErrorState, LoadingState } from '@/components/shared/QueryState'
-import { PageHeader } from '@/components/shared/PageHeader'
 import { LineItemsEditor, type LineItemValue } from '@/components/shared/LineItemsEditor'
-import { ApiError } from '@/lib/apiClient'
+import { PageHeader } from '@/components/shared/PageHeader'
+import { ErrorState, LoadingState } from '@/components/shared/QueryState'
+import { Spinner } from '@/components/shared/Spinner'
 import { useProductSearch } from '@/features/products/hooks'
 import { useSuppliers } from '@/features/suppliers/hooks'
+import { ApiError } from '@/lib/apiClient'
+import { PurchaseOrderErrorSummary } from '../components/PurchaseOrderErrorSummary'
+import { PurchaseOrderHeaderFields } from '../components/PurchaseOrderHeaderFields'
 import {
   useCreatePurchaseOrder,
   usePurchaseOrder,
@@ -18,7 +21,7 @@ import {
   purchaseOrderSchema,
   type PurchaseOrderFormValues,
 } from '../schemas'
-import { Spinner } from '@/components/shared/Spinner'
+import { collectPurchaseOrderErrors } from '../utils'
 
 export function PurchaseOrderFormPage() {
   const { id } = useParams()
@@ -216,90 +219,12 @@ export function PurchaseOrderFormPage() {
     supplierOptions.length === 0 &&
     !suppliers.isLoading &&
     !supplierLoadFailed
-  const supplierError = form.formState.errors.supplier?.message
-  const expectedDateError = form.formState.errors.expected_date?.message
-  const supplierDescriptionIds = [
-    supplierError ? 'supplier-error' : undefined,
-    suppliers.isLoading ? 'supplier-loading' : undefined,
-    supplierLoadFailed ? 'supplier-load-error' : undefined,
-    noActiveSuppliers ? 'supplier-empty' : undefined,
-  ]
-    .filter((id): id is string => Boolean(id))
-    .join(' ')
-  const lineFieldErrors: Record<
-    number,
-    Partial<Record<'product' | 'quantity' | 'unitCost', string>>
-  > = {}
-  const errorSummaryItems: Array<{
-    id: string
-    label: string
-    message: string
-  }> = []
-
-  if (supplierError) {
-    errorSummaryItems.push({
-      id: 'supplier',
-      label: 'Supplier',
-      message: supplierError,
-    })
-  }
-  if (expectedDateError) {
-    errorSummaryItems.push({
-      id: 'expected-date',
-      label: 'Expected date',
-      message: expectedDateError,
-    })
-  }
-
+  const { lineFieldErrors, errorSummaryItems } = collectPurchaseOrderErrors(
+    form.formState.errors,
+    form.getFieldState,
+    lineItems.length,
+  )
   const linesError = form.formState.errors.lines?.message
-  if (linesError) {
-    errorSummaryItems.push({
-      id: 'line-items-heading',
-      label: 'Line items',
-      message: linesError,
-    })
-  }
-
-  lineItems.forEach((_, index) => {
-    const errors: Partial<
-      Record<'product' | 'quantity' | 'unitCost', string>
-    > = {}
-    const productError = form.getFieldState(
-      `lines.${index}.product`,
-    ).error?.message
-    const quantityError = form.getFieldState(
-      `lines.${index}.quantity`,
-    ).error?.message
-    const unitCostError = form.getFieldState(
-      `lines.${index}.unitCost`,
-    ).error?.message
-
-    if (productError) {
-      errors.product = productError
-      errorSummaryItems.push({
-        id: `line-item-${index + 1}-product`,
-        label: `Line ${index + 1} product`,
-        message: productError,
-      })
-    }
-    if (quantityError) {
-      errors.quantity = quantityError
-      errorSummaryItems.push({
-        id: `line-item-${index + 1}-quantity`,
-        label: `Line ${index + 1} quantity`,
-        message: quantityError,
-      })
-    }
-    if (unitCostError) {
-      errors.unitCost = unitCostError
-      errorSummaryItems.push({
-        id: `line-item-${index + 1}-unit-cost`,
-        label: `Line ${index + 1} unit cost`,
-        message: unitCostError,
-      })
-    }
-    if (Object.keys(errors).length > 0) lineFieldErrors[index] = errors
-  })
 
   return (
     <section className="space-y-4">
@@ -308,122 +233,26 @@ export function PurchaseOrderFormPage() {
         backTo={isEdit && poId > 0 ? `/purchase-orders/${poId}` : '/purchase-orders'}
         backLabel={isEdit ? 'Back to purchase order' : 'Back to purchase orders'}
       />
-      {showErrorSummary && errorSummaryItems.length > 0 && (
-        <div
-          id="purchase-order-error-summary"
-          role="alert"
-          aria-labelledby="purchase-order-error-summary-title"
-          tabIndex={-1}
-          className="max-w-4xl rounded-lg border border-out-of-stock-border bg-out-of-stock-bg px-4 py-3 text-sm text-out-of-stock focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <h2
-            id="purchase-order-error-summary-title"
-            className="font-semibold"
-          >
-            Purchase order errors
-          </h2>
-          <ul className="mt-2 list-inside list-disc space-y-1">
-            {errorSummaryItems.map((item) => (
-              <li key={`${item.id}-${item.message}`}>
-                <a className="underline underline-offset-2" href={`#${item.id}`}>
-                  {item.label}: {item.message}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {showErrorSummary && (
+        <PurchaseOrderErrorSummary items={errorSummaryItems} />
       )}
       <form
         noValidate
         className="max-w-4xl space-y-5 rounded-lg border border-border bg-surface p-5"
         onSubmit={form.handleSubmit(submit, showAndFocusErrorSummary)}
       >
-        <label className="grid max-w-md gap-1.5 text-xs font-medium text-secondary">
-          Supplier
-          <select
-            id="supplier"
-            aria-label="Supplier"
-            aria-invalid={Boolean(supplierError)}
-            aria-describedby={supplierDescriptionIds || undefined}
-            {...form.register('supplier')}
-            disabled={
-              pending ||
-              suppliers.isLoading ||
-              (!suppliers.data && supplierLoadFailed) ||
-              noActiveSuppliers
-            }
-            className="h-10 rounded-md border border-border-strong bg-surface px-3 text-sm text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/15"
-          >
-            <option value="">Select a supplier</option>
-            {supplierOptions.map((supplier) => (
-              <option key={supplier.id} value={String(supplier.id)}>
-                {supplier.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {suppliers.isLoading && (
-          <p id="supplier-loading" role="status" className="text-sm text-secondary">
-            Loading suppliers...
-          </p>
-        )}
-        {supplierLoadFailed && (
-          <div id="supplier-load-error">
-            <ErrorState
-              message="Active suppliers could not be loaded."
-              onRetry={() => void suppliers.refetch()}
-              retryLabel="Retry suppliers"
-            />
-          </div>
-        )}
-        {noActiveSuppliers && (
-          <p id="supplier-empty" role="status" className="text-sm text-secondary">
-            No active suppliers are available.
-          </p>
-        )}
-        {supplierError && (
-          <p id="supplier-error" role="alert" className="text-xs font-medium text-destructive">
-            {supplierError}
-          </p>
-        )}
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="grid gap-1.5 text-xs font-medium text-secondary">
-            Order date
-            <input
-              type="date"
-              {...form.register('order_date')}
-              disabled={pending}
-              className="h-10 rounded-md border border-border-strong bg-surface px-3 text-sm tabular-nums text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15"
-            />
-          </label>
-          <label className="grid gap-1.5 text-xs font-medium text-secondary">
-            Expected date
-            <input
-              id="expected-date"
-              type="date"
-              aria-invalid={Boolean(expectedDateError)}
-              aria-describedby={expectedDateError ? 'expected-date-error' : undefined}
-              {...form.register('expected_date')}
-              disabled={pending}
-              className="h-10 rounded-md border border-border-strong bg-surface px-3 text-sm tabular-nums text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/15"
-            />
-          </label>
-        </div>
-        {expectedDateError && (
-          <p id="expected-date-error" role="alert" className="text-xs font-medium text-destructive">
-            {expectedDateError}
-          </p>
-        )}
-
-        <label className="grid max-w-2xl gap-1.5 text-xs font-medium text-secondary">
-          Notes
-          <textarea
-            {...form.register('notes')}
-            disabled={pending}
-            className="min-h-24 rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15"
-          />
-        </label>
+        <PurchaseOrderHeaderFields
+          register={form.register}
+          pending={pending}
+          supplierOptions={supplierOptions}
+          suppliersLoading={suppliers.isLoading}
+          hasSuppliersData={Boolean(suppliers.data)}
+          supplierLoadFailed={supplierLoadFailed}
+          noActiveSuppliers={noActiveSuppliers}
+          onRetrySuppliers={() => void suppliers.refetch()}
+          supplierError={form.formState.errors.supplier?.message}
+          expectedDateError={form.formState.errors.expected_date?.message}
+        />
 
         <div className="space-y-2">
           <h2 id="line-items-heading" className="text-sm font-semibold">

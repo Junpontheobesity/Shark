@@ -5,11 +5,9 @@ import { StatusBadge } from '@/components/shared/StatusBadge'
 import { ErrorState, LoadingState } from '@/components/shared/QueryState'
 import { useReceiveStock } from '@/features/stock/hooks'
 import { useRequestKey } from '@/features/stock/useRequestKey'
-import {
-  outstandingQuantity,
-  PurchaseOrderReceiveForm,
-} from '../components/PurchaseOrderReceiveForm'
+import { PurchaseOrderReceiveForm } from '../components/PurchaseOrderReceiveForm'
 import { usePurchaseOrder } from '../hooks'
+import { outstandingQuantity } from '../utils'
 
 export function PurchaseOrderReceivePage() {
   const { id } = useParams()
