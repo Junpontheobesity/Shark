@@ -7,6 +7,16 @@ import {
 } from './navigationConfig'
 
 describe('navigation configuration', () => {
+  it('returns the five navigation groups in order for admins', () => {
+    expect(getNavigationGroups('admin').map((group) => group.id)).toEqual([
+      'overview',
+      'inventory',
+      'operations',
+      'insights',
+      'admin',
+    ])
+  })
+
   it('returns a group and item label for the current route', () => {
     expect(getNavigationContext('/dashboard')).toEqual({
       groupLabel: 'Overview',
@@ -16,11 +26,11 @@ describe('navigation configuration', () => {
 
   it('uses the parent navigation item for nested routes', () => {
     expect(getNavigationContext('/purchase-orders/new')).toEqual({
-      groupLabel: 'Purchasing',
+      groupLabel: 'Operations',
       itemLabel: 'Purchase orders',
     })
     expect(getNavigationContext('/stock/documents/20')).toEqual({
-      groupLabel: 'Inventory',
+      groupLabel: 'Operations',
       itemLabel: 'Stock history',
     })
     expect(getNavigationContext('/products-extra')).toBeNull()
@@ -37,19 +47,33 @@ describe('navigation configuration', () => {
     expect(getNavigationGroupForPath('/products/12/edit')).toBe('inventory')
     expect(getNavigationGroupForPath('/categories')).toBe('inventory')
     expect(getNavigationGroupForPath('/suppliers')).toBe('inventory')
-    expect(getNavigationGroupForPath('/stock/history')).toBe('inventory')
-    expect(getNavigationGroupForPath('/stock/documents/20')).toBe('inventory')
-    expect(getNavigationGroupForPath('/purchase-orders')).toBe('purchasing')
-    expect(getNavigationGroupForPath('/purchase-orders/21')).toBe('purchasing')
-    expect(getNavigationGroupForPath('/purchase-orders/21/receive')).toBe('purchasing')
-    expect(getNavigationGroupForPath('/stock/issue')).toBe('purchasing')
-    expect(getNavigationGroupForPath('/reports')).toBe('reports')
-    expect(getNavigationGroupForPath('/users')).toBe('administration')
+    expect(getNavigationGroupForPath('/purchase-orders')).toBe('operations')
+    expect(getNavigationGroupForPath('/purchase-orders/21')).toBe('operations')
+    expect(getNavigationGroupForPath('/purchase-orders/21/receive')).toBe('operations')
+    expect(getNavigationGroupForPath('/stock/issue')).toBe('operations')
+    expect(getNavigationGroupForPath('/stock/adjust')).toBe('operations')
+    expect(getNavigationGroupForPath('/stock/history')).toBe('operations')
+    expect(getNavigationGroupForPath('/stock/documents/20')).toBe('operations')
+    expect(getNavigationGroupForPath('/reports')).toBe('insights')
+    expect(getNavigationGroupForPath('/users')).toBe('admin')
   })
 
   it('normalizes trailing slashes and unknown routes', () => {
     expect(getNavigationGroupForPath('/products/')).toBe('inventory')
     expect(getNavigationGroupForPath('/unknown')).toBeNull()
+  })
+
+  it('places Issue stock, Adjust stock, Stock history, and Purchase orders under operations', () => {
+    expect(
+      getNavigationItems('admin')
+        .filter((item) => item.group === 'operations')
+        .map((item) => item.to),
+    ).toEqual([
+      '/purchase-orders',
+      '/stock/issue',
+      '/stock/adjust',
+      '/stock/history',
+    ])
   })
 
   it('includes Users only for admins', () => {
@@ -61,14 +85,12 @@ describe('navigation configuration', () => {
     ).toBe(false)
   })
 
-  it('includes Administration only for admins', () => {
+  it('includes Admin group only for admins', () => {
     expect(
-      getNavigationGroups('admin').some((group) => group.id === 'administration'),
+      getNavigationGroups('admin').some((group) => group.id === 'admin'),
     ).toBe(true)
     expect(
-      getNavigationGroups('storekeeper').some(
-        (group) => group.id === 'administration',
-      ),
+      getNavigationGroups('storekeeper').some((group) => group.id === 'admin'),
     ).toBe(false)
   })
 
@@ -78,10 +100,10 @@ describe('navigation configuration', () => {
       '/products',
       '/categories',
       '/suppliers',
-      '/stock/history',
       '/purchase-orders',
       '/stock/issue',
       '/stock/adjust',
+      '/stock/history',
       '/reports',
       '/users',
     ])

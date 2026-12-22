@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   ChartColumn,
   LayoutDashboard,
   Package,
@@ -16,9 +17,9 @@ import type { AuthRole } from '@/features/auth/types'
 export type NavigationGroupId =
   | 'overview'
   | 'inventory'
-  | 'purchasing'
-  | 'reports'
-  | 'administration'
+  | 'operations'
+  | 'insights'
+  | 'admin'
 
 export interface NavigationItem {
   label: string
@@ -30,7 +31,7 @@ export interface NavigationItem {
 
 export interface NavigationGroup {
   id: NavigationGroupId
-  label: 'Overview' | 'Inventory' | 'Purchasing' | 'Reports' | 'Administration'
+  label: 'Overview' | 'Inventory' | 'Operations' | 'Insights' | 'Admin'
   icon: LucideIcon
   roles?: readonly AuthRole[]
 }
@@ -47,18 +48,18 @@ export const navigationGroups: readonly NavigationGroup[] = [
     icon: Package,
   },
   {
-    id: 'purchasing',
-    label: 'Purchasing',
-    icon: ShoppingCart,
+    id: 'operations',
+    label: 'Operations',
+    icon: ArrowLeftRight,
   },
   {
-    id: 'reports',
-    label: 'Reports',
+    id: 'insights',
+    label: 'Insights',
     icon: ChartColumn,
   },
   {
-    id: 'administration',
-    label: 'Administration',
+    id: 'admin',
+    label: 'Admin',
     icon: Users,
     roles: ['admin'],
   },
@@ -90,41 +91,41 @@ export const navigationItems: readonly NavigationItem[] = [
     group: 'inventory',
   },
   {
-    label: 'Stock history',
-    to: '/stock/history',
-    icon: Warehouse,
-    group: 'inventory',
-  },
-  {
     label: 'Purchase orders',
     to: '/purchase-orders',
     icon: ShoppingCart,
-    group: 'purchasing',
+    group: 'operations',
   },
   {
     label: 'Issue stock',
     to: '/stock/issue',
     icon: RotateCcw,
-    group: 'purchasing',
+    group: 'operations',
   },
   {
     label: 'Adjust stock',
     to: '/stock/adjust',
     icon: SlidersHorizontal,
-    group: 'inventory',
+    group: 'operations',
     roles: ['admin'],
+  },
+  {
+    label: 'Stock history',
+    to: '/stock/history',
+    icon: Warehouse,
+    group: 'operations',
   },
   {
     label: 'Reports',
     to: '/reports',
     icon: ChartColumn,
-    group: 'reports',
+    group: 'insights',
   },
   {
     label: 'Users',
     to: '/users',
     icon: Users,
-    group: 'administration',
+    group: 'admin',
     roles: ['admin'],
   },
 ] as const
@@ -168,23 +169,23 @@ export function getNavigationGroupForPath(
   if (
     path === '/categories' ||
     path === '/suppliers' ||
-    path === '/stock/history' ||
-    path === '/stock/adjust' ||
     path === '/products' ||
-    path.startsWith('/products/') ||
-    path.startsWith('/stock/documents/')
+    path.startsWith('/products/')
   ) {
     return 'inventory'
   }
   if (
-    path === '/stock/issue' ||
     path === '/purchase-orders' ||
-    path.startsWith('/purchase-orders/')
+    path.startsWith('/purchase-orders/') ||
+    path === '/stock/issue' ||
+    path === '/stock/adjust' ||
+    path === '/stock/history' ||
+    path.startsWith('/stock/documents/')
   ) {
-    return 'purchasing'
+    return 'operations'
   }
-  if (path === '/reports') return 'reports'
-  if (path === '/users') return 'administration'
+  if (path === '/reports') return 'insights'
+  if (path === '/users') return 'admin'
   return null
 }
 
