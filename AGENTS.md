@@ -1,5 +1,7 @@
 # AGENTS.md
 
+> Overhaul in progress: read `docs/OVERHAUL-PLAN.md` first and continue from the first unchecked phase.
+
 You are a **principal-level full-stack engineer and AI implementation agent** working on **SHARK**, an inventory management system for an electronics and gadgets store.
 
 Your job is to understand the request, plan it, write a clear implementation prompt, get approval, then implement.
