@@ -8,6 +8,7 @@ from django.db.models.functions import Abs, Coalesce
 from django.utils import timezone
 
 from apps.catalog.models import Product
+from apps.catalog.services import LOW_STOCK_Q, OUT_OF_STOCK_Q
 from apps.inventory.models import StockDocument, StockTransaction
 from apps.purchasing.models import PurchaseOrder, PurchaseOrderItem
 
@@ -69,11 +70,7 @@ def get_low_stock(category_id=None):
     }
 
     queryset = (
-        Product.objects.filter(
-            is_active=True,
-            quantity_on_hand__gt=0,
-        )
-        .filter(quantity_on_hand__lte=F("reorder_level"))
+        Product.objects.filter(LOW_STOCK_Q)
         .select_related("category")
         .defer("image", "category__image")
     )
@@ -262,10 +259,7 @@ def get_dashboard_low_stock():
     }
 
     products = (
-        Product.objects.filter(
-            is_active=True,
-        )
-        .filter(quantity_on_hand__lte=F("reorder_level"))
+        Product.objects.filter(LOW_STOCK_Q | OUT_OF_STOCK_Q)
         .defer("image")
     )
     result = []
@@ -282,7 +276,13 @@ def get_dashboard_low_stock():
                 "on_order": on_order.get(product.pk, 0),
             }
         )
-    result.sort(key=lambda row: (-row["shortfall"], row["sku"]))
+    result.sort(
+        key=lambda row: (
+            0 if row["quantity_on_hand"] == 0 else 1,
+            -row["shortfall"],
+            row["sku"],
+        )
+    )
     return result
 
 
@@ -425,12 +425,11 @@ def get_dashboard_summary(period_days):
         ),
         low_count=Count(
             "id",
-            filter=Q(quantity_on_hand__gt=0)
-            & Q(quantity_on_hand__lte=F("reorder_level")),
+            filter=LOW_STOCK_Q,
         ),
         out_count=Count(
             "id",
-            filter=Q(quantity_on_hand=0),
+            filter=OUT_OF_STOCK_Q,
         ),
     )
 

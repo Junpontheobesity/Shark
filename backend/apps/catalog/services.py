@@ -1,7 +1,16 @@
 from django.db import transaction
+from django.db.models import F, Q
 from rest_framework.exceptions import ValidationError
 
 from .models import Product
+
+
+LOW_STOCK_Q = Q(
+    is_active=True,
+    quantity_on_hand__gt=0,
+    quantity_on_hand__lte=F("reorder_level"),
+)
+OUT_OF_STOCK_Q = Q(is_active=True, quantity_on_hand=0)
 
 
 @transaction.atomic

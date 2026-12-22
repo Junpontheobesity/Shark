@@ -339,7 +339,7 @@ erDiagram
 - **receive:** one RECEIPT document, one ledger line per product, the PO line's received count goes up, product on hand and cost update, PO status recalculated.
 - **issue:** one ISSUE document with a reason, negative ledger lines, product on hand goes down.
 - **adjust:** one ADJUSTMENT document with a note, signed ledger lines.
-- **low stock:** `quantity_on_hand <= reorder_level`, no extra table.
+- **low stock:** `0 < quantity_on_hand <= reorder_level` (out of stock: `quantity_on_hand = 0`), active products only, no extra table.
 
 ---
 

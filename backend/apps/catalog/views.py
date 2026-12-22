@@ -1,4 +1,3 @@
-from django.db.models import F
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import viewsets
@@ -9,6 +8,7 @@ from core.permissions import IsActiveUser, IsAdmin
 
 from .models import Category, Product
 from .serializers import CategorySerializer, ProductSerializer
+from .services import LOW_STOCK_Q, OUT_OF_STOCK_Q
 
 
 @extend_schema(tags=["categories"])
@@ -83,19 +83,12 @@ class ProductViewSet(CatalogImageViewMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         if self.request.query_params.get("low_stock", "").lower() == "true":
-            queryset = queryset.filter(
-                is_active=True,
-                quantity_on_hand__gt=0,
-                quantity_on_hand__lte=F("reorder_level"),
-            )
+            queryset = queryset.filter(LOW_STOCK_Q)
         if (
             self.request.query_params.get("out_of_stock", "").lower()
             == "true"
         ):
-            queryset = queryset.filter(
-                is_active=True,
-                quantity_on_hand=0,
-            )
+            queryset = queryset.filter(OUT_OF_STOCK_Q)
         return queryset
 
     @extend_schema(

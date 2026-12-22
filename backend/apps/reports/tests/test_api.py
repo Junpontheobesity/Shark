@@ -777,15 +777,6 @@ class DashboardWidgetApiTests(TestCase):
             response.data,
             [
                 {
-                    "product_id": self.p2.pk,
-                    "sku": "P2",
-                    "name": "Phone Two",
-                    "quantity_on_hand": 3,
-                    "reorder_level": 5,
-                    "shortfall": 2,
-                    "on_order": 4,
-                },
-                {
                     "product_id": self.p3.pk,
                     "sku": "P3",
                     "name": "Speaker",
@@ -793,6 +784,15 @@ class DashboardWidgetApiTests(TestCase):
                     "reorder_level": 2,
                     "shortfall": 2,
                     "on_order": 0,
+                },
+                {
+                    "product_id": self.p2.pk,
+                    "sku": "P2",
+                    "name": "Phone Two",
+                    "quantity_on_hand": 3,
+                    "reorder_level": 5,
+                    "shortfall": 2,
+                    "on_order": 4,
                 },
                 {
                     "product_id": self.p4.pk,
@@ -1169,3 +1169,134 @@ class ReportApiTests(TestCase):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 401)
                 self.assertEqual(response.data["code"], "not_authenticated")
+
+
+class LowStockRuleParityTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = User.objects.create_user(
+            username="parity-admin",
+            full_name="Parity Admin",
+            password="Strong-parity-admin-42",
+            role=User.Role.ADMIN,
+        )
+        access = RefreshToken.for_user(self.admin).access_token
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        self.category = Category.objects.create(name="Parity Category")
+
+        self.out_zero_reorder = Product.objects.create(
+            sku="PAR-OUT-0",
+            name="Out Zero Reorder",
+            category=self.category,
+            unit_cost="10.00",
+            selling_price="15.00",
+            reorder_level=0,
+            quantity_on_hand=0,
+        )
+        self.out_high_reorder = Product.objects.create(
+            sku="PAR-OUT-5",
+            name="Out High Reorder",
+            category=self.category,
+            unit_cost="10.00",
+            selling_price="15.00",
+            reorder_level=5,
+            quantity_on_hand=0,
+        )
+        self.low_equal = Product.objects.create(
+            sku="PAR-LOW-EQ",
+            name="Low Equal Reorder",
+            category=self.category,
+            unit_cost="10.00",
+            selling_price="15.00",
+            reorder_level=5,
+            quantity_on_hand=5,
+        )
+        self.low_below = Product.objects.create(
+            sku="PAR-LOW-LT",
+            name="Low Below Reorder",
+            category=self.category,
+            unit_cost="10.00",
+            selling_price="15.00",
+            reorder_level=10,
+            quantity_on_hand=2,
+        )
+        self.healthy = Product.objects.create(
+            sku="PAR-OK",
+            name="Healthy Stock",
+            category=self.category,
+            unit_cost="10.00",
+            selling_price="15.00",
+            reorder_level=5,
+            quantity_on_hand=6,
+        )
+        Product.objects.create(
+            sku="PAR-INACT-LOW",
+            name="Inactive Low",
+            category=self.category,
+            unit_cost="10.00",
+            selling_price="15.00",
+            reorder_level=5,
+            quantity_on_hand=2,
+            is_active=False,
+        )
+        Product.objects.create(
+            sku="PAR-INACT-OUT",
+            name="Inactive Out",
+            category=self.category,
+            unit_cost="10.00",
+            selling_price="15.00",
+            reorder_level=5,
+            quantity_on_hand=0,
+            is_active=False,
+        )
+
+    def test_low_and_out_of_stock_rules_match_across_endpoints(self):
+        expected_low_ids = {self.low_equal.pk, self.low_below.pk}
+        expected_out_ids = {self.out_zero_reorder.pk, self.out_high_reorder.pk}
+
+        summary = self.client.get("/api/v1/dashboard/summary").data
+        self.assertEqual(summary["low_stock_count"], len(expected_low_ids))
+        self.assertEqual(summary["out_of_stock_count"], len(expected_out_ids))
+        self.assertEqual(
+            summary["alert_counts"]["out_of_stock"],
+            len(expected_out_ids),
+        )
+
+        report_low = self.client.get("/api/v1/reports/low-stock").data["results"]
+        self.assertEqual(
+            {row["product_id"] for row in report_low},
+            expected_low_ids,
+        )
+
+        products_low = self.client.get(
+            "/api/v1/products/",
+            {"low_stock": "true"},
+        ).data["results"]
+        self.assertEqual(
+            {row["id"] for row in products_low},
+            expected_low_ids,
+        )
+
+        products_out = self.client.get(
+            "/api/v1/products/",
+            {"out_of_stock": "true"},
+        ).data["results"]
+        self.assertEqual(
+            {row["id"] for row in products_out},
+            expected_out_ids,
+        )
+
+        widget_rows = self.client.get("/api/v1/dashboard/low-stock").data
+        self.assertEqual(
+            {row["product_id"] for row in widget_rows},
+            expected_low_ids | expected_out_ids,
+        )
+        self.assertEqual(
+            [row["product_id"] for row in widget_rows],
+            [
+                self.out_high_reorder.pk,
+                self.out_zero_reorder.pk,
+                self.low_below.pk,
+                self.low_equal.pk,
+            ],
+        )
