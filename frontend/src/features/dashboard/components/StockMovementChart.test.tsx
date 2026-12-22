@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { StockMovementChart } from './StockMovementChart'
 import {
   formatBucketLabel,
   formatCompactNumber,
@@ -7,8 +8,7 @@ import {
   getXAxisInterval,
   getYAxisWidth,
   stockMovementChartConfig,
-  StockMovementChart,
-} from './StockMovementChart'
+} from './stockMovementChartUtils'
 
 describe('StockMovementChart', () => {
   it('retains the received and issued series labels and colors', () => {

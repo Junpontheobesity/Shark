@@ -1,12 +1,12 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { InventoryValueByCategoryChart } from './InventoryValueByCategoryChart'
 import {
   buildCategoryColorMap,
   calculateCategoryShares,
   getCategoryChartRows,
   getInventoryValueTotal,
-  InventoryValueByCategoryChart,
-} from './InventoryValueByCategoryChart'
+} from './inventoryValueChartUtils'
 
 const categories = [
   { category_id: 1, category_name: 'Phones', value: '1150.00' },

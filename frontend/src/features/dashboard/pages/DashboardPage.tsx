@@ -23,10 +23,8 @@ import {
 } from '../components/DashboardTables'
 import { DashboardWidget } from '../components/DashboardWidget'
 import { LowStockGapChart } from '../components/LowStockGapChart'
-import {
-  getInventoryValueTotal,
-  InventoryValueByCategoryChart,
-} from '../components/InventoryValueByCategoryChart'
+import { InventoryValueByCategoryChart } from '../components/InventoryValueByCategoryChart'
+import { getInventoryValueTotal } from '../components/inventoryValueChartUtils'
 import { KpiCard } from '../components/KpiCard'
 import { OpenPurchaseOrderCommitmentChart } from '../components/OpenPurchaseOrderCommitmentChart'
 import { StockMovementChart } from '../components/StockMovementChart'

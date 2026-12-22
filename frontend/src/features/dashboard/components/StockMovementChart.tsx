@@ -9,94 +9,22 @@ import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
-  type ChartConfig,
 } from '@/components/ui/chart'
-import type {
-  DashboardMovement,
-  DashboardMovementDayBucket,
-  DashboardMovementWeekBucket,
-} from '../types'
+import type { DashboardMovement } from '../types'
+import {
+  formatCompactNumber,
+  getMovementTooltipRows,
+  getMovementTotals,
+  getXAxisInterval,
+  getYAxisWidth,
+  stockMovementChartConfig,
+} from './stockMovementChartUtils'
 
 interface StockMovementChartProps {
   movement: DashboardMovement
 }
 
-export const stockMovementChartConfig = {
-  units_in: { label: 'Units received', color: 'var(--color-in-stock)' },
-  units_out: { label: 'Units issued', color: 'var(--color-primary)' },
-} satisfies ChartConfig
-
-export function formatBucketLabel(value: string): string {
-  const date = new Date(`${value}T00:00:00`)
-
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat('en-US', {
-        month: 'short',
-        day: 'numeric',
-      }).format(date)
-}
-
-export function formatCompactNumber(value: number): string {
-  return new Intl.NumberFormat('en-US', {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  })
-    .format(value)
-    .replace(/K$/, 'k')
-}
-
-export function getYAxisWidth(maximum: number): number {
-  const formattedMaximum = formatCompactNumber(maximum)
-  return Math.max(40, formattedMaximum.length * 7 + 16)
-}
-
-export function getXAxisInterval(periodDays: number): number {
-  if (periodDays === 7) return 0
-  if (periodDays === 30) return 4
-  return 1
-}
-
-export function getMovementTooltipRows(
-  bucket:
-    | DashboardMovementDayBucket
-    | DashboardMovementWeekBucket,
-): {
-  date: string
-  received: number
-  issued: number
-} {
-  const date = 'date' in bucket ? bucket.date : bucket.week_start
-
-  return {
-    date: formatBucketLabel(date),
-    received: bucket.units_in,
-    issued: bucket.units_out,
-  }
-}
-
-function getMovementTotals(movement: DashboardMovement): {
-  received: number
-  issued: number
-  net: number
-} {
-  const totals = movement.buckets.reduce(
-    (currentTotals, bucket) => ({
-      received: currentTotals.received + bucket.units_in,
-      issued: currentTotals.issued + bucket.units_out,
-    }),
-    { received: 0, issued: 0 },
-  )
-
-  return {
-    ...totals,
-    net: totals.received - totals.issued,
-  }
-}
-
-export function StockMovementChart({
-  movement,
-}: StockMovementChartProps) {
+export function StockMovementChart({ movement }: StockMovementChartProps) {
   const chartData = movement.buckets.map((bucket) => {
     const tooltipRows = getMovementTooltipRows(bucket)
 
@@ -115,7 +43,7 @@ export function StockMovementChart({
   const totals = getMovementTotals(movement)
 
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <dl
           aria-label="Stock movement period totals"
@@ -160,7 +88,7 @@ export function StockMovementChart({
         config={stockMovementChartConfig}
         role="img"
         aria-label={`Stock movement trend for the last ${movement.period_days} days, showing units received and issued`}
-        className="h-64 min-h-64 md:h-72 md:min-h-72 xl:h-80 xl:min-h-80"
+        className="h-64 min-h-64 min-w-0 md:h-72 md:min-h-72 xl:h-80 xl:min-h-80"
       >
         <LineChart
           accessibilityLayer
@@ -200,7 +128,9 @@ export function StockMovementChart({
               stroke: 'var(--color-border-strong)',
               strokeDasharray: '3 3',
             }}
-            content={<ChartTooltipContent className="glass-popover border border-glass-border shadow-sm" />}
+            content={
+              <ChartTooltipContent className="glass-popover border border-glass-border shadow-sm" />
+            }
           />
           <Line
             dataKey="units_in"
