@@ -7,7 +7,9 @@ from .views import (
     DashboardRecentActivityView,
     DashboardSummaryView,
     DashboardValueByCategoryView,
+    ReportLowStockExportView,
     ReportLowStockView,
+    ReportStockOnHandExportView,
     ReportStockOnHandView,
 )
 
@@ -49,8 +51,18 @@ urlpatterns = [
         name="report-stock-on-hand",
     ),
     path(
+        "reports/stock-on-hand/export/",
+        ReportStockOnHandExportView.as_view(),
+        name="report-stock-on-hand-export",
+    ),
+    path(
         "reports/low-stock/",
         ReportLowStockView.as_view(),
         name="report-low-stock",
+    ),
+    path(
+        "reports/low-stock/export/",
+        ReportLowStockExportView.as_view(),
+        name="report-low-stock-export",
     ),
 ]

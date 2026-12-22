@@ -1,3 +1,5 @@
+import csv
+import io
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -134,6 +136,53 @@ def get_low_stock(category_id=None):
         serialize_low_stock_row(product)
         for product in get_low_stock_queryset(category_id)
     ]
+
+
+STOCK_ON_HAND_CSV_COLUMNS = (
+    "product_id",
+    "sku",
+    "name",
+    "category_id",
+    "category_name",
+    "quantity_on_hand",
+    "unit_cost",
+    "stock_value",
+    "reorder_level",
+)
+
+LOW_STOCK_CSV_COLUMNS = (
+    "product_id",
+    "sku",
+    "name",
+    "category_id",
+    "category_name",
+    "quantity_on_hand",
+    "reorder_level",
+    "shortfall",
+    "on_order",
+)
+
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _safe_csv_cell(value):
+    if isinstance(value, str) and value.startswith(_CSV_FORMULA_PREFIXES):
+        return f"'{value}"
+    return value
+
+
+def _encode_csv_row(values) -> bytes:
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow([_safe_csv_cell(v) for v in values])
+    return buffer.getvalue().encode("utf-8")
+
+
+def stream_report_csv(queryset, serializer_fn, columns):
+    yield b"\xef\xbb\xbf" + _encode_csv_row(columns)
+    for item in queryset.iterator(chunk_size=500):
+        row = serializer_fn(item)
+        yield _encode_csv_row(row[col] for col in columns)
 
 
 def get_business_window(period_days):

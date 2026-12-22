@@ -1161,7 +1161,9 @@ class ReportApiTests(TestCase):
     def test_reports_require_authentication(self):
         paths = (
             "/api/v1/reports/stock-on-hand/",
+            "/api/v1/reports/stock-on-hand/export/",
             "/api/v1/reports/low-stock/",
+            "/api/v1/reports/low-stock/export/",
         )
         for path in paths:
             with self.subTest(path=path):
@@ -1169,6 +1171,82 @@ class ReportApiTests(TestCase):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 401)
                 self.assertEqual(response.data["code"], "not_authenticated")
+
+    def test_stock_on_hand_and_low_stock_csv_exports(self):
+        import csv
+        import io
+
+        formula_product = Product.objects.create(
+            sku="P-FORMULA",
+            name="=CMD|' /C calc'!A0 — Телефон",
+            category=self.phones,
+            unit_cost="15.00",
+            selling_price="25.00",
+            reorder_level=5,
+            quantity_on_hand=2,
+            image=b"blob-should-be-deferred",
+            image_name="p.png",
+            image_content_type="image/png",
+        )
+
+        for user in (self.admin, self.keeper):
+            with self.subTest(role=user.role):
+                self.authenticate(user)
+                resp = self.client.get("/api/v1/reports/stock-on-hand/export/")
+                self.assertEqual(resp.status_code, 200)
+                self.assertTrue(resp.streaming)
+                self.assertEqual(
+                    resp["Content-Type"],
+                    "text/csv; charset=utf-8",
+                )
+                self.assertIn(
+                    'attachment; filename="stock-on-hand-',
+                    resp["Content-Disposition"],
+                )
+                raw = b"".join(resp.streaming_content)
+                self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))
+                text = raw.decode("utf-8-sig")
+                rows = list(csv.DictReader(io.StringIO(text)))
+                self.assertEqual(
+                    [r["sku"] for r in rows],
+                    ["P-FORMULA", "P1", "P2", "P3", "P4"],
+                )
+                formula_row = next(r for r in rows if r["sku"] == "P-FORMULA")
+                self.assertEqual(
+                    formula_row["name"],
+                    f"'=CMD|' /C calc'!A0 — Телефон",
+                )
+                self.assertEqual(formula_row["stock_value"], "30.00")
+
+        self.authenticate(self.admin)
+        low_resp = self.client.get(
+            "/api/v1/reports/low-stock/export/",
+            {"category": self.phones.pk},
+        )
+        self.assertEqual(low_resp.status_code, 200)
+        self.assertIn(
+            'attachment; filename="low-stock-',
+            low_resp["Content-Disposition"],
+        )
+        low_raw = b"".join(low_resp.streaming_content)
+        self.assertTrue(low_raw.startswith(b"\xef\xbb\xbf"))
+        low_rows = list(csv.DictReader(io.StringIO(low_raw.decode("utf-8-sig"))))
+        self.assertEqual(
+            [r["sku"] for r in low_rows],
+            ["P-FORMULA", "P2"],
+        )
+        self.assertEqual(
+            [int(r["shortfall"]) for r in low_rows],
+            [3, 2],
+        )
+        self.assertNotIn(str(formula_product.pk), [r["sku"] for r in low_rows])
+
+        bad_resp = self.client.get(
+            "/api/v1/reports/low-stock/export/",
+            {"category": "invalid"},
+        )
+        self.assertEqual(bad_resp.status_code, 400)
+        self.assertEqual(bad_resp.data["code"], "validation_error")
 
 
 class LowStockRuleParityTests(TestCase):

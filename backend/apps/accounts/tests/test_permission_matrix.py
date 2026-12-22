@@ -407,7 +407,9 @@ class DashboardAndReportPermissionMatrixTests(TestCase):
             "/api/v1/dashboard/open-purchase-orders/",
             "/api/v1/dashboard/recent-activity/",
             "/api/v1/reports/stock-on-hand/",
+            "/api/v1/reports/stock-on-hand/export/",
             "/api/v1/reports/low-stock/",
+            "/api/v1/reports/low-stock/export/",
         )
 
     def authenticate(self, user):
@@ -489,7 +491,9 @@ class CompleteRegisteredEndpointPermissionMatrixTests(TestCase):
         ("GET", "dashboard-open-purchase-orders"): "active",
         ("GET", "dashboard-recent-activity"): "active",
         ("GET", "report-stock-on-hand"): "active",
+        ("GET", "report-stock-on-hand-export"): "active",
         ("GET", "report-low-stock"): "active",
+        ("GET", "report-low-stock-export"): "active",
     }
 
     def setUp(self):
