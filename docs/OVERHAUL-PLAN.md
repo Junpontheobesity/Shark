@@ -59,11 +59,12 @@
   - Displayed `supplier_name`, `outstanding_quantity`, and `total_cost` in `PurchaseOrdersListPage` with `PageHeader`.
   - Split `PurchaseOrderDetailPage`, `PurchaseOrderFormPage`, and `PurchaseOrderReceiveForm` into focused components (`PurchaseOrderActions`, `PurchaseOrderHeaderFields`, `PurchaseOrderErrorSummary`, `PurchaseOrderLinesTable`, `PurchaseOrderReceiptsSection`, `ReceiveLineCard`, `ReceiveLineRow`, `utils.ts`), clearing the last 2 `oxlint` warnings (0 warnings / 0 errors).
   - Gated stock receipt posting behind `ConfirmDialog` (lines/units/serials summary, Escape isolation, focus restoration to `Receive stock`), fixed `Create purchase order` submit button wrapping, and invalidated `dashboard` + `reports` queries on PO and receipt mutations.
-- [ ] **Phase 7 — Stock Movements & Ledger** *(NEXT)*
-  - Refactor `IssueStockPage` and `AdjustStockPage` to RHF + `zodResolver` + `useFieldArray`.
-  - Gate Issue and Adjust posting behind `ConfirmDialog`.
-  - Use backend `product_sku`/`product_name`/`created_by_name` in `StockHistoryPage` (drop 100-item lookup cap) and fetch active tab only; invalidate `products`, `stock`, `dashboard`, `reports`.
-- [ ] **Phase 8 — Reports, Users, Login & Profile**
+- [x] **Phase 7 — Stock Movements & Ledger** (`96129e7..63c1daf`)
+  - Enriched `StockDocument` and `StockTransaction` types with `created_by_name`, `product_sku`, and `product_name`; updated `StockHistoryPage` and `StockDocumentDetailPage` to display backend names/SKUs (dropping the 100-item lookup cap) and fetch only the active tab (`enabled` option on `useStockTransactions`/`useStockDocuments`); strengthened `hooks.test.ts` invalidation checks for `stock`, `products`, `dashboard`, and `reports`.
+  - Refactored `IssueStockPage` and `AdjustStockPage` to full RHF + `zodResolver` + `useFieldArray` (`IssueLineRow`, `AdjustLineRow`, `useWatch`, 0 `oxlint` warnings).
+  - Gated Issue and Adjust posting behind `ConfirmDialog` (`utils.ts` summary formatters, Escape/Cancel form preservation + focus restoration, double-submit blocking, `request_key` reuse on failure/`409 idempotency_conflict` and regeneration on success).
+  - Standardized stock pages on `PageHeader`, prevented submit button wrapping, and replaced the 100-item `<Select>` product filter in `StockHistoryPage` with searchable `ProductPicker` + clear control.
+- [ ] **Phase 8 — Reports, Users, Login & Profile** *(NEXT)*
   - Add CSV export button on `ReportsPage`.
   - Add `/profile` Change Password page wired to `POST /api/v1/auth/change-password/`.
   - Move login header into `features/auth/components/`; tighten `LoginPage`, `UsersPage`, `UserDialog`.
