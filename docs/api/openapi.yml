@@ -291,6 +291,8 @@ paths:
   /api/v1/categories/{id}/image/:
     get:
       operationId: v1_categories_image_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Retrieve catalog image
       parameters:
       - in: path
         name: id
@@ -306,11 +308,16 @@ paths:
       responses:
         '200':
           content:
-            application/json:
+            image/*:
               schema:
-                $ref: '#/components/schemas/Category'
-          description: ''
-  /api/v1/dashboard/low-stock:
+                type: string
+                format: binary
+          description: Catalog image binary.
+        '401':
+          description: not_authenticated.
+        '404':
+          description: not_found.
+  /api/v1/dashboard/low-stock/:
     get:
       operationId: v1_dashboard_low_stock_retrieve
       description: 'Permissions: authenticated active user.'
@@ -325,47 +332,8 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: object
-                  required:
-                  - id
-                  - doc_number
-                  - doc_type
-                  - reason_code
-                  - product_name
-                  - units
-                  - created_by
-                  - created_at
-                  properties:
-                    id:
-                      type: integer
-                    doc_number:
-                      type: string
-                    doc_type:
-                      type: string
-                      enum:
-                      - RECEIPT
-                      - ISSUE
-                      - ADJUSTMENT
-                    reason_code:
-                      type: string
-                      nullable: true
-                      enum:
-                      - SALE
-                      - DAMAGED_LOST
-                      - RETURN_TO_SUPPLIER
-                      - INTERNAL_USE
-                    product_name:
-                      type: string
-                      nullable: true
-                    units:
-                      type: integer
-                    created_by:
-                      type: string
-                    created_at:
-                      type: string
-                      format: date-time
+                type: object
+                additionalProperties: {}
           description: ''
         '401':
           description: not_authenticated.
@@ -373,7 +341,7 @@ paths:
           description: permission_denied.
         '500':
           description: unexpected_error.
-  /api/v1/dashboard/movement:
+  /api/v1/dashboard/movement/:
     get:
       operationId: v1_dashboard_movement_retrieve
       description: 'Permissions: authenticated active user.'
@@ -410,7 +378,7 @@ paths:
           description: permission_denied.
         '500':
           description: unexpected_error.
-  /api/v1/dashboard/open-purchase-orders:
+  /api/v1/dashboard/open-purchase-orders/:
     get:
       operationId: v1_dashboard_open_purchase_orders_retrieve
       description: 'Permissions: authenticated active user.'
@@ -434,7 +402,7 @@ paths:
           description: permission_denied.
         '500':
           description: unexpected_error.
-  /api/v1/dashboard/recent-activity:
+  /api/v1/dashboard/recent-activity/:
     get:
       operationId: v1_dashboard_recent_activity_retrieve
       description: 'Permissions: authenticated active user.'
@@ -458,7 +426,7 @@ paths:
           description: permission_denied.
         '500':
           description: unexpected_error.
-  /api/v1/dashboard/summary:
+  /api/v1/dashboard/summary/:
     get:
       operationId: v1_dashboard_summary_retrieve
       description: 'Permissions: authenticated active user. Accepts a 7, 30, or 90
@@ -490,7 +458,7 @@ paths:
           description: permission_denied.
         '500':
           description: unexpected_error.
-  /api/v1/dashboard/value-by-category:
+  /api/v1/dashboard/value-by-category/:
     get:
       operationId: v1_dashboard_value_by_category_retrieve
       description: 'Permissions: authenticated active user.'
@@ -558,6 +526,11 @@ paths:
         schema:
           type: boolean
         description: Set to true for active products below or at reorder level.
+      - in: query
+        name: out_of_stock
+        schema:
+          type: boolean
+        description: Set to true for active products with zero on hand.
       - name: page
         required: false
         in: query
@@ -710,6 +683,8 @@ paths:
   /api/v1/products/{id}/image/:
     get:
       operationId: v1_products_image_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Retrieve catalog image
       parameters:
       - in: path
         name: id
@@ -725,10 +700,15 @@ paths:
       responses:
         '200':
           content:
-            application/json:
+            image/*:
               schema:
-                $ref: '#/components/schemas/Product'
-          description: ''
+                type: string
+                format: binary
+          description: Catalog image binary.
+        '401':
+          description: not_authenticated.
+        '404':
+          description: not_found.
   /api/v1/products/{product_id}/history/:
     get:
       operationId: v1_products_history_list
@@ -775,12 +755,34 @@ paths:
   /api/v1/products/{product_id}/serials/:
     get:
       operationId: v1_products_serials_list
+      description: 'Permissions: authenticated active user (admin or storekeeper).'
+      summary: List a product's serial numbers
       parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
       - in: path
         name: product_id
         schema:
           type: integer
         required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - IN_STOCK
+          - OUT
+        description: Filter serials by status (IN_STOCK or OUT).
       tags:
       - v1
       security:
@@ -791,10 +793,16 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ProductSerial'
+                $ref: '#/components/schemas/PaginatedProductSerialList'
           description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '404':
+          description: not_found.
   /api/v1/purchase-orders/:
     get:
       operationId: v1_purchase_orders_list
@@ -1049,7 +1057,7 @@ paths:
           description: invalid_status_transition.
         '500':
           description: unexpected_error.
-  /api/v1/reports/low-stock:
+  /api/v1/reports/low-stock/:
     get:
       operationId: v1_reports_low_stock_retrieve
       description: 'Permissions: authenticated active user.'
@@ -1081,7 +1089,40 @@ paths:
           description: permission_denied.
         '500':
           description: unexpected_error.
-  /api/v1/reports/stock-on-hand:
+  /api/v1/reports/low-stock/export/:
+    get:
+      operationId: v1_reports_low_stock_export_retrieve
+      description: 'Permissions: authenticated active user. Streams UTF-8 CSV with
+        BOM.'
+      summary: Export low-stock report as CSV
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: integer
+        description: Exact category ID.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: UTF-8 CSV file with BOM.
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/reports/stock-on-hand/:
     get:
       operationId: v1_reports_stock_on_hand_retrieve
       description: 'Permissions: authenticated active user.'
@@ -1105,6 +1146,39 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+        '400':
+          description: validation_error.
+        '401':
+          description: not_authenticated.
+        '403':
+          description: permission_denied.
+        '500':
+          description: unexpected_error.
+  /api/v1/reports/stock-on-hand/export/:
+    get:
+      operationId: v1_reports_stock_on_hand_export_retrieve
+      description: 'Permissions: authenticated active user. Streams UTF-8 CSV with
+        BOM.'
+      summary: Export stock-on-hand report as CSV
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: integer
+        description: Exact category ID.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: UTF-8 CSV file with BOM.
         '400':
           description: validation_error.
         '401':
@@ -1537,6 +1611,8 @@ paths:
   /api/v1/suppliers/{id}/image/:
     get:
       operationId: v1_suppliers_image_retrieve
+      description: 'Permissions: authenticated active user.'
+      summary: Retrieve catalog image
       parameters:
       - in: path
         name: id
@@ -1552,10 +1628,15 @@ paths:
       responses:
         '200':
           content:
-            application/json:
+            image/*:
               schema:
-                $ref: '#/components/schemas/Supplier'
-          description: ''
+                type: string
+                format: binary
+          description: Catalog image binary.
+        '401':
+          description: not_authenticated.
+        '404':
+          description: not_found.
   /api/v1/users/:
     get:
       operationId: v1_users_list
@@ -1981,6 +2062,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Product'
+    PaginatedProductSerialList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductSerial'
     PaginatedPurchaseOrderResponseList:
       type: object
       required:
@@ -2128,16 +2232,6 @@ components:
           maxLength: 200
         category:
           type: integer
-        category_name:
-          type: string
-          readOnly: true
-        stock_status:
-          type: string
-          enum:
-          - IN_STOCK
-          - LOW_STOCK
-          - OUT_OF_STOCK
-          readOnly: true
         description:
           type: string
           nullable: true
@@ -2261,6 +2355,12 @@ components:
           maxLength: 200
         category:
           type: integer
+        category_name:
+          type: string
+          readOnly: true
+        stock_status:
+          type: string
+          readOnly: true
         description:
           type: string
           nullable: true
@@ -2323,9 +2423,9 @@ components:
       - reorder_level
       - selling_price
       - sku
+      - stock_status
       - unit_cost
       - updated_at
-      - stock_status
     ProductRequest:
       type: object
       properties:
@@ -2498,6 +2598,9 @@ components:
         supplier:
           type: integer
           readOnly: true
+        supplier_name:
+          type: string
+          readOnly: true
         status:
           allOf:
           - $ref: '#/components/schemas/PurchaseOrderResponseStatusEnum'
@@ -2517,6 +2620,15 @@ components:
         created_by:
           type: integer
           readOnly: true
+        line_count:
+          type: integer
+          readOnly: true
+        outstanding_quantity:
+          type: integer
+          readOnly: true
+        total_cost:
+          type: string
+          readOnly: true
         lines:
           type: array
           items:
@@ -2534,10 +2646,14 @@ components:
       - created_at
       - created_by
       - id
+      - line_count
       - lines
+      - outstanding_quantity
       - po_number
       - status
       - supplier
+      - supplier_name
+      - total_cost
       - updated_at
     PurchaseOrderResponseRequest:
       type: object
@@ -2651,6 +2767,9 @@ components:
         created_by:
           type: integer
           readOnly: true
+        created_by_name:
+          type: string
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -2663,6 +2782,7 @@ components:
       required:
       - created_at
       - created_by
+      - created_by_name
       - doc_number
       - doc_type
       - id
@@ -2700,6 +2820,9 @@ components:
         created_by:
           type: integer
           readOnly: true
+        created_by_name:
+          type: string
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -2707,6 +2830,7 @@ components:
       required:
       - created_at
       - created_by
+      - created_by_name
       - doc_number
       - doc_type
       - id
@@ -2725,8 +2849,17 @@ components:
         doc_type:
           type: string
           readOnly: true
+        created_by_name:
+          type: string
+          readOnly: true
         product:
           type: integer
+          readOnly: true
+        product_sku:
+          type: string
+          readOnly: true
+        product_name:
+          type: string
           readOnly: true
         quantity_change:
           type: integer
@@ -2750,11 +2883,14 @@ components:
       required:
       - balance_after
       - created_at
+      - created_by_name
       - doc
       - doc_type
       - id
       - po_item
       - product
+      - product_name
+      - product_sku
       - quantity_change
       - unit_cost
     Supplier:

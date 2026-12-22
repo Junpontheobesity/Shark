@@ -89,7 +89,7 @@
             "description": "Create a category",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"\",\n  \"description\": \"\"\n}",
+              "raw": "{\n  \"name\": \"\",\n  \"description\": \"\",\n  \"image\": \"\",\n  \"clear_image\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -160,13 +160,43 @@
             "description": "Update a category",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"\",\n  \"description\": \"\"\n}",
+              "raw": "{\n  \"name\": \"\",\n  \"description\": \"\",\n  \"image\": \"\",\n  \"clear_image\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
+          }
+        },
+        {
+          "name": "Retrieve catalog image",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{{baseUrl}}}/api/v1/categories/{{id}}/image/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categories",
+                "{id}",
+                "image"
+              ]
+            },
+            "description": "Retrieve catalog image"
           }
         }
       ]
@@ -234,7 +264,7 @@
             "description": "Create a product",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"sku\": \"\",\n  \"name\": \"\",\n  \"category\": 1,\n  \"description\": \"\",\n  \"unit_cost\": \"\",\n  \"selling_price\": \"\",\n  \"reorder_level\": 1,\n  \"is_active\": false\n}",
+              "raw": "{\n  \"sku\": \"\",\n  \"name\": \"\",\n  \"category\": 1,\n  \"description\": \"\",\n  \"unit_cost\": \"\",\n  \"selling_price\": \"\",\n  \"reorder_level\": 1,\n  \"tracks_serial\": 1,\n  \"is_active\": false,\n  \"image\": \"\",\n  \"clear_image\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -305,13 +335,43 @@
             "description": "Update or deactivate a product",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"sku\": \"\",\n  \"name\": \"\",\n  \"category\": 1,\n  \"description\": \"\",\n  \"unit_cost\": \"\",\n  \"selling_price\": \"\",\n  \"reorder_level\": 1,\n  \"is_active\": false\n}",
+              "raw": "{\n  \"sku\": \"\",\n  \"name\": \"\",\n  \"category\": 1,\n  \"description\": \"\",\n  \"unit_cost\": \"\",\n  \"selling_price\": \"\",\n  \"reorder_level\": 1,\n  \"tracks_serial\": 1,\n  \"is_active\": false,\n  \"image\": \"\",\n  \"clear_image\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
+          }
+        },
+        {
+          "name": "Retrieve catalog image",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{{baseUrl}}}/api/v1/products/{{id}}/image/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products",
+                "{id}",
+                "image"
+              ]
+            },
+            "description": "Retrieve catalog image"
           }
         }
       ]
@@ -610,7 +670,7 @@
             "description": "Create a supplier",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"\",\n  \"contact_person\": \"\",\n  \"phone\": \"\",\n  \"email\": {},\n  \"address\": \"\",\n  \"is_active\": false\n}",
+              "raw": "{\n  \"name\": \"\",\n  \"contact_person\": \"\",\n  \"phone\": \"\",\n  \"email\": {},\n  \"address\": \"\",\n  \"is_active\": false,\n  \"image\": \"\",\n  \"clear_image\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -681,13 +741,43 @@
             "description": "Update or deactivate a supplier",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"\",\n  \"contact_person\": \"\",\n  \"phone\": \"\",\n  \"email\": {},\n  \"address\": \"\",\n  \"is_active\": false\n}",
+              "raw": "{\n  \"name\": \"\",\n  \"contact_person\": \"\",\n  \"phone\": \"\",\n  \"email\": {},\n  \"address\": \"\",\n  \"is_active\": false,\n  \"image\": \"\",\n  \"clear_image\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
+          }
+        },
+        {
+          "name": "Retrieve catalog image",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{{baseUrl}}}/api/v1/suppliers/{{id}}/image/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "suppliers",
+                "{id}",
+                "image"
+              ]
+            },
+            "description": "Retrieve catalog image"
           }
         }
       ]
@@ -914,7 +1004,7 @@
               }
             ],
             "url": {
-              "raw": "{{{baseUrl}}}/api/v1/dashboard/low-stock",
+              "raw": "{{{baseUrl}}}/api/v1/dashboard/low-stock/",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -943,7 +1033,7 @@
               }
             ],
             "url": {
-              "raw": "{{{baseUrl}}}/api/v1/dashboard/movement",
+              "raw": "{{{baseUrl}}}/api/v1/dashboard/movement/",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -972,7 +1062,7 @@
               }
             ],
             "url": {
-              "raw": "{{{baseUrl}}}/api/v1/dashboard/open-purchase-orders",
+              "raw": "{{{baseUrl}}}/api/v1/dashboard/open-purchase-orders/",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1001,7 +1091,7 @@
               }
             ],
             "url": {
-              "raw": "{{{baseUrl}}}/api/v1/dashboard/recent-activity",
+              "raw": "{{{baseUrl}}}/api/v1/dashboard/recent-activity/",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1030,7 +1120,7 @@
               }
             ],
             "url": {
-              "raw": "{{{baseUrl}}}/api/v1/dashboard/summary",
+              "raw": "{{{baseUrl}}}/api/v1/dashboard/summary/",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1059,7 +1149,7 @@
               }
             ],
             "url": {
-              "raw": "{{{baseUrl}}}/api/v1/dashboard/value-by-category",
+              "raw": "{{{baseUrl}}}/api/v1/dashboard/value-by-category/",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1132,6 +1222,36 @@
           }
         },
         {
+          "name": "List a product's serial numbers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{{baseUrl}}}/api/v1/products/{{product_id}}/serials/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products",
+                "{product_id}",
+                "serials"
+              ]
+            },
+            "description": "List a product's serial numbers"
+          }
+        },
+        {
           "name": "Get low-stock report",
           "request": {
             "method": "GET",
@@ -1146,7 +1266,7 @@
               }
             ],
             "url": {
-              "raw": "{{{baseUrl}}}/api/v1/reports/low-stock",
+              "raw": "{{{baseUrl}}}/api/v1/reports/low-stock/",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1158,6 +1278,36 @@
               ]
             },
             "description": "Get low-stock report"
+          }
+        },
+        {
+          "name": "Export low-stock report as CSV",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{{baseUrl}}}/api/v1/reports/low-stock/export/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "low-stock",
+                "export"
+              ]
+            },
+            "description": "Export low-stock report as CSV"
           }
         },
         {
@@ -1175,7 +1325,7 @@
               }
             ],
             "url": {
-              "raw": "{{{baseUrl}}}/api/v1/reports/stock-on-hand",
+              "raw": "{{{baseUrl}}}/api/v1/reports/stock-on-hand/",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1187,6 +1337,36 @@
               ]
             },
             "description": "Get stock-on-hand report"
+          }
+        },
+        {
+          "name": "Export stock-on-hand report as CSV",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{{baseUrl}}}/api/v1/reports/stock-on-hand/export/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "stock-on-hand",
+                "export"
+              ]
+            },
+            "description": "Export stock-on-hand report as CSV"
           }
         },
         {
