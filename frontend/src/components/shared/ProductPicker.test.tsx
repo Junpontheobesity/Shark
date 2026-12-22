@@ -80,10 +80,19 @@ describe('ProductPicker', () => {
     const user = userEvent.setup()
     const { onValueChange } = renderPicker()
 
-    await user.click(screen.getByRole('combobox', { name: 'Select product' }))
-    await user.click(screen.getByRole('option', { name: /PHONE-008.*Smartphone 8/ }))
+    const trigger = screen.getByRole('combobox', { name: 'Select product' })
+    await user.click(trigger)
+    const option = screen.getByRole('option', { name: /PHONE-008.*Smartphone 8/ })
+
+    expect(option).toHaveAttribute('data-disabled', 'false')
+    expect(option).toHaveClass('data-[disabled=true]:pointer-events-none')
+    expect(option).not.toHaveClass('data-[disabled]:pointer-events-none')
+
+    await user.click(option)
 
     expect(onValueChange).toHaveBeenCalledWith(product)
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
 
   it('reports search text changes to its caller', async () => {
