@@ -1,4 +1,4 @@
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
 from apps.inventory.services import verify_stock_cache
 
@@ -18,6 +18,7 @@ class Command(BaseCommand):
         records = verify_stock_cache(repair=repair)
 
         if repair:
+            unrepaired = []
             for record in records:
                 if record["repaired"]:
                     self.stdout.write(
@@ -25,16 +26,22 @@ class Command(BaseCommand):
                         f"cached={record['cached']}, ledger={record['ledger']}"
                     )
                 else:
+                    unrepaired.append(record)
                     self.stdout.write(
                         f"SERIAL MISMATCH PRODUCT {record['sku']} (id={record['id']}): "
                         f"cached={record['cached']}, ledger={record['ledger']}, "
                         f"serial_count={record['serial_count']}"
                     )
+            if unrepaired:
+                raise CommandError(
+                    f"Stock verification failed: {len(unrepaired)} "
+                    f"unrepaired mismatch(es) remain."
+                )
             if records:
                 self.stdout.write(
                     self.style.SUCCESS(
                         f"Stock verification complete: {len(records)} "
-                        f"mismatch(es) found."
+                        f"mismatch(es) repaired."
                     )
                 )
             else:
@@ -58,12 +65,11 @@ class Command(BaseCommand):
                     f"cached={record['cached']}, ledger={record['ledger']}"
                 )
         if records:
-            self.stdout.write(
-                f"Stock verification complete: {len(records)} mismatch(es) found."
+            raise CommandError(
+                f"Stock verification failed: {len(records)} mismatch(es) found."
             )
-        else:
-            self.stdout.write(
-                self.style.SUCCESS(
-                    "Stock verification complete: no mismatches found."
-                )
+        self.stdout.write(
+            self.style.SUCCESS(
+                "Stock verification complete: no mismatches found."
             )
+        )

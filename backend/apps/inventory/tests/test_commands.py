@@ -2,6 +2,7 @@ import uuid
 from io import StringIO
 
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db.models import Sum
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -93,8 +94,10 @@ class VerifyStockCommandTests(TestCase):
         self.assertEqual(StockTransaction.objects.count(), transaction_count)
 
         output = StringIO()
-        call_command("verify_stock", stdout=output)
+        with self.assertRaises(CommandError) as ctx:
+            call_command("verify_stock", stdout=output)
         self.assertIn("cached=9, ledger=3", output.getvalue())
+        self.assertIn("1 mismatch(es) found", str(ctx.exception))
 
     def test_repair_rebuilds_cache_without_editing_ledger(self):
         self.create_ledger_quantity(3)
@@ -186,6 +189,12 @@ class VerifyStockCommandTests(TestCase):
         self.assertEqual(mismatches[0]["serial_count"], 0)
         serial.refresh_from_db()
         self.assertEqual(serial.status, ProductSerial.Status.OUT)
+
+        repair_output = StringIO()
+        with self.assertRaises(CommandError) as ctx:
+            call_command("verify_stock", "--repair", stdout=repair_output)
+        self.assertIn("SERIAL MISMATCH PRODUCT", repair_output.getvalue())
+        self.assertIn("1 unrepaired mismatch(es) remain", str(ctx.exception))
 
     def test_product_with_no_ledger_rows_repairs_to_zero(self):
         self.product.quantity_on_hand = 7
