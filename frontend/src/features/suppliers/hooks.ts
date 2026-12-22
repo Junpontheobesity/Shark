@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { supplierKeys } from '@/lib/queryKeys'
+import { dashboardKeys, reportKeys, supplierKeys } from '@/lib/queryKeys'
 import type { SupplierInput, SupplierUpdateInput } from './types'
 import {
   createSupplier,
@@ -31,6 +31,8 @@ export function useCreateSupplier() {
     mutationFn: (input: SupplierInput) => createSupplier(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: supplierKeys.lists() })
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
+      void queryClient.invalidateQueries({ queryKey: reportKeys.all })
     },
   })
 }
@@ -44,6 +46,8 @@ export function useUpdateSupplier(id: number) {
       void queryClient.invalidateQueries({
         queryKey: supplierKeys.detail(id),
       })
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
+      void queryClient.invalidateQueries({ queryKey: reportKeys.all })
     },
   })
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { productKeys } from '@/lib/queryKeys'
+import { dashboardKeys, productKeys, reportKeys } from '@/lib/queryKeys'
 import type {
   ProductInput,
   ProductUpdateInput,
@@ -38,6 +38,8 @@ export function useCreateProduct() {
     mutationFn: (input: ProductInput) => createProduct(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: productKeys.lists() })
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
+      void queryClient.invalidateQueries({ queryKey: reportKeys.all })
     },
   })
 }
@@ -51,6 +53,8 @@ export function useUpdateProduct(id: number) {
       void queryClient.invalidateQueries({
         queryKey: productKeys.detail(id),
       })
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
+      void queryClient.invalidateQueries({ queryKey: reportKeys.all })
     },
   })
 }
