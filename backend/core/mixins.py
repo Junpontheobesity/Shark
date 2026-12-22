@@ -1,4 +1,6 @@
 from django.http import Http404, HttpResponse
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
 from rest_framework.decorators import action
 
@@ -87,6 +89,18 @@ class CatalogImageViewMixin:
             )
         return queryset
 
+    @extend_schema(
+        summary="Retrieve catalog image",
+        description="Permissions: authenticated active user.",
+        responses={
+            (200, "image/*"): OpenApiResponse(
+                response=OpenApiTypes.BINARY,
+                description="Catalog image binary.",
+            ),
+            401: OpenApiResponse(description="not_authenticated."),
+            404: OpenApiResponse(description="not_found."),
+        },
+    )
     @action(detail=True, methods=["get"], url_path="image", url_name="image")
     def image(self, request, pk=None):
         obj = self.get_object()
