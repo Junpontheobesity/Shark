@@ -64,11 +64,12 @@
   - Refactored `IssueStockPage` and `AdjustStockPage` to full RHF + `zodResolver` + `useFieldArray` (`IssueLineRow`, `AdjustLineRow`, `useWatch`, 0 `oxlint` warnings).
   - Gated Issue and Adjust posting behind `ConfirmDialog` (`utils.ts` summary formatters, Escape/Cancel form preservation + focus restoration, double-submit blocking, `request_key` reuse on failure/`409 idempotency_conflict` and regeneration on success).
   - Standardized stock pages on `PageHeader`, prevented submit button wrapping, and replaced the 100-item `<Select>` product filter in `StockHistoryPage` with searchable `ProductPicker` + clear control.
-- [ ] **Phase 8 — Reports, Users, Login & Profile** *(NEXT)*
-  - Add CSV export button on `ReportsPage`.
-  - Add `/profile` Change Password page wired to `POST /api/v1/auth/change-password/`.
-  - Move login header into `features/auth/components/`; tighten `LoginPage`, `UsersPage`, `UserDialog`.
-- [ ] **Phase 9 — Polish & Full Verification**
+- [x] **Phase 8 — Reports, Users, Login & Profile** (`46c47c9..8b89599`)
+  - Fixed `UserDialog` silent error swallowing when `ApiError.details` is empty and `UserRowActions` reading `details.is_active` for self-deactivation errors (`46c47c9`).
+  - Updated `UsersPage` to use `PageHeader` and normalize invalid `?page=` query params to page 1 (`07f8dba`).
+  - Added independent **Export CSV** buttons on `ReportsPage` (with `PageHeader`), `CORS_EXPOSE_HEADERS = ["Content-Disposition"]` in `base.py`, `Content-Disposition` filename parsing, and async `Blob` JSON error decoding in `apiClient.ts` (`8c34b1c`). Confirmed backend `_safe_csv_cell` already escapes formula prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`).
+  - Added `/profile` Change Password page (`ProfilePage`) wired to `POST /api/v1/auth/change-password/`, lazy route under `<ProtectedRoute>` for both roles, and `Profile` link in the `TopBar` account menu (`8b89599`). Skipped `LoginHeader` extraction, `UserDialog` form split, error-mapping dedupe, and optional polish per user scope.
+- [ ] **Phase 9 — Polish & Full Verification** *(NEXT)*
   - Replace remaining hardcoded Tailwind palette colors with design tokens.
   - Regenerate `docs/api/openapi.yml` and `docs/api/postman_collection.json` via `scripts/export_postman.py`.
   - Verify desktop (1440px) + tablet (768px) and Admin vs Storekeeper flows; reach 0 lint warnings/errors and full green checks.
