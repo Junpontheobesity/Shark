@@ -55,11 +55,11 @@
   - Standardized `ProductsListPage`, `ProductFormPage`, `CategoriesPage`, and `SuppliersPage` on `PageHeader` and `DataTable`, added `showSearch={false}` support to `FilterBar` for `SuppliersPage`, and gated `CatalogImage` / `CatalogImageField` requests on `has_image` (with `ProductInfo` showing `category_name` + thumbnail).
   - Added paginated `Serials` tab (`IN_STOCK` / `OUT` filter, URL-synced) to `ProductDetailPage` for serialized products using `GET /products/{id}/serials/` (read-only for both roles; `OUT` badge added to `StatusBadge`).
   - Invalidated `dashboard` and `reports` query keys on product, category, and supplier mutations (plus `products` lists on category update), keeping storekeeper read-only across catalog pages.
-- [ ] **Phase 6 — Purchase Orders** *(NEXT)*
-  - Display `supplier_name`, `outstanding_quantity`, and `total_cost` in `PurchaseOrdersListPage`.
-  - Split giant `PurchaseOrderReceiveForm`, `PurchaseOrderFormPage`, `PurchaseOrderDetailPage`; fix `form.watch()` lint warning.
-  - Gate receipt posting behind `ConfirmDialog` (summary of lines/units/serials); invalidate `dashboard` + `reports` on mutations.
-- [ ] **Phase 7 — Stock Movements & Ledger**
+- [x] **Phase 6 — Purchase Orders** (`6c6532a..9b79e37`)
+  - Displayed `supplier_name`, `outstanding_quantity`, and `total_cost` in `PurchaseOrdersListPage` with `PageHeader`.
+  - Split `PurchaseOrderDetailPage`, `PurchaseOrderFormPage`, and `PurchaseOrderReceiveForm` into focused components (`PurchaseOrderActions`, `PurchaseOrderHeaderFields`, `PurchaseOrderErrorSummary`, `PurchaseOrderLinesTable`, `PurchaseOrderReceiptsSection`, `ReceiveLineCard`, `ReceiveLineRow`, `utils.ts`), clearing the last 2 `oxlint` warnings (0 warnings / 0 errors).
+  - Gated stock receipt posting behind `ConfirmDialog` (lines/units/serials summary, Escape isolation, focus restoration to `Receive stock`), fixed `Create purchase order` submit button wrapping, and invalidated `dashboard` + `reports` queries on PO and receipt mutations.
+- [ ] **Phase 7 — Stock Movements & Ledger** *(NEXT)*
   - Refactor `IssueStockPage` and `AdjustStockPage` to RHF + `zodResolver` + `useFieldArray`.
   - Gate Issue and Adjust posting behind `ConfirmDialog`.
   - Use backend `product_sku`/`product_name`/`created_by_name` in `StockHistoryPage` (drop 100-item lookup cap) and fetch active tab only; invalidate `products`, `stock`, `dashboard`, `reports`.
@@ -84,4 +84,4 @@
 
 ## 7. Known Notes
 - Legacy pre-2b `StockDocument` rows have `payload_hash = NULL`; `_verify_idempotent_match` enforces `doc_type` on legacy rows and `doc_type + payload_hash` on all new rows.
-- Frontend `oxlint` currently has 2 pre-existing warnings (1 `only-export-components` and 1 `form.watch()` in `PurchaseOrderReceiveForm.tsx`); cleared in Phase 6.
+- Frontend `oxlint` is at 0 warnings and 0 errors (last 2 pre-existing warnings cleared in Phase 6).
