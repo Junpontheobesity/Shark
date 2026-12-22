@@ -92,6 +92,44 @@ export const issueStockSchema = z
 export type IssueStockFormInput = z.input<typeof issueStockSchema>
 export type IssueStockFormValues = z.infer<typeof issueStockSchema>
 
+const countedQuantitySchema = z
+  .union([z.string(), z.number()])
+  .transform((value, context) => {
+    if (typeof value === 'string') {
+      const trimmed = value.trim()
+      if (trimmed === '') {
+        context.addIssue({
+          code: 'custom',
+          message: 'Enter a counted quantity',
+        })
+        return z.NEVER
+      }
+      const parsed = Number(trimmed)
+      if (!Number.isFinite(parsed)) {
+        context.addIssue({
+          code: 'custom',
+          message: 'Enter a counted quantity',
+        })
+        return z.NEVER
+      }
+      return parsed
+    }
+    if (!Number.isFinite(value)) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Enter a counted quantity',
+      })
+      return z.NEVER
+    }
+    return value
+  })
+  .pipe(
+    z
+      .number({ error: 'Enter a counted quantity' })
+      .int('Counted quantity must be a whole number')
+      .min(0, 'Counted quantity cannot be negative'),
+  )
+
 export const adjustStockSchema = z
   .object({
     note: z
@@ -102,24 +140,21 @@ export const adjustStockSchema = z
     lines: z
       .array(
         z.object({
-          product: z.custom<Product>(
-            (value): value is Product =>
-              typeof value === 'object' &&
-              value !== null &&
-              typeof (value as Product).id === 'number',
-            'Select a product',
-          ),
-          counted_quantity: z
-            .number({ error: 'Enter a counted quantity' })
-            .int('Counted quantity must be a whole number')
-            .min(0, 'Counted quantity cannot be negative'),
+          product: z
+            .custom<Product | null>()
+            .refine(isProduct, 'Select a product'),
+          counted_quantity: countedQuantitySchema,
           serials: z.array(z.string()).optional(),
         }),
       )
       .min(1, 'At least one line is required'),
   })
   .superRefine((values, context) => {
-    const productIds = values.lines.map((line) => line.product.id)
+    const validLines = values.lines.filter(
+      (line): line is typeof line & { product: Product } =>
+        isProduct(line.product),
+    )
+    const productIds = validLines.map((line) => line.product.id)
     if (new Set(productIds).size !== productIds.length) {
       context.addIssue({
         code: 'custom',
@@ -130,6 +165,10 @@ export const adjustStockSchema = z
 
     const allSerials: string[] = []
     values.lines.forEach((line, index) => {
+      if (!isProduct(line.product)) return
+      if (typeof line.counted_quantity !== 'number' || !Number.isFinite(line.counted_quantity)) {
+        return
+      }
       const delta = line.counted_quantity - line.product.quantity_on_hand
       if (delta === 0) {
         context.addIssue({
@@ -173,4 +212,5 @@ export const adjustStockSchema = z
     }
   })
 
+export type AdjustStockFormInput = z.input<typeof adjustStockSchema>
 export type AdjustStockFormValues = z.infer<typeof adjustStockSchema>
