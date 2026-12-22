@@ -34,6 +34,15 @@ describe('stock mutation invalidation', () => {
       invalidateStockSuccess(queryClient, kind)
 
       expect(invalidateQueries).toHaveBeenCalledWith({
+        queryKey: ['stock'],
+      })
+      expect(invalidateQueries).toHaveBeenCalledWith({
+        queryKey: ['products'],
+      })
+      expect(invalidateQueries).toHaveBeenCalledWith({
+        queryKey: ['dashboard'],
+      })
+      expect(invalidateQueries).toHaveBeenCalledWith({
         queryKey: ['reports'],
       })
       expect(invalidateQueries).not.toHaveBeenCalledWith({

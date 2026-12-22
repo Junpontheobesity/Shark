@@ -47,26 +47,30 @@ export function StockHistoryPage() {
   const dateFrom = searchParams.get('date_from') ?? undefined
   const dateTo = searchParams.get('date_to') ?? undefined
 
-  const ledger = useStockTransactions({
-    page,
-    page_size: pageSize,
-    product: productId,
-    type,
-    date_from: dateFrom,
-    date_to: dateTo,
-  })
-  const documents = useStockDocuments({
-    page,
-    page_size: pageSize,
-    product: productId,
-    type,
-    date_from: dateFrom,
-    date_to: dateTo,
-  })
+  const ledger = useStockTransactions(
+    {
+      page,
+      page_size: pageSize,
+      product: productId,
+      type,
+      date_from: dateFrom,
+      date_to: dateTo,
+    },
+    { enabled: tab === 'ledger' },
+  )
+  const documents = useStockDocuments(
+    {
+      page,
+      page_size: pageSize,
+      product: productId,
+      type,
+      date_from: dateFrom,
+      date_to: dateTo,
+    },
+    { enabled: tab === 'documents' },
+  )
   const products = useProducts({ page_size: 100 })
   const productOptions = products.data?.results ?? []
-  const productName = (id: number) =>
-    productOptions.find((product) => product.id === id)?.name ?? `Product #${id}`
 
   function setFilter(key: 'product' | 'type' | 'date_from' | 'date_to', value: string) {
     setSearchParams(
@@ -123,7 +127,10 @@ export function StockHistoryPage() {
       id: 'product',
       header: 'Product',
       cell: (row) => (
-        <span className="font-medium text-foreground">{productName(row.product)}</span>
+        <div className="min-w-0">
+          <p className="font-medium text-foreground">{row.product_name}</p>
+          <p className="font-mono text-xs text-muted">{row.product_sku}</p>
+        </div>
       ),
     },
     {
@@ -207,7 +214,7 @@ export function StockHistoryPage() {
       id: 'created_by',
       header: 'Created by',
       cell: (row) => (
-        <span className="tabular-nums text-secondary">User #{row.created_by}</span>
+        <span className="text-secondary">{row.created_by_name}</span>
       ),
     },
   ]

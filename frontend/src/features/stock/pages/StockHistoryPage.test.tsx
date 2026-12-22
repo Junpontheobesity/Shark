@@ -16,7 +16,10 @@ const mocks = vi.hoisted(() => {
           id: 31,
           doc: 20,
           doc_type: 'ISSUE',
+          created_by_name: 'Ana Reyes',
           product: 12,
+          product_sku: 'AUD-SPK-012',
+          product_name: 'Bluetooth Speaker',
           quantity_change: -2,
           balance_after: 3,
           unit_cost: '25.00',
@@ -27,7 +30,10 @@ const mocks = vi.hoisted(() => {
           id: 32,
           doc: 21,
           doc_type: 'RECEIPT',
+          created_by_name: 'Ana Reyes',
           product: 12,
+          product_sku: 'AUD-SPK-012',
+          product_name: 'Bluetooth Speaker',
           quantity_change: 4,
           balance_after: 7,
           unit_cost: '25.00',
@@ -38,7 +44,10 @@ const mocks = vi.hoisted(() => {
           id: 33,
           doc: 22,
           doc_type: 'ADJUSTMENT',
+          created_by_name: 'Admin User',
           product: 99,
+          product_sku: 'CMP-KB-099',
+          product_name: 'Mechanical Keyboard',
           quantity_change: -1,
           balance_after: 6,
           unit_cost: '25.00',
@@ -66,6 +75,7 @@ const mocks = vi.hoisted(() => {
           reason_code: 'INTERNAL_USE',
           note: null,
           created_by: 2,
+          created_by_name: 'Ana Reyes',
           created_at: '2026-12-17T05:00:00Z',
         },
       ],
@@ -170,7 +180,8 @@ describe('StockHistoryPage', () => {
     expect(screen.getByText('-2')).toBeInTheDocument()
     expect(screen.getByText('+4')).toBeInTheDocument()
     expect(screen.getAllByText('Bluetooth Speaker')).toHaveLength(2)
-    expect(screen.getByText('Product #99')).toBeInTheDocument()
+    expect(screen.getByText('Mechanical Keyboard')).toBeInTheDocument()
+    expect(screen.getByText('CMP-KB-099')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '#20' })).toHaveAttribute(
       'href',
       '/stock/documents/20',
@@ -199,7 +210,7 @@ describe('StockHistoryPage', () => {
       '/stock/documents/20',
     )
     expect(screen.getByText('INTERNAL_USE')).toBeInTheDocument()
-    expect(screen.getByText('User #2')).toBeInTheDocument()
+    expect(screen.getByText('Ana Reyes')).toBeInTheDocument()
   })
 
   it('matches the Products filter layout and control spacing', () => {
@@ -233,8 +244,14 @@ describe('StockHistoryPage', () => {
       date_from: '2026-12-01',
       date_to: '2026-12-31',
     }
-    expect(mocks.useStockTransactions).toHaveBeenLastCalledWith(expectedFilters)
-    expect(mocks.useStockDocuments).toHaveBeenLastCalledWith(expectedFilters)
+    expect(mocks.useStockTransactions).toHaveBeenLastCalledWith(
+      expectedFilters,
+      { enabled: true },
+    )
+    expect(mocks.useStockDocuments).toHaveBeenLastCalledWith(
+      expectedFilters,
+      { enabled: false },
+    )
 
     await user.click(screen.getByRole('combobox', { name: 'Type' }))
     await user.click(await screen.findByRole('option', { name: 'Receipt' }))
@@ -243,11 +260,14 @@ describe('StockHistoryPage', () => {
       expect(getLocationParams().get('type')).toBe('RECEIPT')
       expect(getLocationParams().has('page')).toBe(false)
       expect(getLocationParams().get('keep')).toBe('unchanged')
-      expect(mocks.useStockTransactions).toHaveBeenLastCalledWith({
-        ...expectedFilters,
-        page: 1,
-        type: 'RECEIPT',
-      })
+      expect(mocks.useStockTransactions).toHaveBeenLastCalledWith(
+        {
+          ...expectedFilters,
+          page: 1,
+          type: 'RECEIPT',
+        },
+        { enabled: true },
+      )
     })
 
     fireEvent.change(screen.getByLabelText('From'), {
@@ -257,12 +277,15 @@ describe('StockHistoryPage', () => {
     await waitFor(() => {
       expect(getLocationParams().get('date_from')).toBe('2026-12-05')
       expect(getLocationParams().get('keep')).toBe('unchanged')
-      expect(mocks.useStockDocuments).toHaveBeenLastCalledWith({
-        ...expectedFilters,
-        page: 1,
-        type: 'RECEIPT',
-        date_from: '2026-12-05',
-      })
+      expect(mocks.useStockDocuments).toHaveBeenLastCalledWith(
+        {
+          ...expectedFilters,
+          page: 1,
+          type: 'RECEIPT',
+          date_from: '2026-12-05',
+        },
+        { enabled: false },
+      )
     })
   })
 
@@ -280,14 +303,17 @@ describe('StockHistoryPage', () => {
       expect(getLocationParams().get('product')).toBe('12')
       expect(getLocationParams().get('type')).toBe('ISSUE')
       expect(getLocationParams().get('keep')).toBe('unchanged')
-      expect(mocks.useStockTransactions).toHaveBeenLastCalledWith({
-        page: 2,
-        page_size: 20,
-        product: 12,
-        type: 'ISSUE',
-        date_from: undefined,
-        date_to: undefined,
-      })
+      expect(mocks.useStockTransactions).toHaveBeenLastCalledWith(
+        {
+          page: 2,
+          page_size: 20,
+          product: 12,
+          type: 'ISSUE',
+          date_from: undefined,
+          date_to: undefined,
+        },
+        { enabled: true },
+      )
     })
   })
 
@@ -300,18 +326,54 @@ describe('StockHistoryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Documents' }))
     expect(screen.getByRole('link', { name: 'ISS-00020' })).toBeInTheDocument()
     expect(screen.getByTestId('location-search')).toHaveTextContent(initialUrl)
-    expect(mocks.useStockDocuments).toHaveBeenLastCalledWith({
-      page: 2,
-      page_size: 20,
-      product: 12,
-      type: 'ISSUE',
-      date_from: '2026-12-01',
-      date_to: undefined,
-    })
+    expect(mocks.useStockDocuments).toHaveBeenLastCalledWith(
+      {
+        page: 2,
+        page_size: 20,
+        product: 12,
+        type: 'ISSUE',
+        date_from: '2026-12-01',
+        date_to: undefined,
+      },
+      { enabled: true },
+    )
+    expect(mocks.useStockTransactions).toHaveBeenLastCalledWith(
+      {
+        page: 2,
+        page_size: 20,
+        product: 12,
+        type: 'ISSUE',
+        date_from: '2026-12-01',
+        date_to: undefined,
+      },
+      { enabled: false },
+    )
 
     await user.click(screen.getByRole('button', { name: 'Ledger' }))
     expect(screen.getByText('+4')).toBeInTheDocument()
     expect(screen.getByTestId('location-search')).toHaveTextContent(initialUrl)
+    expect(mocks.useStockTransactions).toHaveBeenLastCalledWith(
+      {
+        page: 2,
+        page_size: 20,
+        product: 12,
+        type: 'ISSUE',
+        date_from: '2026-12-01',
+        date_to: undefined,
+      },
+      { enabled: true },
+    )
+    expect(mocks.useStockDocuments).toHaveBeenLastCalledWith(
+      {
+        page: 2,
+        page_size: 20,
+        product: 12,
+        type: 'ISSUE',
+        date_from: '2026-12-01',
+        date_to: undefined,
+      },
+      { enabled: false },
+    )
   })
 
   it.each(['ledger', 'documents'] as const)(

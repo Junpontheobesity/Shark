@@ -8,6 +8,7 @@ export interface StockDocument {
   reason_code: string | null
   note: string | null
   created_by: number
+  created_by_name: string
   created_at: string
 }
 
@@ -15,7 +16,10 @@ export interface StockTransaction {
   id: number
   doc: number
   doc_type: StockDocumentType
+  created_by_name: string
   product: number
+  product_sku: string
+  product_name: string
   quantity_change: number
   balance_after: number
   unit_cost: string

@@ -47,9 +47,10 @@ export function StockDocumentDetailPage() {
       id: 'product',
       header: 'Product',
       cell: (row) => (
-        <span className="font-medium tabular-nums text-foreground">
-          Product #{row.product}
-        </span>
+        <div className="min-w-0">
+          <p className="font-medium text-foreground">{row.product_name}</p>
+          <p className="font-mono text-xs text-muted">{row.product_sku}</p>
+        </div>
       ),
     },
     {
@@ -121,7 +122,7 @@ export function StockDocumentDetailPage() {
           { label: 'PO', value: document.data.po ? `#${document.data.po}` : '-', mono: true },
           { label: 'Reason', value: document.data.reason_code || '-' },
           { label: 'Note', value: document.data.note || '-' },
-          { label: 'Created by', value: `User #${document.data.created_by}`, tabular: true },
+          { label: 'Created by', value: document.data.created_by_name },
           { label: 'Created', value: formatDateTime(document.data.created_at), tabular: true },
         ].map(({ label, value, mono, tabular }) => (
           <div key={label}>

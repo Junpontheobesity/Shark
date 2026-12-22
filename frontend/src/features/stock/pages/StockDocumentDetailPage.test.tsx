@@ -14,13 +14,17 @@ const mocks = vi.hoisted(() => ({
       reason_code: 'INTERNAL_USE',
       note: null,
       created_by: 2,
+      created_by_name: 'Ana Reyes',
       created_at: '2026-12-17T05:00:00Z',
       transactions: [
         {
           id: 31,
           doc: 20,
           doc_type: 'ISSUE',
+          created_by_name: 'Ana Reyes',
           product: 12,
+          product_sku: 'AUD-SPK-012',
+          product_name: 'Bluetooth Speaker',
           quantity_change: -2,
           balance_after: 3,
           unit_cost: '25.00',
@@ -58,6 +62,9 @@ describe('StockDocumentDetailPage', () => {
 
     expect(screen.getByRole('heading', { name: 'ISS-00020' })).toBeInTheDocument()
     expect(screen.getByText('INTERNAL_USE')).toBeInTheDocument()
+    expect(screen.getByText('Ana Reyes')).toBeInTheDocument()
+    expect(screen.getByText('Bluetooth Speaker')).toBeInTheDocument()
+    expect(screen.getByText('AUD-SPK-012')).toBeInTheDocument()
     expect(screen.getByText('-2')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to stock history' })).toHaveAttribute(
       'href',

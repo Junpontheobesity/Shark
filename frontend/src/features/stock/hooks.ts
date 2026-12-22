@@ -69,10 +69,14 @@ export function useAdjustStock() {
   })
 }
 
-export function useStockDocuments(params: StockDocumentListParams = {}) {
+export function useStockDocuments(
+  params: StockDocumentListParams = {},
+  options: { enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: stockKeys.documentList(params),
     queryFn: () => getStockDocuments(params),
+    enabled: options.enabled ?? true,
   })
 }
 
@@ -86,9 +90,11 @@ export function useStockDocument(id: number) {
 
 export function useStockTransactions(
   params: StockTransactionListParams = {},
+  options: { enabled?: boolean } = {},
 ) {
   return useQuery({
     queryKey: stockKeys.transactionList(params),
     queryFn: () => getStockTransactions(params),
+    enabled: options.enabled ?? true,
   })
 }
