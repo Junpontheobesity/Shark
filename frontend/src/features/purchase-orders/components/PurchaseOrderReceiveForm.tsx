@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueries } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -45,6 +45,7 @@ export function PurchaseOrderReceiveForm({
   cancelRemainderLabel = 'Cancel remainder',
 }: PurchaseOrderReceiveFormProps) {
   const [submitting, setSubmitting] = useState(false)
+  const submitButtonRef = useRef<HTMLButtonElement>(null)
   const [pendingLines, setPendingLines] = useState<ReceiptLineInput[] | null>(
     null,
   )
@@ -291,6 +292,7 @@ export function PurchaseOrderReceiveForm({
           )}
         </div>
         <button
+          ref={submitButtonRef}
           type="submit"
           disabled={isPending || !metadataReady}
           aria-busy={isPending || metadataLoading || undefined}
@@ -318,6 +320,10 @@ export function PurchaseOrderReceiveForm({
         }
         confirmLabel="Confirm receipt"
         confirmDisabled={isPending}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          submitButtonRef.current?.focus()
+        }}
       />
     </form>
   )

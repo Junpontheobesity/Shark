@@ -415,6 +415,26 @@ describe('PurchaseOrderReceivePage', () => {
     ).toHaveValue('PHONE-A')
   })
 
+  it('restores focus to Receive stock when pressing Escape in the confirm dialog', async () => {
+    const user = userEvent.setup()
+    renderReceive()
+
+    await user.clear(quantityInput(2))
+    await user.type(quantityInput(2), '1')
+    const submitButton = screen.getByRole('button', { name: 'Receive stock' })
+    await user.click(submitButton)
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(mocks.receiveMutate).not.toHaveBeenCalled()
+    expect(quantityInput(2)).toHaveValue(1)
+    expect(submitButton).toHaveFocus()
+  })
+
   it('reuses the request key after failure and regenerates only after success', async () => {
     mocks.receiveMutate
       .mockRejectedValueOnce(new Error('Temporary failure'))

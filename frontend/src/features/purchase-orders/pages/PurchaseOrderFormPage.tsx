@@ -291,7 +291,7 @@ export function PurchaseOrderFormPage() {
             disabled={pending}
             aria-busy={pending || undefined}
             aria-label={pending ? (isEdit ? 'Saving changes...' : 'Creating purchase order...') : (isEdit ? 'Save changes' : 'Create purchase order')}
-            className="h-10 w-44 rounded-md bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
+            className="inline-flex h-10 min-w-44 items-center justify-center whitespace-nowrap rounded-md bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
           >
             {pending ? (
               <span className="inline-flex items-center gap-2" role="status" aria-label={isEdit ? 'Saving changes...' : 'Creating purchase order...'}>
