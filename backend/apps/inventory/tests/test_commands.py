@@ -264,3 +264,139 @@ class VerifyStockCommandTests(TestCase):
         second_product.refresh_from_db()
         self.assertEqual(inactive_product.quantity_on_hand, 0)
         self.assertEqual(second_product.quantity_on_hand, 0)
+
+
+class SeedDemoCommandTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="seed-demo-admin",
+            full_name="Seed Demo Admin",
+            password="Strong-seed-demo-admin-42",
+            role=User.Role.ADMIN,
+        )
+
+    def test_seed_demo_populates_serialized_products_adjustments_and_passes_verify_stock(self):
+        output = StringIO()
+        call_command("seed_demo", stdout=output)
+        self.assertIn("Demo data seeded", output.getvalue())
+
+        serialized = Product.objects.filter(tracks_serial=1)
+        self.assertEqual(serialized.count(), 2)
+        self.assertEqual(
+            ProductSerial.objects.filter(
+                status=ProductSerial.Status.IN_STOCK
+            ).count(),
+            5,
+        )
+        self.assertEqual(
+            ProductSerial.objects.filter(
+                status=ProductSerial.Status.OUT
+            ).count(),
+            2,
+        )
+        self.assertEqual(
+            StockDocument.objects.filter(
+                doc_type=StockDocument.DocumentType.ADJUSTMENT
+            ).count(),
+            3,
+        )
+
+        verify_out = StringIO()
+        call_command("verify_stock", stdout=verify_out)
+        self.assertIn("no mismatches found", verify_out.getvalue())
+
+        counts_before = (
+            Product.objects.count(),
+            PurchaseOrder.objects.count(),
+            StockDocument.objects.count(),
+            StockTransaction.objects.count(),
+            ProductSerial.objects.count(),
+        )
+        second_output = StringIO()
+        call_command("seed_demo", stdout=second_output)
+        self.assertIn("Demo data already exists", second_output.getvalue())
+        counts_after = (
+            Product.objects.count(),
+            PurchaseOrder.objects.count(),
+            StockDocument.objects.count(),
+            StockTransaction.objects.count(),
+            ProductSerial.objects.count(),
+        )
+        self.assertEqual(counts_after, counts_before)
+
+    def test_seed_demo_upgrades_already_seeded_base_database_without_duplication(self):
+        from apps.inventory.management.commands.seed_demo import DEMO_NOTE
+        from apps.inventory.services import issue_stock, receive_stock
+
+        networking = Category.objects.create(name="Networking")
+        mobile = Category.objects.create(name="Mobile")
+        supplier = Supplier.objects.create(name="MetroTech Supplies")
+        router = Product.objects.create(
+            sku="NET-RTR-001",
+            name="Gigabit Wireless Router",
+            category=networking,
+            unit_cost="1800.00",
+            selling_price="2799.00",
+            reorder_level=5,
+            tracks_serial=0,
+        )
+        charger = Product.objects.create(
+            sku="MBL-ACC-010",
+            name="USB-C Fast Charger",
+            category=mobile,
+            unit_cost="350.00",
+            selling_price="799.00",
+            reorder_level=12,
+            tracks_serial=0,
+        )
+        legacy_po = PurchaseOrder.objects.create(
+            supplier=supplier,
+            status=PurchaseOrder.Status.ORDERED,
+            notes=DEMO_NOTE,
+            created_by=self.admin,
+        )
+        router_item = PurchaseOrderItem.objects.create(
+            po=legacy_po,
+            product=router,
+            quantity_ordered=10,
+            quantity_received=0,
+            unit_cost="1800.00",
+        )
+        charger_item = PurchaseOrderItem.objects.create(
+            po=legacy_po,
+            product=charger,
+            quantity_ordered=20,
+            quantity_received=0,
+            unit_cost="350.00",
+        )
+        receive_stock(
+            actor=self.admin,
+            po=legacy_po,
+            request_key="demo-receipt-001",
+            lines=[
+                {"po_item": router_item, "quantity": 10},
+                {"po_item": charger_item, "quantity": 20},
+            ],
+        )
+        issue_stock(
+            actor=self.admin,
+            request_key="demo-issue-001",
+            reason_code="DAMAGED_LOST",
+            lines=[{"product": router, "quantity": 1}],
+        )
+
+        call_command("seed_demo", stdout=StringIO())
+
+        self.assertEqual(
+            PurchaseOrder.objects.filter(notes=DEMO_NOTE).count(),
+            1,
+        )
+        self.assertEqual(Product.objects.filter(tracks_serial=1).count(), 2)
+        self.assertEqual(ProductSerial.objects.count(), 7)
+        self.assertEqual(
+            StockDocument.objects.filter(
+                doc_type=StockDocument.DocumentType.ADJUSTMENT
+            ).count(),
+            3,
+        )
+        call_command("verify_stock", stdout=StringIO())
