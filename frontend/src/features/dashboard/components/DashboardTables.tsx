@@ -32,7 +32,7 @@ interface DashboardTableProps {
 
 function TableFrame({ label, children }: DashboardTableProps) {
   return (
-    <div className="overflow-x-auto rounded-md border border-border">
+    <div className="min-w-0 overflow-x-auto rounded-md border border-border">
       <Table aria-label={label} className="min-w-[36rem]">
         {children}
       </Table>
@@ -117,17 +117,17 @@ export function NeedsReorderTable({
               </TableCell>
               <TableCell>
                 {product.quantity_on_hand === 0 ? (
-                  <Badge variant="out-of-stock">
-                    <PackageX className="mr-1 size-3" aria-hidden="true" />
-                    out of stock
+                  <Badge variant="out-of-stock" className="whitespace-nowrap">
+                    <PackageX className="mr-1 size-3 shrink-0" aria-hidden="true" />
+                    Out
                   </Badge>
                 ) : (
-                  <Badge variant="low-stock">
+                  <Badge variant="low-stock" className="whitespace-nowrap">
                     <TriangleAlert
-                      className="mr-1 size-3"
+                      className="mr-1 size-3 shrink-0"
                       aria-hidden="true"
                     />
-                    low
+                    Low
                   </Badge>
                 )}
               </TableCell>

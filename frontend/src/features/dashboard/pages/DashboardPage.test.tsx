@@ -329,7 +329,7 @@ describe('DashboardPage', () => {
     expect(adjustStock).toHaveAttribute('href', '/stock/adjust')
 
     const periodGroup = screen.getByRole('group', {
-      name: 'Stock movement period',
+      name: 'Dashboard period',
     })
     const selectedPeriod = within(periodGroup).getByRole('button', {
       name: '30 days',
@@ -350,7 +350,7 @@ describe('DashboardPage', () => {
       }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('group', { name: 'Stock movement period' }),
+      screen.getByRole('group', { name: 'Dashboard period' }),
     ).toBeInTheDocument()
     expect(screen.getByText('Units received')).toBeInTheDocument()
     expect(screen.getByText('Units issued')).toBeInTheDocument()
@@ -366,10 +366,10 @@ describe('DashboardPage', () => {
     expect(reorderRows[2]).toHaveTextContent('CABLE-001')
     expect(reorderRows[3]).toHaveTextContent('PHONE-001')
 
-    expect(within(reorderRows[0]).getByText('out of stock')).toHaveClass(
+    expect(within(reorderRows[0]).getByText('Out')).toHaveClass(
       'text-out-of-stock',
     )
-    expect(within(reorderRows[1]).getByText('low')).toHaveClass(
+    expect(within(reorderRows[1]).getByText('Low')).toHaveClass(
       'text-low-stock',
     )
     expect(within(reorderRows[0]).getAllByRole('cell')[4]).toHaveTextContent(
@@ -421,11 +421,11 @@ describe('DashboardPage', () => {
     expect(tableLayout).toHaveClass('grid-cols-1', 'xl:grid-cols-2')
     expect(tableLayout?.children[0]).toBe(reorderSection)
     expect(tableLayout?.children[1]).toBe(openPurchaseOrdersSection)
-    expect(chartLayout).toHaveClass('grid-cols-1', 'md:grid-cols-2', 'xl:grid-cols-12')
+    expect(chartLayout).toHaveClass('grid-cols-1', 'xl:grid-cols-12')
     expect(chartLayout.children[0]).toBe(movementSection)
     expect(chartLayout.children[1]).toBe(categorySection)
-    expect(movementSection).toHaveClass('md:col-span-2', 'xl:col-span-8')
-    expect(categorySection).toHaveClass('md:col-span-2', 'xl:col-span-4')
+    expect(movementSection).toHaveClass('xl:col-span-8')
+    expect(categorySection).toHaveClass('xl:col-span-4')
     expect(chartLayout?.nextElementSibling).toBe(tableLayout)
     expect(tableLayout?.nextElementSibling).toBe(recentActivitySection)
 
@@ -591,7 +591,7 @@ describe('DashboardPage', () => {
     )
     await user.click(screen.getByRole('button', { name: '90 days' }))
 
-    expect(mocks.useDashboardSummary).toHaveBeenLastCalledWith(30)
+    expect(mocks.useDashboardSummary).toHaveBeenLastCalledWith(90)
     expect(mocks.useDashboardMovement).toHaveBeenLastCalledWith(90)
     expect(
       screen.getByRole('img', {
@@ -624,7 +624,7 @@ describe('DashboardPage', () => {
     ).toBe(true)
   })
 
-  it('places all four chart panels before complete low-stock and open-PO tables', () => {
+  it('renders only the two core charts before the low-stock and open-PO tables', () => {
     const manyLowStockRows = Array.from({ length: 7 }, (_, index) => ({
       ...lowStockRows[0],
       product_id: 100 + index,
@@ -654,12 +654,12 @@ describe('DashboardPage', () => {
     const categorySection = within(chartLayout).getByRole('region', {
       name: 'Inventory value by category',
     })
-    const lowStockSection = within(chartLayout).getByRole('region', {
-      name: 'Low-stock gap',
-    })
-    const purchaseOrderChartSection = within(chartLayout).getByRole('region', {
-      name: 'Open PO commitment',
-    })
+    expect(
+      within(chartLayout).queryByRole('region', { name: 'Low-stock gap' }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(chartLayout).queryByRole('region', { name: 'Open PO commitment' }),
+    ).not.toBeInTheDocument()
     const needsReorderSection = screen.getByRole('region', {
       name: 'Needs reorder',
     })
@@ -672,15 +672,7 @@ describe('DashboardPage', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(
-      categorySection.compareDocumentPosition(lowStockSection) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
-    expect(
-      lowStockSection.compareDocumentPosition(purchaseOrderChartSection) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
-    expect(
-      purchaseOrderChartSection.compareDocumentPosition(needsReorderSection) &
+      categorySection.compareDocumentPosition(needsReorderSection) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(
@@ -694,10 +686,6 @@ describe('DashboardPage', () => {
     expect(
       within(needsReorderTable).getAllByRole('row').slice(1),
     ).toHaveLength(7)
-    expect(
-      within(screen.getByRole('list', { name: 'Low-stock chart details' }))
-        .getAllByRole('listitem'),
-    ).toHaveLength(6)
 
     const purchaseOrderTable = within(openPurchaseOrdersSection).getByRole(
       'table',
@@ -706,13 +694,6 @@ describe('DashboardPage', () => {
     expect(
       within(purchaseOrderTable).getAllByRole('row').slice(1),
     ).toHaveLength(7)
-    expect(
-      within(
-        screen.getByRole('list', {
-          name: 'Open purchase order chart details',
-        }),
-      ).getAllByRole('listitem'),
-    ).toHaveLength(6)
   })
 
   it('keeps dashboard content and action access visible while summary data loads', async () => {

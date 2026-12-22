@@ -101,11 +101,11 @@ describe('NeedsReorderTable', () => {
     expect(within(outOfStockRow!).getByText('PHONE-000')).toHaveClass(
       'font-mono',
     )
-    expect(within(outOfStockRow!).getByText('out of stock')).toBeInTheDocument()
-    expect(within(outOfStockRow!).getByText('out of stock').querySelector('svg'))
+    expect(within(outOfStockRow!).getByText('Out')).toBeInTheDocument()
+    expect(within(outOfStockRow!).getByText('Out').querySelector('svg'))
       .toBeInTheDocument()
-    expect(within(lowStockRow!).getByText('low')).toBeInTheDocument()
-    expect(within(lowStockRow!).getByText('low').querySelector('svg'))
+    expect(within(lowStockRow!).getByText('Low')).toBeInTheDocument()
+    expect(within(lowStockRow!).getByText('Low').querySelector('svg'))
       .toBeInTheDocument()
   })
 
