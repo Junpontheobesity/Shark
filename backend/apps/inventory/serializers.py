@@ -23,6 +23,13 @@ class ProductSerialSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class ProductSerialFilterSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(
+        choices=ProductSerial.Status.choices,
+        required=False,
+    )
+
+
 class ReceiptLineInputSerializer(
     RejectUnknownFieldsMixin,
     serializers.Serializer,

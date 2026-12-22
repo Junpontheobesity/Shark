@@ -619,6 +619,21 @@ class CatalogApiTests(TestCase):
             in_txn=transaction,
         )
 
+        out_txn = StockTransaction.objects.create(
+            doc=document,
+            product=self.normal_product,
+            quantity_change=-1,
+            balance_after=1,
+            unit_cost="100.00",
+        )
+        ProductSerial.objects.create(
+            product=self.normal_product,
+            serial_number="SER-C",
+            status=ProductSerial.Status.OUT,
+            in_txn=transaction,
+            out_txn=out_txn,
+        )
+
         for user in (self.admin, self.keeper):
             self.authenticate(user)
             response = self.client.get(
@@ -626,13 +641,47 @@ class CatalogApiTests(TestCase):
             )
 
             self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.data["count"], 3)
+            results = response.data["results"]
             self.assertEqual(
-                [row["serial_number"] for row in response.data],
-                ["SER-A", "SER-B"],
+                [row["serial_number"] for row in results],
+                ["SER-A", "SER-B", "SER-C"],
             )
-            self.assertEqual(response.data[0]["status"], "IN_STOCK")
-            self.assertEqual(response.data[0]["in_txn"], transaction.id)
-            self.assertIsNone(response.data[0]["out_txn"])
+            self.assertEqual(results[0]["status"], "IN_STOCK")
+            self.assertEqual(results[0]["in_txn"], transaction.id)
+            self.assertIsNone(results[0]["out_txn"])
+
+        self.authenticate(self.admin)
+        in_stock_resp = self.client.get(
+            f"/api/v1/products/{self.normal_product.id}/serials/",
+            {"status": "IN_STOCK", "page": 1, "page_size": 1},
+        )
+        self.assertEqual(in_stock_resp.status_code, 200)
+        self.assertEqual(in_stock_resp.data["count"], 2)
+        self.assertEqual(
+            [row["serial_number"] for row in in_stock_resp.data["results"]],
+            ["SER-A"],
+        )
+        self.assertIsNotNone(in_stock_resp.data["next"])
+
+        out_resp = self.client.get(
+            f"/api/v1/products/{self.normal_product.id}/serials/",
+            {"status": "OUT"},
+        )
+        self.assertEqual(out_resp.status_code, 200)
+        self.assertEqual(out_resp.data["count"], 1)
+        self.assertEqual(
+            [row["serial_number"] for row in out_resp.data["results"]],
+            ["SER-C"],
+        )
+        self.assertEqual(out_resp.data["results"][0]["out_txn"], out_txn.id)
+
+        invalid_status_resp = self.client.get(
+            f"/api/v1/products/{self.normal_product.id}/serials/",
+            {"status": "INVALID"},
+        )
+        self.assertEqual(invalid_status_resp.status_code, 400)
+        self.assertEqual(invalid_status_resp.data["code"], "validation_error")
 
     def test_product_serials_endpoint_returns_empty_list_and_not_found(self):
         self.authenticate(self.keeper)
@@ -645,7 +694,8 @@ class CatalogApiTests(TestCase):
         )
 
         self.assertEqual(empty_response.status_code, 200)
-        self.assertEqual(empty_response.data, [])
+        self.assertEqual(empty_response.data["count"], 0)
+        self.assertEqual(empty_response.data["results"], [])
         self.assertEqual(missing_response.status_code, 404)
 
     def test_tracks_serial_can_change_only_before_stock_or_history_exists(self):
