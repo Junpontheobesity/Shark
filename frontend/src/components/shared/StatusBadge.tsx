@@ -23,6 +23,7 @@ const statusVariants: Record<string, BadgeVariant> = {
   IN_STOCK: 'in-stock',
   LOW_STOCK: 'low-stock',
   OUT_OF_STOCK: 'out-of-stock',
+  OUT: 'default',
   REJECTED: 'out-of-stock',
   DRAFT: 'po-draft',
   RECEIPT: 'in-stock',
@@ -34,6 +35,7 @@ const statusIcons: Partial<Record<string, LucideIcon>> = {
   ACTIVE: CircleCheck,
   RECEIVED: CircleCheck,
   IN_STOCK: CircleCheck,
+  OUT: ArrowUpRight,
   PARTIALLY_RECEIVED: CircleDashed,
   DRAFT: CircleDashed,
   LOW_STOCK: TriangleAlert,
@@ -48,6 +50,7 @@ const statusIcons: Partial<Record<string, LucideIcon>> = {
 
 const statusLabels: Record<string, string> = {
   IN_STOCK: 'In Stock',
+  OUT: 'Out',
   LOW_STOCK: 'Low Stock',
   OUT_OF_STOCK: 'Out of Stock',
   PARTIALLY_RECEIVED: 'Partially Received',

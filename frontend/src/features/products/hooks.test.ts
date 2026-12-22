@@ -12,7 +12,8 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: mocks.useQueryClient,
 }))
 
-import { useProduct } from './hooks'
+import { productKeys } from '@/lib/queryKeys'
+import { useProduct, useProductSerials } from './hooks'
 
 describe('useProduct', () => {
   it('does not query the detail endpoint for an invalid create-form id', () => {
@@ -21,5 +22,35 @@ describe('useProduct', () => {
     expect(
       (query as unknown as { enabled?: boolean }).enabled,
     ).toBe(false)
+  })
+})
+
+describe('useProductSerials', () => {
+  it('disables the query for invalid product ids or when explicitly disabled', () => {
+    const invalidIdQuery = useProductSerials(0, { page: 1, page_size: 20 })
+    const disabledQuery = useProductSerials(
+      12,
+      { status: 'IN_STOCK', page: 1, page_size: 20 },
+      { enabled: false },
+    )
+
+    expect(
+      (invalidIdQuery as unknown as { enabled?: boolean }).enabled,
+    ).toBe(false)
+    expect(
+      (disabledQuery as unknown as { enabled?: boolean }).enabled,
+    ).toBe(false)
+  })
+
+  it('uses productKeys.serialList for the query key', () => {
+    const params = { status: 'OUT' as const, page: 2, page_size: 20 }
+    const query = useProductSerials(12, params)
+
+    expect(
+      (query as unknown as { queryKey?: unknown }).queryKey,
+    ).toEqual(productKeys.serialList(12, params))
+    expect(
+      (query as unknown as { enabled?: boolean }).enabled,
+    ).toBe(true)
   })
 })

@@ -1,6 +1,9 @@
 import type { CategoryListParams } from '@/features/categories/api'
 import type { DashboardPeriod } from '@/features/dashboard/types'
-import type { ProductListParams } from '@/features/products/api'
+import type {
+  ProductListParams,
+  ProductSerialListParams,
+} from '@/features/products/api'
 import type { PurchaseOrderListParams } from '@/features/purchase-orders/types'
 import type { ReportParams } from '@/features/reports/api'
 import type {
@@ -26,6 +29,9 @@ export const productKeys = {
     ['products', 'list', params] as const,
   details: () => ['products', 'detail'] as const,
   detail: (id: number) => ['products', 'detail', id] as const,
+  serials: (id: number) => ['products', 'detail', id, 'serials'] as const,
+  serialList: (id: number, params: ProductSerialListParams) =>
+    ['products', 'detail', id, 'serials', params] as const,
   search: (search: string) => ['products', 'search', search] as const,
 }
 

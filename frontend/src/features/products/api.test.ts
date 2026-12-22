@@ -18,6 +18,7 @@ import {
   createProduct,
   getProduct,
   getProducts,
+  getProductSerials,
   updateProduct,
 } from './api'
 
@@ -102,5 +103,25 @@ describe('products API', () => {
     expect(mocks.post.mock.calls[0][1]).toBeInstanceOf(FormData)
     expect(mocks.patch.mock.calls[0][1]).toBeInstanceOf(FormData)
     expect(mocks.patch.mock.calls[0][1].get('clear_image')).toBe('true')
+  })
+
+  it('gets paginated product serials with optional status filter', async () => {
+    mocks.get.mockResolvedValue({
+      data: { count: 0, next: null, previous: null, results: [] },
+    })
+
+    await getProductSerials(12)
+    expect(mocks.get).toHaveBeenCalledWith('/products/12/serials/', {
+      params: {},
+    })
+
+    await getProductSerials(12, {
+      status: 'IN_STOCK',
+      page: 2,
+      page_size: 20,
+    })
+    expect(mocks.get).toHaveBeenCalledWith('/products/12/serials/', {
+      params: { status: 'IN_STOCK', page: 2, page_size: 20 },
+    })
   })
 })

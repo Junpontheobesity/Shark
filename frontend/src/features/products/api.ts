@@ -3,6 +3,8 @@ import type {
   ProductDetail,
   ProductInput,
   ProductPage,
+  ProductSerialPage,
+  ProductSerialStatus,
   ProductUpdateInput,
 } from './types'
 import { buildCatalogFormData } from '@/features/catalogImage'
@@ -63,4 +65,26 @@ export async function updateProduct(
 
 export async function searchProducts(search: string): Promise<ProductPage> {
   return getProducts({ search })
+}
+
+export interface ProductSerialListParams {
+  status?: ProductSerialStatus
+  page?: number
+  page_size?: number
+}
+
+export async function getProductSerials(
+  productId: number,
+  params: ProductSerialListParams = {},
+): Promise<ProductSerialPage> {
+  const query: Record<string, string | number> = {}
+  if (params.status !== undefined) query.status = params.status
+  if (params.page !== undefined) query.page = params.page
+  if (params.page_size !== undefined) query.page_size = params.page_size
+
+  const response = await apiClient.get<ProductSerialPage>(
+    `/products/${productId}/serials/`,
+    { params: query },
+  )
+  return response.data
 }

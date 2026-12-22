@@ -8,9 +8,11 @@ import {
   createProduct,
   getProduct,
   getProducts,
+  getProductSerials,
   searchProducts,
   updateProduct,
   type ProductListParams,
+  type ProductSerialListParams,
 } from './api'
 
 export { productKeys }
@@ -58,5 +60,18 @@ export function useProductSearch(search: string) {
   return useQuery({
     queryKey: productKeys.search(normalizedSearch),
     queryFn: () => searchProducts(normalizedSearch),
+  })
+}
+
+export function useProductSerials(
+  productId: number,
+  params: ProductSerialListParams = {},
+  options?: { enabled?: boolean },
+) {
+  return useQuery({
+    queryKey: productKeys.serialList(productId, params),
+    queryFn: () => getProductSerials(productId, params),
+    enabled:
+      (options?.enabled ?? true) && Number.isInteger(productId) && productId > 0,
   })
 }

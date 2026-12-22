@@ -48,3 +48,22 @@ export interface ProductInput {
 }
 
 export type ProductUpdateInput = Partial<ProductInput>
+
+export type ProductSerialStatus = 'IN_STOCK' | 'OUT'
+
+export interface ProductSerial {
+  id: number
+  serial_number: string
+  status: ProductSerialStatus
+  in_txn: number
+  out_txn: number | null
+  created_at: string
+  updated_at: string
+}
+
+export interface ProductSerialPage {
+  count: number
+  next: string | null
+  previous: string | null
+  results: ProductSerial[]
+}
