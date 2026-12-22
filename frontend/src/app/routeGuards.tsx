@@ -39,6 +39,19 @@ export function AdminRoute({ children }: { children: ReactNode }) {
   return children
 }
 
+export function GuestRoute() {
+  const { isAuthenticated, isInitializing } = useAuth()
+
+  if (isInitializing) {
+    return null
+  }
+  if (isAuthenticated) {
+    return <Navigate to="/dashboard" replace />
+  }
+
+  return <Outlet />
+}
+
 export function RootRedirect() {
   const { isAuthenticated, isInitializing } = useAuth()
 

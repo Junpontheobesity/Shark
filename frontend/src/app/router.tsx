@@ -2,7 +2,13 @@ import { type RouteObject } from 'react-router-dom'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { AppLayout } from '@/layouts/AppLayout'
 import { LazyRoute } from '@/components/shared/LazyRoute'
-import { AdminRoute, ProtectedRoute, RootRedirect } from './routeGuards'
+import {
+  AdminRoute,
+  GuestRoute,
+  ProtectedRoute,
+  RootRedirect,
+} from './routeGuards'
+import { NotFoundPage } from './NotFoundPage'
 import {
   AdjustStockPage,
   CategoriesPage,
@@ -25,11 +31,16 @@ import {
 
 export const appRoutes: RouteObject[] = [
   {
-    element: <AuthLayout />,
+    element: <GuestRoute />,
     children: [
       {
-        path: '/login',
-        element: <LazyRoute component={LoginPage} />,
+        element: <AuthLayout />,
+        children: [
+          {
+            path: '/login',
+            element: <LazyRoute component={LoginPage} />,
+          },
+        ],
       },
     ],
   },
@@ -142,5 +153,9 @@ export const appRoutes: RouteObject[] = [
   {
     path: '/',
     element: <RootRedirect />,
+  },
+  {
+    path: '*',
+    element: <NotFoundPage />,
   },
 ]

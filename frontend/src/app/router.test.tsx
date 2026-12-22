@@ -120,6 +120,44 @@ describe('app routes', () => {
     expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
   })
 
+  it('redirects authenticated users away from /login to /dashboard', async () => {
+    for (const role of ['admin', 'storekeeper'] as const) {
+      mocks.auth.user = { role }
+      mocks.auth.role = role
+      mocks.auth.isAuthenticated = true
+      const router = createMemoryRouter(appRoutes, { initialEntries: ['/login'] })
+      const view = render(<RouterProvider router={router} />)
+
+      expect(
+        await screen.findByRole('heading', { name: 'Dashboard' }, { timeout: 5000 }),
+      ).toBeInTheDocument()
+      view.unmount()
+    }
+  })
+
+  it('renders the 404 page for unknown paths', () => {
+    const unauthRouter = createMemoryRouter(appRoutes, {
+      initialEntries: ['/does-not-exist'],
+    })
+    const unauthView = render(<RouterProvider router={unauthRouter} />)
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to login' })).toHaveAttribute('href', '/login')
+    unauthView.unmount()
+
+    mocks.auth.user = { role: 'storekeeper' }
+    mocks.auth.role = 'storekeeper'
+    mocks.auth.isAuthenticated = true
+    const authRouter = createMemoryRouter(appRoutes, {
+      initialEntries: ['/does-not-exist'],
+    })
+    render(<RouterProvider router={authRouter} />)
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to dashboard' })).toHaveAttribute(
+      'href',
+      '/dashboard',
+    )
+  })
+
   it('redirects unauthenticated users away from /dashboard', async () => {
     const router = createMemoryRouter(appRoutes, { initialEntries: ['/dashboard'] })
 
