@@ -50,12 +50,12 @@
   - Added `GuestRoute` redirecting authenticated users away from `/login` to `/dashboard` and catch-all `*` `NotFoundPage`.
   - Extracted chart helper modules (`stockMovementChartUtils.ts`, `inventoryValueChartUtils.ts`) clearing all dashboard Fast Refresh lint warnings (down to 2 pre-existing warnings in `PurchaseOrderReceiveForm.tsx`).
   - Streamlined and split `DashboardPage.tsx` (195L) into `DashboardQuickActions`, `DashboardAttentionBanner`, and `DashboardKpiRow`; removed redundant `LowStockGapChart`, `OpenPurchaseOrderCommitmentChart`, and `KpiCard`; used `PageHeader` and `StatCard`; wired period switcher (`7/30/90 days`) to both `useDashboardSummary` and `useDashboardMovement`; kept out-of-stock sorted first with non-wrapping `Out`/`Low` badges; wrapped tables in `DashboardWidget` with `min-w-0 overflow-x-auto`.
-- [ ] **Phase 5 — Catalog (Products, Categories, Suppliers)** *(NEXT)*
-  - Fix broken URL-synced pagination on `CategoriesPage` and `SuppliersPage`.
-  - Standardize on `PageHeader`, `FilterBar`, `DataTable`, `has_image` thumbnails.
-  - Add paginated Serials tab (`IN_STOCK`/`OUT` filter) to `ProductDetailPage` for tracked products.
-  - Invalidate `dashboard` and `reports` query keys on catalog mutations.
-- [ ] **Phase 6 — Purchase Orders**
+- [x] **Phase 5 — Catalog (Products, Categories, Suppliers)** (`36c38d5..8bd8eeb`)
+  - Wired URL-synced pagination (`page`, `page_size=20`) on `CategoriesPage` and `SuppliersPage`, resetting `page` when changing the supplier status filter.
+  - Standardized `ProductsListPage`, `ProductFormPage`, `CategoriesPage`, and `SuppliersPage` on `PageHeader` and `DataTable`, added `showSearch={false}` support to `FilterBar` for `SuppliersPage`, and gated `CatalogImage` / `CatalogImageField` requests on `has_image` (with `ProductInfo` showing `category_name` + thumbnail).
+  - Added paginated `Serials` tab (`IN_STOCK` / `OUT` filter, URL-synced) to `ProductDetailPage` for serialized products using `GET /products/{id}/serials/` (read-only for both roles; `OUT` badge added to `StatusBadge`).
+  - Invalidated `dashboard` and `reports` query keys on product, category, and supplier mutations (plus `products` lists on category update), keeping storekeeper read-only across catalog pages.
+- [ ] **Phase 6 — Purchase Orders** *(NEXT)*
   - Display `supplier_name`, `outstanding_quantity`, and `total_cost` in `PurchaseOrdersListPage`.
   - Split giant `PurchaseOrderReceiveForm`, `PurchaseOrderFormPage`, `PurchaseOrderDetailPage`; fix `form.watch()` lint warning.
   - Gate receipt posting behind `ConfirmDialog` (summary of lines/units/serials); invalidate `dashboard` + `reports` on mutations.
